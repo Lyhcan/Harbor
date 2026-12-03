@@ -17,6 +17,7 @@ import { bindSubtitleDownloadAuth } from "@/lib/subtitles/provider-auth";
 import type { SubtitleLoadMetadata } from "@/lib/subtitles/types";
 import { MenuBody } from "./subtitle-menu/menu-body";
 import { ResizableSubtitlePanel } from "./subtitle-menu/resizable-panel";
+import { useAiSubtitlesHandle } from "./subtitle-menu/ai-subtitles-store";
 import { useSubtitleContext } from "./subtitle-menu/subtitle-context-store";
 import type { SubtitleMenuProps } from "./subtitle-menu/types";
 import { buildOverlayState } from "./subtitle-menu/utils";
@@ -36,6 +37,9 @@ export function SubtitleMenu(props: Props) {
   const useOverlay = props.useOverlayPopup === true;
   const propsRef = useRef(props);
   propsRef.current = props;
+  const aiSubtitles = useAiSubtitlesHandle();
+  const aiSubtitlesRef = useRef(aiSubtitles);
+  aiSubtitlesRef.current = aiSubtitles;
   const subtitleContext = useSubtitleContext();
   const preferredLanguages =
     settings.preferredSubLangs.length > 0
@@ -126,6 +130,38 @@ export function SubtitleMenu(props: Props) {
           });
       }),
     );
+    offs.push(
+      listen("modal://subtitle/ai-generate", () => {
+        aiSubtitlesRef.current?.actions.generate();
+      }),
+    );
+    offs.push(
+      listen("modal://subtitle/ai-regenerate", () => {
+        aiSubtitlesRef.current?.actions.regenerate();
+      }),
+    );
+    offs.push(
+      listen("modal://subtitle/ai-cancel", () => {
+        aiSubtitlesRef.current?.actions.cancel();
+      }),
+    );
+    offs.push(
+      listen<{ cacheKey: string; isPartial: boolean; secondary: boolean }>(
+        "modal://subtitle/ai-select",
+        (e) => {
+          aiSubtitlesRef.current?.actions.selectTrack(
+            e.payload.cacheKey,
+            e.payload.isPartial,
+            e.payload.secondary,
+          );
+        },
+      ),
+    );
+    offs.push(
+      listen("modal://subtitle/ai-dismiss-error", () => {
+        aiSubtitlesRef.current?.actions.dismissError();
+      }),
+    );
     offs.push(listen("modal://closed", () => setOpen(false)));
     return () => {
       offs.forEach((p) => p.then((fn) => fn()).catch(() => {}));
@@ -136,11 +172,18 @@ export function SubtitleMenu(props: Props) {
     if (!useOverlay || !open) return;
     void modalOverlayEmitState(
       "subtitle",
-      buildOverlayState(props, preferredLanguages, subtitleContext),
+      buildOverlayState(
+        props,
+        preferredLanguages,
+        subtitleContext,
+        undefined,
+        aiSubtitles?.state ?? null,
+      ),
     );
   }, [
     useOverlay,
     open,
+    props.engine,
     props.tracks,
     props.selectedId,
     props.delaySec,
@@ -151,6 +194,7 @@ export function SubtitleMenu(props: Props) {
     props.episode,
     preferredLanguages,
     subtitleContext,
+    aiSubtitles?.state,
   ]);
 
   useEffect(() => {
@@ -173,7 +217,13 @@ export function SubtitleMenu(props: Props) {
     } else {
       void modalOverlayOpen(
         "subtitle",
-        buildOverlayState(propsRef.current, preferredLanguages, subtitleContext),
+        buildOverlayState(
+          propsRef.current,
+          preferredLanguages,
+          subtitleContext,
+          undefined,
+          aiSubtitlesRef.current?.state ?? null,
+        ),
       )
         .then(() => {
           setOpen(true);

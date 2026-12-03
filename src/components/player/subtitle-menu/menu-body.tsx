@@ -23,6 +23,8 @@ import { VariantRow } from "./variant-row";
 import { MenuHeader } from "./menu-header";
 import { pickBestMatch, rankByRelease } from "./best-match";
 import { useSubtitleSearch } from "./subtitle-search-store";
+import { AiSubtitlesSection } from "./ai-subtitles-section";
+import { isAiSubtitleTrack } from "./ai-subtitles-store";
 import { Count, EmptyState, ImportBanner, Tab, ToggleChip } from "./menu-body-parts";
 import type { SubtitleMenuProps } from "./types";
 import { subtitleTrackLanguageLabel } from "@/lib/subtitles/track-label";
@@ -48,7 +50,13 @@ export function MenuBody(props: SubtitleMenuProps & { onClose: () => void }) {
       // A generated subtitle ("Make Hindi") has no real language code, so the preferred
       // language filter would drop it the moment it stops being selected. Keep it visible
       // so the translated track stays reachable once it has been added.
-      if (isImported || t.id === props.selectedId || t.secondary || isGeneratedLangLabel(t.lang)) {
+      if (
+        isImported ||
+        isAiSubtitleTrack(t) ||
+        t.id === props.selectedId ||
+        t.secondary ||
+        isGeneratedLangLabel(t.lang)
+      ) {
         keep.add(t);
       }
     }
@@ -426,6 +434,13 @@ export function MenuBody(props: SubtitleMenuProps & { onClose: () => void }) {
             </div>
           ) : (
             <div className="flex-1 overflow-y-auto">
+              {props.engine === "mpv" && (
+                <AiSubtitlesSection
+                  tracks={tracks}
+                  selectedId={selectedId}
+                  secondaryId={secondaryTrack?.id ?? null}
+                />
+              )}
               {justImported && <ImportBanner name={justImported} />}
               {languageTracks.length === 0 ? (
                 !externalMpv && (

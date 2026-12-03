@@ -1,9 +1,13 @@
 import { invoke } from "@tauri-apps/api/core";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { isLinuxDesktop, isMacDesktop, isWeb, isWindowsDesktop } from "@/lib/platform";
 import type { Settings } from "@/lib/settings/types";
+import type { MergedTranscript, TimedEntry } from "./formats";
 import {
   DEFAULT_AI_SUBTITLES_SETTINGS,
   sanitizeAiSubtitlesSettings,
+  type AiSubtitlesAudioFormat,
+  type AiSubtitlesExportFormat,
   type AiSubtitlesProvider,
   type AiSubtitlesSettings,
 } from "./settings";
@@ -26,11 +30,7 @@ export type AiSubtitlesModelDiscoveryResult = {
   models: AiSubtitlesModelOption[];
 };
 
-export type AiSubtitlesCuePreview = {
-  start: number;
-  end: number;
-  text: string;
-};
+export type AiSubtitlesCuePreview = TimedEntry;
 
 export type AiSubtitlesAudioTestResult = {
   elapsedMs: number;
@@ -54,7 +54,135 @@ export type AiSubtitlesStorageInfo = {
   saveFolderExists: boolean;
   cacheFolderExists: boolean;
   cacheEntryCount: number;
+  completeCount: number;
+  partialCount: number;
   cacheSizeBytes: number;
+};
+
+export type ActiveMpvMediaInfo = {
+  isLive: boolean;
+  durationSec: number | null;
+  isLocalFile: boolean;
+  localFileSize: number | null;
+  audioTrackKey: string;
+  audioTrackLabel: string;
+  audioTrackLang: string | null;
+  audioOrdinal: number;
+  hasMultipleAudioTracks: boolean;
+};
+
+export type AiSubtitlesMediaIdentityInput = {
+  episodeKey: string;
+  imdbEpisodeKey: string | null;
+  releaseFingerprint: string;
+  audioTrackKey: string;
+  audioTrackLabel: string;
+  audioTrackLang: string | null;
+  audioOrdinal: number;
+  hasMultipleAudioTracks: boolean;
+  mediaTitle: string;
+  season: number | null;
+  episode: number | null;
+};
+
+export type CachedTrackSummary = {
+  key: string;
+  isPartial: boolean;
+  exactRelease: boolean;
+  matchesActiveAudio: boolean;
+  matchesActiveKey: boolean;
+  completedChunks: number;
+  totalChunks: number;
+  percent: number;
+  language: string | null;
+  model: string;
+  provider: AiSubtitlesProvider;
+  audioTrackKey: string;
+  audioTrackLabel: string;
+  audioTrackLang: string | null;
+  audioOrdinal: number;
+  hasMultipleAudioTracks: boolean;
+  mediaTitle: string;
+  season: number | null;
+  episode: number | null;
+  updatedAt: number;
+};
+
+export type AiSubtitlesMediaCacheListing = {
+  activeCacheKey: string | null;
+  tracks: CachedTrackSummary[];
+};
+
+export type LoadedCachedTranscript = {
+  key: string;
+  isPartial: boolean;
+  completedChunks: number;
+  totalChunks: number;
+  percent: number;
+  language: string | null;
+  model: string;
+  provider: AiSubtitlesProvider;
+  audioTrackKey: string;
+  audioTrackLabel: string;
+  audioTrackLang: string | null;
+  audioOrdinal: number;
+  hasMultipleAudioTracks: boolean;
+  mediaTitle: string;
+  season: number | null;
+  episode: number | null;
+  transcript: MergedTranscript;
+};
+
+export type WriteFormattedSubtitleResult = {
+  renderedPath: string;
+  savedPath: string | null;
+};
+
+export type AiSubtitlesJobStage =
+  | "extracting"
+  | "transcribing"
+  | "rate_limited"
+  | "formatting"
+  | "ready"
+  | "cancelled"
+  | "error";
+
+export type AiSubtitlesJobProgress = {
+  jobId: string;
+  scopeKey: string;
+  cacheKey: string;
+  stage: AiSubtitlesJobStage;
+  completedChunks: number;
+  totalChunks: number;
+  resumedChunks: number;
+  resumingFromPartial: boolean;
+  percent: number;
+  audioFormat: AiSubtitlesAudioFormat | null;
+  message: string;
+  error: string | null;
+  retryWaitSeconds?: number | null;
+  retryPart?: number | null;
+  retryAttempt?: number | null;
+  retryMaxAttempts?: number | null;
+};
+
+export type AiSubtitlesGenerateResult = {
+  cacheKey: string;
+  fromCache: boolean;
+  resumedChunks: number;
+  totalChunks: number;
+  language: string | null;
+  model: string;
+  provider: AiSubtitlesProvider;
+  audioTrackKey: string;
+  audioTrackLabel: string;
+  audioTrackLang: string | null;
+  audioOrdinal: number;
+  hasMultipleAudioTracks: boolean;
+  mediaTitle: string;
+  season: number | null;
+  episode: number | null;
+  transcript: MergedTranscript;
 };
 
 export async function discoverAiSubtitlesModels(
@@ -80,5 +208,96 @@ export async function getAiSubtitlesStorageInfo(
 ): Promise<AiSubtitlesStorageInfo> {
   return invoke<AiSubtitlesStorageInfo>("ai_subtitles_storage_info", {
     config: sanitizeAiSubtitlesSettings(config),
+  });
+}
+
+export async function clearAiSubtitlesCache(
+  config: AiSubtitlesSettings,
+): Promise<AiSubtitlesStorageInfo> {
+  return invoke<AiSubtitlesStorageInfo>("ai_subtitles_clear_cache", {
+    config: sanitizeAiSubtitlesSettings(config),
+  });
+}
+
+export async function getAiSubtitlesActiveMediaInfo(): Promise<ActiveMpvMediaInfo> {
+  return invoke<ActiveMpvMediaInfo>("ai_subtitles_active_media_info");
+}
+
+export async function listAiSubtitlesForMedia(
+  config: AiSubtitlesSettings,
+  identity: AiSubtitlesMediaIdentityInput,
+): Promise<AiSubtitlesMediaCacheListing> {
+  return invoke<AiSubtitlesMediaCacheListing>("ai_subtitles_list_for_media", {
+    config: sanitizeAiSubtitlesSettings(config),
+    identity,
+  });
+}
+
+export async function getAiSubtitlesTranscript(
+  config: AiSubtitlesSettings,
+  cacheKey: string,
+  isPartial: boolean,
+): Promise<LoadedCachedTranscript> {
+  return invoke<LoadedCachedTranscript>("ai_subtitles_get_transcript", {
+    config: sanitizeAiSubtitlesSettings(config),
+    cacheKey,
+    isPartial,
+  });
+}
+
+export async function writeAiSubtitlesFormattedFile(params: {
+  config: AiSubtitlesSettings;
+  cacheKey: string;
+  isPartial: boolean;
+  format: AiSubtitlesExportFormat;
+  content: string;
+  mediaTitle: string;
+  season: number | null;
+  episode: number | null;
+  language: string | null;
+  model: string;
+  audioTrackLabel: string;
+  audioOrdinal: number;
+  hasMultipleAudioTracks: boolean;
+}): Promise<WriteFormattedSubtitleResult> {
+  return invoke<WriteFormattedSubtitleResult>("ai_subtitles_write_formatted_subtitle", {
+    req: {
+      ...params,
+      config: sanitizeAiSubtitlesSettings(params.config),
+    },
+  });
+}
+
+export async function startAiSubtitlesJob(params: {
+  jobId: string;
+  scopeKey: string;
+  config: AiSubtitlesSettings;
+  identity: AiSubtitlesMediaIdentityInput;
+  headers?: Record<string, string>;
+  ignoreCache: boolean;
+}): Promise<AiSubtitlesGenerateResult> {
+  return invoke<AiSubtitlesGenerateResult>("ai_subtitles_start_job", {
+    req: {
+      jobId: params.jobId,
+      scopeKey: params.scopeKey,
+      config: sanitizeAiSubtitlesSettings(params.config),
+      identity: params.identity,
+      headers: params.headers ?? null,
+      ignoreCache: params.ignoreCache,
+    },
+  });
+}
+
+export async function cancelAiSubtitlesJob(scopeKey?: string): Promise<void> {
+  await invoke("ai_subtitles_cancel_job", {
+    scopeKey: scopeKey ?? null,
+  }).catch(() => {});
+}
+
+export function listenAiSubtitlesProgress(
+  handler: (progress: AiSubtitlesJobProgress) => void,
+): Promise<UnlistenFn> {
+  return listen<AiSubtitlesJobProgress>("ai-subtitles://progress", (event) => {
+    handler(event.payload);
   });
 }

@@ -15,6 +15,10 @@ import {
 import { PlayerNavigationProvider, type PlayerNavigation, type PlayerSrc } from "@/lib/view";
 import { effectiveBinding } from "@/lib/hotkeys";
 import { PlayerInteractionLockControls } from "@/components/player/player-interaction-lock";
+import {
+  publishAiSubtitlesHandle,
+  type AiSubtitlesMenuState,
+} from "@/components/player/subtitle-menu/ai-subtitles-store";
 import { usePlayerInteractionBlocker } from "./player/hooks/use-player-interaction-lock";
 
 export type HdrStagePayload = {
@@ -34,6 +38,7 @@ export type HdrStagePayload = {
   screenLocked: boolean;
   screenLockControlsVisible: boolean;
   hotkeys: Record<string, string>;
+  aiSubtitlesState?: AiSubtitlesMenuState | null;
 };
 
 function emitDead() {
@@ -188,6 +193,30 @@ function HdrOverlayChrome() {
     window.addEventListener("pointermove", onMove);
     return () => window.removeEventListener("pointermove", onMove);
   }, []);
+
+  useEffect(() => {
+    const aiState = payload?.aiSubtitlesState ?? null;
+    if (!aiState) {
+      publishAiSubtitlesHandle(null);
+      return;
+    }
+    publishAiSubtitlesHandle({
+      state: aiState,
+      actions: {
+        generate: () => void hdrOverlayEmitAction("hdr-stage://ai-generate", {}),
+        regenerate: () => void hdrOverlayEmitAction("hdr-stage://ai-regenerate", {}),
+        cancel: () => void hdrOverlayEmitAction("hdr-stage://ai-cancel", {}),
+        selectTrack: (cacheKey, isPartial, secondary) =>
+          void hdrOverlayEmitAction("hdr-stage://ai-select", {
+            cacheKey,
+            isPartial,
+            secondary,
+          }),
+        dismissError: () => void hdrOverlayEmitAction("hdr-stage://ai-dismiss-error", {}),
+      },
+    });
+    return () => publishAiSubtitlesHandle(null);
+  }, [payload?.aiSubtitlesState]);
 
   if (!payload) return <div className="fixed inset-0" style={{ background: "transparent" }} />;
   const { snap, src } = payload;

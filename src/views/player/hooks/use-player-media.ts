@@ -40,6 +40,7 @@ import { useSubStyleApply } from "./use-sub-style-apply";
 import { useSubtitleLiftCover } from "@/lib/player/controls-inset";
 import { useAssNormalize } from "./use-ass-normalize";
 import { useTrackAutoload } from "./use-track-autoload";
+import { useAiSubtitles } from "./use-ai-subtitles";
 import { useSecondarySub } from "./use-secondary-sub";
 import { useAutoSync } from "./use-auto-sync";
 import { publishAutoSync } from "@/components/player/autosync/autosync-store";
@@ -172,6 +173,20 @@ export function usePlayerMedia(params: {
     engine,
     settings,
     authKey,
+  });
+
+  useAiSubtitles({
+    src,
+    snap,
+    engine,
+    settings,
+    bridgeRef,
+    bridgeReady,
+    bridgeKey,
+    resolvedImdbId,
+    resolutionSettled,
+    season,
+    episode,
   });
 
   const autoSync = useAutoSync({

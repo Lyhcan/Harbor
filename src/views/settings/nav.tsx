@@ -2035,6 +2035,7 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
       "transcription",
       "whisper",
       "buttercup",
+      "prefer cached ai subtitles",
     ],
   },
   {
@@ -2077,6 +2078,9 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
       "flac",
       "mp3",
       "upload size",
+      "rate limit retry",
+      "http 429",
+      "retry delay",
     ],
   },
   {
@@ -2090,6 +2094,7 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
       "sync cache onedrive",
       "google drive subtitles",
       "export srt vtt",
+      "clear ai subtitle cache",
     ],
   },
   {

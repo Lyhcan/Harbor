@@ -179,6 +179,17 @@ const aiSubtitles: Record<string, string> = {
   "Request timeout (seconds)": "Tempo limite por requisição (segundos)",
   "Maximum time to wait for a single transcription request (10–600 seconds). Harbor never retries automatically.":
     "Tempo máximo de espera para uma requisição de transcrição (10–600 segundos). O Harbor nunca tenta novamente automaticamente.",
+  "Maximum time to wait for a single transcription request (10–600 seconds). Timeouts are never retried automatically.":
+    "Tempo máximo de espera para uma única requisição de transcrição (10–600 segundos). Timeouts nunca são tentados novamente automaticamente.",
+  "Auto-retry on rate limit (HTTP 429)": "Tentar novamente ao atingir limite (HTTP 429)",
+  "Automatically wait and retry only when the provider replies with HTTP 429 (rate limit). Never retries auth errors, timeouts, or network failures.":
+    "Aguarda e tenta novamente automaticamente apenas quando o provedor responde com HTTP 429 (limite de requisições). Nunca repete erros de autenticação, timeouts ou falhas de rede.",
+  "Retry delay (seconds)": "Espera padrão para nova tentativa (segundos)",
+  "Default wait before retrying after HTTP 429 when the provider does not send a Retry-After time (5–300 seconds). Waits over 5 minutes stop immediately and keep partial progress.":
+    "Espera padrão antes de tentar novamente após HTTP 429 quando o provedor não informa Retry-After (5–300 segundos). Esperas acima de 5 minutos param imediatamente e mantêm o progresso parcial.",
+  "Max retries per part": "Máximo de tentativas por parte",
+  "Maximum automatic retries per audio part on HTTP 429 before stopping and saving partial progress (1–10).":
+    "Máximo de tentativas automáticas por parte de áudio em HTTP 429 antes de parar e salvar o progresso parcial (1–10).",
   "Save folder & cache": "Pasta padrão e cache",
   "Choose where generated subtitle files and reusable transcription cache are stored. Keeping the cache inside your save folder lets Google Drive Desktop or OneDrive sync it across computers.":
     "Escolha onde guardar os arquivos de legenda gerados e o cache reutilizável. Guardar o cache na mesma pasta permite sincronizá-lo entre PCs com Google Drive Desktop ou OneDrive.",
@@ -206,6 +217,40 @@ const aiSubtitles: Record<string, string> = {
     "O status e a limpeza do cache serão ativados na Etapa 2.",
   "Cache cleanup will be enabled in Stage 2": "A limpeza do cache será ativada na Etapa 2",
   "Clear cache": "Limpar cache",
+  "Prefer cached AI subtitles on load": "Preferir legendas de IA em cache ao abrir",
+  "Automatically load and select a complete cached AI subtitle matching the exact video release and active audio track at zero API cost.":
+    "Carrega e seleciona automaticamente uma legenda de IA completa em cache que corresponda exatamente à versão do vídeo e à faixa de áudio ativa, com custo zero na API.",
+  "Reading cache status…": "Lendo status do cache…",
+  "Cache is empty · 0 B": "Cache vazio · 0 B",
+  "{complete} complete, {partial} resumable · {size}":
+    "{complete} completa(s), {partial} retomável(is) · {size}",
+  "{complete} cached subtitle(s) · {size}": "{complete} legenda(s) em cache · {size}",
+  "Clear AI subtitle cache?": "Limpar cache de legendas por IA?",
+  "This removes all cached complete and resumable AI transcriptions inside the cache folder.":
+    "Isso remove todas as transcrições completas e retomáveis guardadas dentro da pasta de cache.",
+  "Exported .srt and .vtt files already saved in your subtitle save folder will not be deleted.":
+    "Os arquivos .srt e .vtt já exportados para a sua pasta padrão de legendas não serão apagados.",
+  "Clearing…": "Limpando…",
+  "Could not clear the AI subtitle cache.": "Não foi possível limpar o cache de legendas por IA.",
+  "AI Subtitles": "Legendas por IA",
+  "Generate AI subtitles": "Gerar legendas por IA",
+  "Resume AI generation": "Retomar geração por IA",
+  "Resume AI generation ({done}/{total})": "Retomar geração por IA ({done}/{total})",
+  Regenerate: "Regenerar",
+  "Unavailable for live streams": "Indisponível para transmissões ao vivo",
+  "Set your {provider} API key in Settings → Languages → Subtitle generation.":
+    "Configure sua chave de API ({provider}) em Settings → Languages → Subtitle generation.",
+  "Extracting audio…": "Extraindo áudio…",
+  "Resuming ({done}/{total})…": "Retomando ({done}/{total})…",
+  "Transcribing part {current}/{total} ({percent}%)…":
+    "Transcrevendo parte {current}/{total} ({percent}%)…",
+  "Rate limited — retrying part {current}/{total} in {seconds}s…":
+    "Limite de requisições — tentando parte {current}/{total} em {seconds}s…",
+  "Rate limited — retrying in {seconds}s…":
+    "Limite de requisições — tentando novamente em {seconds}s…",
+  "Formatting subtitles…": "Formatando legendas…",
+  "Other release · Auto-Sync recommended": "Outra versão · Auto-Sync recomendado",
+  "AI · {percent}%": "IA · {percent}%",
   "Enable automatic AI subtitle generation?":
     "Ativar geração automática de legendas por IA?",
   "This setting can send audio to your configured API provider automatically when videos start playing.":

@@ -10,6 +10,7 @@ import { useImportedSubs } from "@/lib/player/imported-subs";
 import { useT } from "@/lib/i18n";
 import { parseRelease } from "@/lib/subtitles/release-match";
 import { subtitleClassificationLabels } from "@/lib/subtitles/classification-labels";
+import { isAiSubtitleTrack } from "./ai-subtitles-store";
 import { OverflowMarquee } from "./overflow-marquee";
 
 function subExt(track: TrackInfo): string {
@@ -44,6 +45,7 @@ export function VariantRow({
   const { openAt } = useContextMenu();
   const imported = useImportedSubs();
   const isImported = !!track.title && imported.has(track.title);
+  const isAiTrack = isAiSubtitleTrack(track);
   const tags: { label: string; tone: "warn" | "info" | "default" }[] = subtitleClassificationLabels(
     track,
     tr,
@@ -54,6 +56,7 @@ export function VariantRow({
   if (track.timingStatus === "aligned") {
     tags.push({ label: tr("Audio verified"), tone: "info" });
   }
+  if (isAiTrack) tags.push({ label: "AI", tone: "info" });
   if (track.default) tags.push({ label: tr("Default"), tone: "default" });
   if (isImageSubTrack(track)) tags.push({ label: tr("Position and size only"), tone: "warn" });
   const sourceLabel = isImported

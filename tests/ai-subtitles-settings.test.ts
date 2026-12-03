@@ -36,6 +36,9 @@ test("aiSubtitles defaults and bounds are sanitized cleanly through parseStoredS
       chunkSeconds: 2,
       maxUploadMb: 250,
       timeoutSeconds: 3,
+      rateLimitAutoRetry: "always",
+      rateLimitRetryDelaySeconds: 999,
+      rateLimitMaxRetries: 0,
       provider: "groq",
       groqModel: "openai/whisper-large-v3",
       deepinfraModel: "no-slash-model",
@@ -61,6 +64,7 @@ test("aiSubtitles defaults and bounds are sanitized cleanly through parseStoredS
 
   const parsed = parseStoredSettings(raw).settings.aiSubtitles;
   assert.equal(parsed.enabled, true);
+  assert.equal(parsed.preferCachedOnLoad, true);
   assert.equal(parsed.autoMode, "off");
   assert.equal(parsed.autoDelaySeconds, 60);
   assert.equal(parsed.autoMaxDurationMinutes, 0);
@@ -70,6 +74,9 @@ test("aiSubtitles defaults and bounds are sanitized cleanly through parseStoredS
   assert.equal(parsed.chunkSeconds, 5);
   assert.equal(parsed.maxUploadMb, 100);
   assert.equal(parsed.timeoutSeconds, 10);
+  assert.equal(parsed.rateLimitAutoRetry, DEFAULT_AI_SUBTITLES_SETTINGS.rateLimitAutoRetry);
+  assert.equal(parsed.rateLimitRetryDelaySeconds, 300);
+  assert.equal(parsed.rateLimitMaxRetries, 1);
   assert.equal(parsed.groqModel, DEFAULT_AI_SUBTITLES_SETTINGS.groqModel);
   assert.equal(parsed.deepinfraModel, DEFAULT_AI_SUBTITLES_SETTINGS.deepinfraModel);
   assert.equal(parsed.baseUrl, DEFAULT_AI_SUBTITLES_SETTINGS.baseUrl);
@@ -81,6 +88,24 @@ test("aiSubtitles defaults and bounds are sanitized cleanly through parseStoredS
     tt12345: { mode: "always", title: "Demo Show" },
     tt99999: { mode: "inherit" },
   });
+
+  const disabledCachePref = parseStoredSettings(
+    JSON.stringify({ aiSubtitles: { preferCachedOnLoad: false } }),
+  ).settings.aiSubtitles;
+  assert.equal(disabledCachePref.preferCachedOnLoad, false);
+
+  const customRetry = parseStoredSettings(
+    JSON.stringify({
+      aiSubtitles: {
+        rateLimitAutoRetry: false,
+        rateLimitRetryDelaySeconds: 2,
+        rateLimitMaxRetries: 99,
+      },
+    }),
+  ).settings.aiSubtitles;
+  assert.equal(customRetry.rateLimitAutoRetry, false);
+  assert.equal(customRetry.rateLimitRetryDelaySeconds, 5);
+  assert.equal(customRetry.rateLimitMaxRetries, 10);
 });
 
 test("extra headers JSON parser blocks forbidden headers and allows X-* single-line headers", () => {

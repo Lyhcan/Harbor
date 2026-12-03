@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import ts from "typescript";
 import * as memory from "../../src/lib/subtitles/subtitle-memory.ts";
+import { isAiRememberedPlaybackChoice } from "../../src/lib/ai-subtitles/autoload-guard.ts";
 import { normalizeLang } from "../../src/lib/subtitles/language.ts";
 import { emptySnapshot, type PlayerSnapshot, type TrackInfo } from "../../src/lib/player/bridge.ts";
 import {
@@ -78,6 +79,8 @@ export function restoreHarness(remembered: memory.RememberedSub, tracks: TrackIn
     },
     readRememberedSub: () => remembered,
     settings: {},
+    deferToPreferredAi: () => false,
+    isAiRememberedPlaybackChoice,
     autoSubIdRef: { current: null },
     subRestoreWaitRef: { current: null },
     subRestoreLogRef: { current: null },

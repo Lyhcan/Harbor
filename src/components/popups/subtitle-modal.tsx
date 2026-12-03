@@ -1,9 +1,14 @@
 import { useEffect } from "react";
 import { SubtitleMenuBody } from "@/components/player/subtitle-menu";
 import {
+  publishAiSubtitlesHandle,
+  type AiSubtitlesMenuState,
+} from "@/components/player/subtitle-menu/ai-subtitles-store";
+import {
   publishSubtitleContext,
   type SubtitleContentContext,
 } from "@/components/player/subtitle-menu/subtitle-context-store";
+import { modalOverlayEmitAction } from "@/lib/modal-overlay";
 import type { TrackInfo } from "@/lib/player/bridge";
 import type { SubtitleAddHandler } from "@/lib/player/subtitle-load";
 import { ResizableSubtitlePanel } from "@/components/player/subtitle-menu/resizable-panel";
@@ -16,6 +21,7 @@ import {
 import { replaceAddedSubs } from "@/lib/subtitles/added-subs";
 
 export type SubtitleModalState = {
+  engine?: "html5" | "mpv";
   tracks: TrackInfo[];
   selectedId: string | null;
   delaySec: number;
@@ -26,6 +32,7 @@ export type SubtitleModalState = {
   episode: number | null;
   preferredLanguages: string[];
   subtitleContext: SubtitleContentContext | null;
+  aiSubtitlesState?: AiSubtitlesMenuState | null;
   generated?: GeneratedSubtitleGroup[];
   translations?: TranslationJob[];
   addedUrls?: string[];
@@ -62,6 +69,38 @@ export function SubtitleModal({
   }, [state.translations, state.addedUrls]);
   useEffect(() => () => clearTranslationJobs(), []);
 
+  useEffect(() => {
+    if (!state.aiSubtitlesState) {
+      publishAiSubtitlesHandle(null);
+      return;
+    }
+    publishAiSubtitlesHandle({
+      state: state.aiSubtitlesState,
+      actions: {
+        generate: () => {
+          void modalOverlayEmitAction("modal://subtitle/ai-generate", {});
+        },
+        regenerate: () => {
+          void modalOverlayEmitAction("modal://subtitle/ai-regenerate", {});
+        },
+        cancel: () => {
+          void modalOverlayEmitAction("modal://subtitle/ai-cancel", {});
+        },
+        selectTrack: (cacheKey, isPartial, secondary) => {
+          void modalOverlayEmitAction("modal://subtitle/ai-select", {
+            cacheKey,
+            isPartial,
+            secondary,
+          });
+        },
+        dismissError: () => {
+          void modalOverlayEmitAction("modal://subtitle/ai-dismiss-error", {});
+        },
+      },
+    });
+    return () => publishAiSubtitlesHandle(null);
+  }, [state.aiSubtitlesState]);
+
   return (
     <div
       className="fixed inset-0 flex items-end justify-end"
@@ -73,6 +112,7 @@ export function SubtitleModal({
       <ResizableSubtitlePanel className="mb-[84px] me-[56px]">
         <div className="flex min-h-0 flex-1 flex-col" onClick={(e) => e.stopPropagation()}>
           <SubtitleMenuBody
+            engine={state.engine}
             generated={state.generated}
             tracks={state.tracks}
             selectedId={state.selectedId}

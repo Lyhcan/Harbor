@@ -80,6 +80,43 @@ impl ResponseFormat {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum AudioMode {
+    Chunks,
+    Whole,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum AudioFormat {
+    Mp3,
+    Flac,
+}
+
+impl AudioFormat {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            AudioFormat::Mp3 => "mp3",
+            AudioFormat::Flac => "flac",
+        }
+    }
+
+    pub fn mime_type(self) -> &'static str {
+        match self {
+            AudioFormat::Mp3 => "audio/mpeg",
+            AudioFormat::Flac => "audio/flac",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ExportFormat {
+    Srt,
+    Vtt,
+}
+
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AiSubtitlesConfig {
@@ -118,10 +155,34 @@ pub struct AiSubtitlesConfig {
     pub extra_headers: BTreeMap<String, String>,
     #[serde(default = "default_timeout_seconds")]
     pub timeout_seconds: u64,
+    #[serde(default = "default_true")]
+    pub rate_limit_auto_retry: bool,
+    #[serde(default = "default_rate_limit_retry_delay_seconds")]
+    pub rate_limit_retry_delay_seconds: u64,
+    #[serde(default = "default_rate_limit_max_retries")]
+    pub rate_limit_max_retries: u8,
     #[serde(default)]
     pub save_folder: String,
     #[serde(default)]
     pub store_cache_in_save_folder: bool,
+    #[serde(default = "default_audio_mode")]
+    pub audio_mode: AudioMode,
+    #[serde(default)]
+    pub audio_format_profiles: BTreeMap<String, AudioFormat>,
+    #[serde(default)]
+    pub audio_format: Option<AudioFormat>,
+    #[serde(default = "default_parallel_requests")]
+    pub parallel_requests: u8,
+    #[serde(default = "default_chunk_seconds")]
+    pub chunk_seconds: u64,
+    #[serde(default = "default_max_upload_mb")]
+    pub max_upload_mb: u64,
+    #[serde(default = "default_true")]
+    pub cache_enabled: bool,
+    #[serde(default = "default_export_format")]
+    pub export_format: ExportFormat,
+    #[serde(default = "default_true")]
+    pub auto_save_file: bool,
 }
 
 fn default_transcriptions_mode() -> ApiMode {
@@ -156,13 +217,43 @@ fn default_timeout_seconds() -> u64 {
     150
 }
 
+fn default_rate_limit_retry_delay_seconds() -> u64 {
+    20
+}
+
+fn default_rate_limit_max_retries() -> u8 {
+    3
+}
+
+fn default_audio_mode() -> AudioMode {
+    AudioMode::Chunks
+}
+
+fn default_parallel_requests() -> u8 {
+    1
+}
+
+fn default_chunk_seconds() -> u64 {
+    120
+}
+
+fn default_max_upload_mb() -> u64 {
+    24
+}
+
+fn default_export_format() -> ExportFormat {
+    ExportFormat::Srt
+}
+
 #[derive(Debug, Clone)]
 pub struct ValidatedTranscription {
     pub provider: ProviderKind,
     pub endpoint_url: String,
     pub route_label: String,
+    pub endpoint_mode: String,
     pub model: String,
     pub pin: Option<String>,
+    pub strict_no_fallback: bool,
     pub is_chat: bool,
     pub is_openrouter_target: bool,
     pub response_format: ResponseFormat,
@@ -172,6 +263,14 @@ pub struct ValidatedTranscription {
     pub prompt: Option<String>,
     pub extra_headers: BTreeMap<String, String>,
     pub timeout_seconds: u64,
+    pub rate_limit_auto_retry: bool,
+    pub rate_limit_retry_delay_seconds: u64,
+    pub rate_limit_max_retries: u8,
+    pub audio_mode: AudioMode,
+    pub audio_format: AudioFormat,
+    pub parallel_requests: u8,
+    pub chunk_seconds: u64,
+    pub max_upload_mb: u64,
     pub api_key: Option<String>,
 }
 
@@ -568,13 +667,27 @@ pub fn validate_transcription_request(
     };
 
     let timeout_seconds = config.timeout_seconds.clamp(10, 600);
+    let rate_limit_auto_retry = config.rate_limit_auto_retry;
+    let rate_limit_retry_delay_seconds = config.rate_limit_retry_delay_seconds.clamp(5, 300);
+    let rate_limit_max_retries = config.rate_limit_max_retries.clamp(1, 10);
+    let parallel_requests = config.parallel_requests.clamp(1, 3);
+    let chunk_seconds = config.chunk_seconds.clamp(5, 1200);
+    let max_upload_mb = config.max_upload_mb.clamp(1, 100);
+    let endpoint_mode = if is_chat {
+        "chat".to_string()
+    } else {
+        "transcriptions".to_string()
+    };
+    let audio_format = resolve_audio_format(config, &base_url, &endpoint_mode, &model, pin.as_deref());
 
     Ok(ValidatedTranscription {
         provider: config.provider,
         endpoint_url,
         route_label,
+        endpoint_mode,
         model,
         pin,
+        strict_no_fallback: strict,
         is_chat,
         is_openrouter_target: is_openrouter,
         response_format: config.response_format,
@@ -584,8 +697,46 @@ pub fn validate_transcription_request(
         prompt,
         extra_headers,
         timeout_seconds,
+        rate_limit_auto_retry,
+        rate_limit_retry_delay_seconds,
+        rate_limit_max_retries,
+        audio_mode: config.audio_mode,
+        audio_format,
+        parallel_requests,
+        chunk_seconds,
+        max_upload_mb,
         api_key: cleaned_key,
     })
+}
+
+pub fn resolve_audio_format(
+    config: &AiSubtitlesConfig,
+    base_url: &str,
+    endpoint_mode: &str,
+    model: &str,
+    pin: Option<&str>,
+) -> AudioFormat {
+    if let Some(explicit) = config.audio_format {
+        return explicit;
+    }
+    let provider_str = match config.provider {
+        ProviderKind::Openrouter => "openrouter",
+        ProviderKind::Groq => "groq",
+        ProviderKind::Deepinfra => "deepinfra",
+        ProviderKind::Custom => "custom",
+    };
+    if let Ok(key) = serde_json::to_string(&[
+        provider_str,
+        base_url,
+        endpoint_mode,
+        model,
+        pin.unwrap_or(""),
+    ]) {
+        if let Some(fmt) = config.audio_format_profiles.get(&key) {
+            return *fmt;
+        }
+    }
+    AudioFormat::Mp3
 }
 
 pub fn redact(message: &str, secrets: &[String]) -> String {

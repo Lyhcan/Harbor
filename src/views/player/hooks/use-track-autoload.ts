@@ -13,6 +13,12 @@ import { normalizeLang, pickBestTrack } from "@/lib/subtitles/language";
 import { fetchSubtitlesIntoPlayer, streamHintsOf } from "@/lib/subtitles/fetch-into-player";
 import { subtitleStreamDescriptor } from "@/lib/subtitles/provider-label";
 import { publishSubtitleSearch } from "@/components/player/subtitle-menu/subtitle-search-store";
+import {
+  getAiPreferredLoadState,
+  isAiRememberedPlaybackChoice,
+  shouldDeferAutoSubtitleToAi,
+  useAiPreferredLoadState,
+} from "@/lib/ai-subtitles/autoload-guard";
 import { publishSubtitleContext } from "@/components/player/subtitle-menu/subtitle-context-store";
 import { readPlayerPrefs } from "@/lib/player-prefs";
 import {
@@ -72,6 +78,22 @@ export function useTrackAutoload(params: {
   authKey: string | null;
 }) {
   const { bridgeRef, src, snap, engine, settings, authKey } = params;
+  const aiPreferredLoad = useAiPreferredLoadState(src.url);
+  const deferToPreferredAi = () => {
+    if (engine !== "mpv") return false;
+    const aiState = getAiPreferredLoadState(src.url);
+    const currentTrack = snapRef.current.subtitleTracks.find((t) => t.selected) ?? null;
+    return shouldDeferAutoSubtitleToAi({
+      aiEnabled: settings.aiSubtitles?.enabled === true,
+      aiCacheEnabled: settings.aiSubtitles?.cacheEnabled !== false,
+      preferCachedOnLoad: settings.aiSubtitles?.preferCachedOnLoad !== false,
+      canAutoSelectSubtitle: bridgeRef.current?.canAutoSelectSubtitle?.() !== false,
+      aiLoadStatus: aiState.status,
+      appliedAiTrackUrl: aiState.appliedTrackUrl,
+      currentSelectedTrack: currentTrack,
+      subtitleTracks: snapRef.current.subtitleTracks,
+    });
+  };
   const playbackActor = capturePlaybackActor();
   const actorKey = JSON.stringify(playbackActor);
   const sourceKey = playbackSourceKey(src);
@@ -309,6 +331,14 @@ export function useTrackAutoload(params: {
     // Subtitle providers also compete with the media open for the same connection,
     // so wait until the first frame is on screen before searching.
     const mediaReady = snap.durationSec > 0 && snap.firstFrameReady;
+    const aiCachePriorityWaiting =
+      engine === "mpv" &&
+      settings.aiSubtitles?.enabled === true &&
+      settings.aiSubtitles?.cacheEnabled !== false &&
+      settings.aiSubtitles?.preferCachedOnLoad !== false &&
+      !src.subtitlePreselect &&
+      aiPreferredLoad.status === "checking";
+    if (aiCachePriorityWaiting) return;
     const enabled = settings.subProvidersEnabled ?? {};
     const readyAddons = enabled.addons === false ? [] : userAddons;
     if (readyAddons == null) return;
@@ -416,6 +446,7 @@ export function useTrackAutoload(params: {
       };
       const shouldAutoSelectForStage = (lateHash: boolean) => {
         if (bridgeRef.current?.canAutoSelectSubtitle?.() === false) return false;
+        if (deferToPreferredAi()) return false;
         const state = subtitleSelectionStateRef.current;
         const currentTrack = snapRef.current.subtitleTracks.find((track) => track.selected) ?? null;
         const currentSelected = currentTrack?.id ?? null;
@@ -566,6 +597,7 @@ export function useTrackAutoload(params: {
       if (isActive()) setInitialPreflight({ mediaUrl: src.url, settled: true });
     });
   }, [
+    engine,
     resolvedImdbId,
     resolvedImdbVerified,
     resolutionSettled,
@@ -576,6 +608,7 @@ export function useTrackAutoload(params: {
     userAddons,
     settings,
     bridgeRef,
+    aiPreferredLoad.status,
   ]);
 
   const autoTrackKeyRef = useRef<string | null>(null);
@@ -669,6 +702,13 @@ export function useTrackAutoload(params: {
     const bridge = bridgeRef.current;
     if (!bridge) return;
     if (bridge.canAutoSelectSubtitle?.() === false) return;
+    if (deferToPreferredAi()) return;
+    if (
+      isAiRememberedPlaybackChoice(rememberedSession?.subtitle) ||
+      isAiRememberedPlaybackChoice(remembered)
+    ) {
+      return;
+    }
     if (remembered.off) {
       if (snap.subtitleTracks.some((t) => t.selected)) bridge.setSubtitleTrack(null, "restore");
       autoSubIdRef.current = null;
@@ -907,6 +947,9 @@ export function useTrackAutoload(params: {
     snap.firstFrameReady,
     settings.subsourceApiKey,
     settings.subdlApiKey,
+    settings.aiSubtitles,
+    aiPreferredLoad.status,
+    aiPreferredLoad.appliedTrackUrl,
     rememberedSession,
     actorKey,
   ]);
@@ -928,8 +971,11 @@ export function useTrackAutoload(params: {
       settings.forcedSubsWhenNativeAudio,
       settings.subtitlesOffByDefault,
       settings.trackBlockWords,
+      settings.aiSubtitles?.enabled === true,
+      settings.aiSubtitles?.cacheEnabled !== false,
+      settings.aiSubtitles?.preferCachedOnLoad !== false,
     ]);
-    const key = `${src.url}|${audioIdSig}|${subIdSig}|${preferenceSig}|${playbackSrc.meta.originalLanguage ?? ""}|${snap.firstFrameReady ? 1 : 0}`;
+    const key = `${src.url}|${audioIdSig}|${subIdSig}|${preferenceSig}|${playbackSrc.meta.originalLanguage ?? ""}|${snap.firstFrameReady ? 1 : 0}|${aiPreferredLoad.status}|${aiPreferredLoad.appliedTrackUrl ?? ""}`;
     if (autoTrackKeyRef.current === key) return;
     if (snap.audioTracks.length === 0 && snap.subtitleTracks.length === 0) return;
     autoTrackKeyRef.current = key;
@@ -959,15 +1005,17 @@ export function useTrackAutoload(params: {
         }
       }
     }
+    const deferAi = deferToPreferredAi();
     const subsOff = rememberedSession?.subtitle
       ? rememberedSession.subtitle.off === true
       : subsOffFor(prefs, settings);
-    if (subsOff) {
+    if (subsOff && !deferAi) {
       if (snap.subtitleTracks.some((t) => t.selected))
         bridgeRef.current?.setSubtitleTrack(null, "automatic");
     } else if (
       // Native preload already selected embedded tracks. Keep late external
       // choices and fallback selection off the first-frame critical path.
+      !deferAi &&
       snap.firstFrameReady &&
       bridgeRef.current?.canAutoSelectSubtitle?.() !== false &&
       !rememberedSubAppliesToStream(
@@ -1019,6 +1067,8 @@ export function useTrackAutoload(params: {
     rememberedAudio,
     rememberedSession,
     playbackSrc.meta.originalLanguage,
+    aiPreferredLoad.status,
+    aiPreferredLoad.appliedTrackUrl,
   ]);
 
   const audioRestoreWarningRef = useRef<string | null>(null);
@@ -1146,6 +1196,7 @@ export function useTrackAutoload(params: {
   ]);
 
   useEffect(() => {
+    if (deferToPreferredAi()) return;
     if (
       !(rememberedSession?.subtitle
         ? rememberedSession.subtitle.off === true
@@ -1154,7 +1205,14 @@ export function useTrackAutoload(params: {
       return;
     const selected = snap.subtitleTracks.find((t) => t.selected);
     if (selected) bridgeRef.current?.setSubtitleTrack(null, "automatic");
-  }, [src.meta.id, snap.subtitleTracks, settings, rememberedSession]);
+  }, [
+    src.meta.id,
+    snap.subtitleTracks,
+    settings,
+    rememberedSession,
+    aiPreferredLoad.status,
+    aiPreferredLoad.appliedTrackUrl,
+  ]);
 
   return {
     resolvedImdbId,

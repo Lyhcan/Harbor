@@ -1,4 +1,4 @@
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::HashSet;
 
@@ -6,7 +6,7 @@ const MAX_ITEMS: usize = 100_000;
 const MAX_TIMESTAMP_SECONDS: f64 = 172_800.0; // 48 hours
 const MAX_TEXT_CHARS: usize = 20_000;
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TimedEntry {
     pub start: f64,
@@ -14,7 +14,7 @@ pub struct TimedEntry {
     pub text: String,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NormalizedTranscript {
     pub text: String,
@@ -22,6 +22,26 @@ pub struct NormalizedTranscript {
     pub segments: Vec<TimedEntry>,
     pub words: Vec<TimedEntry>,
     pub warnings: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MergedTranscript {
+    pub text: String,
+    pub language: Option<String>,
+    pub segments: Vec<TimedEntry>,
+    pub words: Vec<TimedEntry>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub word_fallbacks: Option<Vec<TimedEntry>>,
+    pub warnings: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChunkTranscriptPart {
+    pub offset: f64,
+    pub duration: f64,
+    pub transcript: NormalizedTranscript,
 }
 
 fn clean_text(raw: &str) -> String {
@@ -412,6 +432,114 @@ pub fn normalize_transcript(response: &Value) -> Result<NormalizedTranscript, St
         language,
         segments,
         words,
+        warnings,
+    })
+}
+
+pub fn clean_timed_entries(items: &[TimedEntry]) -> Result<Vec<TimedEntry>, String> {
+    let raw: Vec<RawEntry> = items
+        .iter()
+        .map(|item| RawEntry {
+            start: Some(item.start),
+            end: Some(item.end),
+            end_invalid_type: false,
+            text: Some(item.text.clone()),
+        })
+        .collect();
+    clean_entries(&raw)
+}
+
+pub fn merge_chunks(parts: &[ChunkTranscriptPart]) -> Result<MergedTranscript, String> {
+    let mut ordered: Vec<&ChunkTranscriptPart> = parts.iter().collect();
+    ordered.sort_by(|a, b| a.offset.total_cmp(&b.offset));
+
+    let mut words: Vec<TimedEntry> = Vec::new();
+    let mut segments: Vec<TimedEntry> = Vec::new();
+    let mut word_fallbacks: Vec<TimedEntry> = Vec::new();
+    let mut text = String::new();
+    let mut language: Option<String> = None;
+    let mut warnings: Vec<String> = Vec::new();
+    let mut seen_warnings: HashSet<String> = HashSet::new();
+    let mut cutoff = 0.0f64;
+
+    for (i, part) in ordered.iter().enumerate() {
+        let offset = part.offset;
+        let duration = part.duration;
+        let transcript = &part.transcript;
+        let right = if i + 1 < ordered.len() {
+            (offset + duration + ordered[i + 1].offset) / 2.0
+        } else {
+            f64::INFINITY
+        };
+
+        for is_words in [true, false] {
+            let items: &[TimedEntry] = if is_words {
+                &transcript.words
+            } else if transcript.segments.is_empty() {
+                &transcript.words
+            } else {
+                &transcript.segments
+            };
+            let target = if is_words { &mut words } else { &mut segments };
+
+            for item in items {
+                let start = offset + item.start;
+                let end = (offset + item.end).min(offset + duration);
+                let midpoint = (start + end) / 2.0;
+                // Midpoint ownership avoids repeated words in the 1.5s chunk overlap.
+                if midpoint < cutoff || midpoint >= right || end <= start {
+                    continue;
+                }
+                if let Some(prev) = target.last() {
+                    if prev.text.to_lowercase() == item.text.to_lowercase() && start < prev.end {
+                        continue;
+                    }
+                }
+                let shifted = TimedEntry {
+                    start,
+                    end,
+                    text: item.text.clone(),
+                };
+                if !is_words && transcript.words.is_empty() {
+                    word_fallbacks.push(shifted.clone());
+                }
+                target.push(shifted);
+            }
+        }
+
+        cutoff = right;
+        if !transcript.text.is_empty() {
+            if !text.is_empty() {
+                text.push('\n');
+            }
+            text.push_str(&transcript.text);
+        }
+        if language.is_none() {
+            if let Some(lang) = transcript.language.as_ref().filter(|s| !s.is_empty()) {
+                language = Some(lang.clone());
+            }
+        }
+        for w in &transcript.warnings {
+            if seen_warnings.insert(w.clone()) {
+                warnings.push(w.clone());
+            }
+        }
+    }
+
+    let cleaned_words = clean_timed_entries(&words)?;
+    let cleaned_segments = clean_timed_entries(&segments)?;
+    let cleaned_fallbacks = if !word_fallbacks.is_empty() && !cleaned_words.is_empty() {
+        Some(clean_timed_entries(&word_fallbacks)?)
+    } else {
+        None
+    };
+
+    Ok(MergedTranscript {
+        text,
+        language,
+        segments: cleaned_segments,
+        words: cleaned_words,
+        word_fallbacks: cleaned_fallbacks,
         warnings,
     })
 }

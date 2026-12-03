@@ -1,6 +1,7 @@
 import type { TrackInfo } from "@/lib/player/bridge";
 import { subtitleTrackLanguageLabel, subtitleTrackTitle } from "@/lib/subtitles/track-label";
 import type { SubtitleContentContext } from "./subtitle-context-store";
+import type { AiSubtitlesMenuState } from "./ai-subtitles-store";
 import type { Group, SubtitleMenuProps } from "./types";
 import type { GeneratedSubtitleGroup } from "@/lib/subtitles/types";
 import type { TranslationJob } from "@/lib/subtitles/translation-jobs";
@@ -14,8 +15,10 @@ export function buildOverlayState(
     translations: TranslationJob[];
     addedUrls: string[];
   },
+  aiSubtitlesState?: AiSubtitlesMenuState | null,
 ) {
   return {
+    engine: props.engine ?? "html5",
     tracks: props.tracks,
     selectedId: props.selectedId,
     delaySec: props.delaySec,
@@ -26,6 +29,7 @@ export function buildOverlayState(
     episode: props.episode ?? null,
     preferredLanguages,
     subtitleContext,
+    aiSubtitlesState: aiSubtitlesState ?? null,
     ...translationState,
   };
 }

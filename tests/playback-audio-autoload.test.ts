@@ -73,6 +73,12 @@ async function fixture(remembered = true) {
     "@/lib/subtitles/provider-label": { subtitleStreamDescriptor: () => null },
     "@/components/player/subtitle-menu/subtitle-search-store": { publishSubtitleSearch() {} },
     "@/components/player/subtitle-menu/subtitle-context-store": { publishSubtitleContext() {} },
+    "@/lib/ai-subtitles/autoload-guard": {
+      getAiPreferredLoadState: () => ({ mediaUrl: "", status: "idle", appliedTrackUrl: null }),
+      isAiRememberedPlaybackChoice: () => false,
+      shouldDeferAutoSubtitleToAi: () => false,
+      useAiPreferredLoadState: () => ({ mediaUrl: "", status: "idle", appliedTrackUrl: null }),
+    },
     "@/lib/player-prefs": { readPlayerPrefs: () => ({ audioLang: "eng", subsOff: true }) },
     "@/lib/playback-history": {
       ...playbackHistory,

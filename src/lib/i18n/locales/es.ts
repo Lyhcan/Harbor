@@ -442,6 +442,21 @@ const es: Record<string, string> = {
   "Generated subtitle layout": "Diseño de subtítulos generados",
   "Audio & delivery": "Audio y entrega",
   "Save folder & cache": "Carpeta de guardado y caché",
+  "Maximum time to wait for a single transcription request (10–600 seconds). Timeouts are never retried automatically.":
+    "Tiempo máximo de espera para una sola solicitud de transcripción (10–600 segundos). Los tiempos de espera agotados nunca se reintentan automáticamente.",
+  "Auto-retry on rate limit (HTTP 429)": "Reintento automático por límite de tasa (HTTP 429)",
+  "Automatically wait and retry only when the provider replies with HTTP 429 (rate limit). Never retries auth errors, timeouts, or network failures.":
+    "Espera y reintenta automáticamente solo cuando el proveedor responde con HTTP 429 (límite de tasa). Nunca reintenta errores de autenticación, tiempos agotados ni fallos de red.",
+  "Retry delay (seconds)": "Espera de reintento (segundos)",
+  "Default wait before retrying after HTTP 429 when the provider does not send a Retry-After time (5–300 seconds). Waits over 5 minutes stop immediately and keep partial progress.":
+    "Espera predeterminada antes de reintentar tras HTTP 429 cuando el proveedor no envía Retry-After (5–300 segundos). Esperas de más de 5 minutos se detienen al instante y conservan el progreso parcial.",
+  "Max retries per part": "Reintentos máximos por parte",
+  "Maximum automatic retries per audio part on HTTP 429 before stopping and saving partial progress (1–10).":
+    "Máximo de reintentos automáticos por parte de audio en HTTP 429 antes de detenerse y guardar el progreso parcial (1–10).",
+  "Rate limited — retrying part {current}/{total} in {seconds}s…":
+    "Límite alcanzado — reintentando parte {current}/{total} en {seconds}s…",
+  "Rate limited — retrying in {seconds}s…":
+    "Límite alcanzado — reintentando en {seconds}s…",
 };
 
 export default es;

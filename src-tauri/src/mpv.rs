@@ -275,6 +275,277 @@ impl MpvState {
         }
         Ok(Some(path))
     }
+
+    pub(crate) async fn active_audio_source(
+        &self,
+    ) -> Result<crate::ai_subtitles::audio::ActiveMpvAudioSource, String> {
+        let (mpv, is_live) = {
+            let guard = self.inner.lock().await;
+            let Some(session) = guard.as_ref() else {
+                return Err("No active playback session in mpv.".to_string());
+            };
+            (session.mpv.clone(), session.is_live)
+        };
+
+        let raw_path = mpv
+            .get_property::<String>("path")
+            .map_err(|_| "No media source is currently loaded in mpv.".to_string())?;
+        let (media_input, is_local_file) = normalize_mpv_media_path(&raw_path);
+        let local_file_size = if is_local_file {
+            std::fs::metadata(&media_input).ok().map(|m| m.len())
+        } else {
+            None
+        };
+
+        let duration_sec = mpv
+            .get_property::<f64>("duration")
+            .ok()
+            .filter(|d| d.is_finite() && *d > 0.0);
+
+        let mut headers = HashMap::new();
+        if let Ok(ua) = mpv.get_property::<String>("user-agent") {
+            let trimmed = ua.trim();
+            if !trimmed.is_empty() {
+                headers.insert("User-Agent".to_string(), trimmed.to_string());
+            }
+        }
+        if let Ok(raw_fields) = mpv.get_property::<String>("http-header-fields") {
+            for field in raw_fields.split(',') {
+                if let Some((k, v)) = field.split_once(':') {
+                    let key = k.trim();
+                    let val = v.trim();
+                    if !key.is_empty() {
+                        headers.insert(key.to_string(), val.to_string());
+                    }
+                }
+            }
+        }
+
+        let aid = mpv
+            .get_property::<String>("aid")
+            .ok()
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty() && s != "no" && s != "auto");
+
+        let track_list_json = mpv
+            .get_property::<MpvNode>("track-list")
+            .map(mpv_node_to_json)
+            .unwrap_or(Value::Array(Vec::new()));
+
+        let mut internal_ordinal: u32 = 0;
+        let mut audio_tracks_count: usize = 0;
+        struct ParsedAudio {
+            ordinal: u32,
+            ff_index: Option<u32>,
+            lang: Option<String>,
+            title: Option<String>,
+            codec: Option<String>,
+            external: bool,
+            external_filename: Option<String>,
+            selected: bool,
+        }
+        let mut parsed_audio: Vec<ParsedAudio> = Vec::new();
+        if let Some(arr) = track_list_json.as_array() {
+            for item in arr {
+                let Some(obj) = item.as_object() else {
+                    continue;
+                };
+                if obj.get("type").and_then(Value::as_str) != Some("audio") {
+                    continue;
+                }
+                audio_tracks_count += 1;
+                let external = obj.get("external").and_then(Value::as_bool) == Some(true);
+                let ordinal = if external { 0 } else { internal_ordinal };
+                if !external {
+                    internal_ordinal += 1;
+                }
+                let id_str = obj
+                    .get("id")
+                    .and_then(|v| {
+                        v.as_i64()
+                            .map(|n| n.to_string())
+                            .or_else(|| v.as_str().map(str::to_string))
+                    })
+                    .unwrap_or_default();
+                let selected = obj.get("selected").and_then(Value::as_bool) == Some(true)
+                    || aid.as_deref() == Some(id_str.as_str());
+                let ff_index = obj
+                    .get("ff-index")
+                    .and_then(Value::as_i64)
+                    .and_then(|n| u32::try_from(n).ok());
+                let lang = obj
+                    .get("lang")
+                    .or_else(|| obj.get("language"))
+                    .and_then(Value::as_str)
+                    .and_then(crate::subsync::audio_tracks::norm_lang);
+                let title = obj
+                    .get("title")
+                    .and_then(Value::as_str)
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_string);
+                let codec = obj
+                    .get("codec-desc")
+                    .or_else(|| obj.get("codec"))
+                    .and_then(Value::as_str)
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_string);
+                let external_filename = obj
+                    .get("external-filename")
+                    .and_then(Value::as_str)
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(|s| normalize_mpv_media_path(s).0);
+
+                parsed_audio.push(ParsedAudio {
+                    ordinal,
+                    ff_index,
+                    lang,
+                    title,
+                    codec,
+                    external,
+                    external_filename,
+                    selected,
+                });
+            }
+        }
+
+        let active = parsed_audio
+            .iter()
+            .find(|t| t.selected)
+            .or_else(|| parsed_audio.iter().find(|t| !t.external))
+            .or_else(|| parsed_audio.first());
+
+        let (
+            ffmpeg_input,
+            ffmpeg_is_local,
+            ffmpeg_map_spec,
+            audio_track_key,
+            audio_track_label,
+            audio_track_lang,
+            audio_ordinal,
+        ) = if let Some(track) = active {
+            let lang_norm = track.lang.clone().unwrap_or_default();
+            let title_norm = track
+                .title
+                .as_deref()
+                .unwrap_or("")
+                .trim()
+                .to_ascii_lowercase();
+            let codec_norm = track
+                .codec
+                .as_deref()
+                .unwrap_or("")
+                .trim()
+                .to_ascii_lowercase();
+
+            if track.external {
+                if let Some(ext_path) = track.external_filename.as_ref() {
+                    let ext_local = !ext_path.starts_with("http://") && !ext_path.starts_with("https://");
+                    let ext_base = std::path::Path::new(ext_path)
+                        .file_name()
+                        .and_then(|n| n.to_str())
+                        .unwrap_or("audio")
+                        .to_ascii_lowercase();
+                    let label = track
+                        .title
+                        .clone()
+                        .or_else(|| track.lang.clone())
+                        .unwrap_or_else(|| "External audio".to_string());
+                    (
+                        ext_path.clone(),
+                        ext_local,
+                        "0:a:0".to_string(),
+                        format!("ext:{ext_base}|lang:{lang_norm}"),
+                        label,
+                        track.lang.clone(),
+                        0,
+                    )
+                } else {
+                    (
+                        media_input.clone(),
+                        is_local_file,
+                        "0:a:0".to_string(),
+                        format!("idx:0|lang:{lang_norm}|title:{title_norm}|codec:{codec_norm}"),
+                        "Audio 1".to_string(),
+                        track.lang.clone(),
+                        0,
+                    )
+                }
+            } else {
+                let map_spec = if let Some(ff_idx) = track.ff_index {
+                    format!("0:{ff_idx}")
+                } else {
+                    format!("0:a:{}", track.ordinal)
+                };
+                let mut label_parts = Vec::new();
+                if let Some(t) = track.title.as_deref() {
+                    label_parts.push(t.to_string());
+                } else if let Some(l) = track.lang.as_deref() {
+                    label_parts.push(l.to_uppercase());
+                } else {
+                    label_parts.push(format!("Audio {}", track.ordinal + 1));
+                }
+                if let Some(c) = track.codec.as_deref() {
+                    label_parts.push(c.to_uppercase());
+                }
+                (
+                    media_input.clone(),
+                    is_local_file,
+                    map_spec,
+                    format!(
+                        "idx:{}|lang:{lang_norm}|title:{title_norm}|codec:{codec_norm}",
+                        track.ordinal
+                    ),
+                    label_parts.join(" · "),
+                    track.lang.clone(),
+                    track.ordinal,
+                )
+            }
+        } else {
+            (
+                media_input.clone(),
+                is_local_file,
+                "0:a:0".to_string(),
+                "idx:0|lang:|title:|codec:".to_string(),
+                "Default audio".to_string(),
+                None,
+                0,
+            )
+        };
+
+        Ok(crate::ai_subtitles::audio::ActiveMpvAudioSource {
+            ffmpeg_input,
+            ffmpeg_is_local,
+            ffmpeg_map_spec,
+            headers,
+            is_live,
+            duration_sec,
+            is_local_file,
+            local_file_size,
+            audio_track_key,
+            audio_track_label,
+            audio_track_lang,
+            audio_ordinal,
+            has_multiple_audio_tracks: audio_tracks_count > 1,
+        })
+    }
+}
+
+fn normalize_mpv_media_path(raw: &str) -> (String, bool) {
+    let trimmed = raw.trim();
+    if let Ok(url) = url::Url::parse(trimmed) {
+        if url.scheme() == "file" {
+            if let Ok(local) = url.to_file_path() {
+                return (local.to_string_lossy().into_owned(), true);
+            }
+        } else if url.scheme() == "http" || url.scheme() == "https" {
+            return (trimmed.to_string(), false);
+        }
+    }
+    let is_local = !trimmed.starts_with("http://") && !trimmed.starts_with("https://");
+    (trimmed.to_string(), is_local)
 }
 
 #[cfg(target_os = "macos")]
@@ -4826,6 +5097,9 @@ pub async fn sub_download(
 
 #[tauri::command]
 pub async fn mpv_stop(app: AppHandle, state: State<'_, MpvState>) -> Result<(), String> {
+    if let Some(mgr) = app.try_state::<crate::ai_subtitles::jobs::AiSubtitlesManager>() {
+        mgr.cancel_all();
+    }
     #[cfg(windows)]
     let _lifecycle = state.lifecycle.lock().await;
     let mut g = state.inner.lock().await;
@@ -4883,6 +5157,9 @@ pub async fn mpv_stop(app: AppHandle, state: State<'_, MpvState>) -> Result<(), 
 
 #[tauri::command]
 pub async fn mpv_release_media(app: AppHandle, state: State<'_, MpvState>) -> Result<bool, String> {
+    if let Some(mgr) = app.try_state::<crate::ai_subtitles::jobs::AiSubtitlesManager>() {
+        mgr.cancel_all();
+    }
     #[cfg(windows)]
     {
         let (mpv, embedded) = {

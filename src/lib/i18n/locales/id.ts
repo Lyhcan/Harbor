@@ -411,6 +411,21 @@ const id: Record<string, string> = {
   "Generated subtitle layout": "Tata letak subtitle yang dibuat",
   "Audio & delivery": "Audio & pengiriman",
   "Save folder & cache": "Folder simpan & cache",
+  "Maximum time to wait for a single transcription request (10–600 seconds). Timeouts are never retried automatically.":
+    "Waktu tunggu maksimum untuk satu permintaan transkripsi (10–600 detik). Timeout tidak pernah dicoba ulang secara otomatis.",
+  "Auto-retry on rate limit (HTTP 429)": "Coba ulang otomatis saat batas laju (HTTP 429)",
+  "Automatically wait and retry only when the provider replies with HTTP 429 (rate limit). Never retries auth errors, timeouts, or network failures.":
+    "Menunggu dan mencoba ulang otomatis hanya jika penyedia membalas dengan HTTP 429 (batas laju). Tidak pernah mencoba ulang kesalahan autentikasi, timeout, atau kegagalan jaringan.",
+  "Retry delay (seconds)": "Jeda coba ulang (detik)",
+  "Default wait before retrying after HTTP 429 when the provider does not send a Retry-After time (5–300 seconds). Waits over 5 minutes stop immediately and keep partial progress.":
+    "Waktu tunggu default sebelum mencoba ulang setelah HTTP 429 jika penyedia tidak mengirim waktu Retry-After (5–300 detik). Tunggu di atas 5 menit berhenti seketika dan menyimpan progres sebagian.",
+  "Max retries per part": "Percobaan ulang maks per bagian",
+  "Maximum automatic retries per audio part on HTTP 429 before stopping and saving partial progress (1–10).":
+    "Batas maksimum percobaan ulang otomatis per bagian audio saat HTTP 429 sebelum berhenti dan menyimpan progres sebagian (1–10).",
+  "Rate limited — retrying part {current}/{total} in {seconds}s…":
+    "Batas laju tercapai — mencoba ulang bagian {current}/{total} dalam {seconds}d…",
+  "Rate limited — retrying in {seconds}s…":
+    "Batas laju tercapai — mencoba ulang dalam {seconds}d…",
 };
 
 export default id;

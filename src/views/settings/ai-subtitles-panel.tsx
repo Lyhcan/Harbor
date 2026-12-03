@@ -16,6 +16,7 @@ import { useSettings } from "@/lib/settings";
 import { useT } from "@/lib/i18n";
 import {
   aiSubtitlesAvailable,
+  clearAiSubtitlesCache,
   discoverAiSubtitlesModels,
   getAiSubtitlesConfig,
   getAiSubtitlesStorageInfo,
@@ -354,6 +355,9 @@ function AiSubtitlesDesktopPanel() {
   // Folder & cache info state
   const [storageInfo, setStorageInfo] = useState<AiSubtitlesStorageInfo | null>(null);
   const [folderError, setFolderError] = useState<string | null>(null);
+  const [clearCacheOpen, setClearCacheOpen] = useState(false);
+  const [clearingCache, setClearingCache] = useState(false);
+  const [cacheError, setCacheError] = useState<string | null>(null);
 
   const refreshStorageInfo = useCallback(async () => {
     try {
@@ -367,6 +371,22 @@ function AiSubtitlesDesktopPanel() {
   useEffect(() => {
     void refreshStorageInfo();
   }, [refreshStorageInfo]);
+
+  const onConfirmClearCache = async () => {
+    setClearingCache(true);
+    setCacheError(null);
+    try {
+      const next = await clearAiSubtitlesCache(cfg);
+      setStorageInfo(next);
+      setClearCacheOpen(false);
+    } catch (err) {
+      setCacheError(
+        err instanceof Error ? err.message : t("Could not clear the AI subtitle cache."),
+      );
+    } finally {
+      setClearingCache(false);
+    }
+  };
 
   const onPickSaveFolder = async () => {
     setFolderError(null);
@@ -487,6 +507,14 @@ function AiSubtitlesDesktopPanel() {
           sub={t("Select the newly generated subtitle track automatically as soon as it is ready.")}
           value={cfg.autoActivateTrack}
           onChange={(autoActivateTrack) => patchCfg({ autoActivateTrack })}
+        />
+        <ToggleRow
+          label={t("Prefer cached AI subtitles on load")}
+          sub={t(
+            "Automatically load and select a complete cached AI subtitle matching the exact video release and active audio track at zero API cost.",
+          )}
+          value={cfg.preferCachedOnLoad}
+          onChange={(preferCachedOnLoad) => patchCfg({ preferCachedOnLoad })}
         />
         <SettingRow
           label={t("Automatic generation")}
@@ -1225,7 +1253,7 @@ function AiSubtitlesDesktopPanel() {
               <SettingRow
                 label={t("Request timeout (seconds)")}
                 desc={t(
-                  "Maximum time to wait for a single transcription request (10–600 seconds). Harbor never retries automatically.",
+                  "Maximum time to wait for a single transcription request (10–600 seconds). Timeouts are never retried automatically.",
                 )}
               >
                 <NumberField
@@ -1235,6 +1263,49 @@ function AiSubtitlesDesktopPanel() {
                   max={600}
                   fallback={DEFAULT_AI_SUBTITLES_SETTINGS.timeoutSeconds}
                   onCommit={(timeoutSeconds) => patchCfg({ timeoutSeconds })}
+                />
+              </SettingRow>
+
+              <ToggleRow
+                label={t("Auto-retry on rate limit (HTTP 429)")}
+                sub={t(
+                  "Automatically wait and retry only when the provider replies with HTTP 429 (rate limit). Never retries auth errors, timeouts, or network failures.",
+                )}
+                value={cfg.rateLimitAutoRetry}
+                onChange={(rateLimitAutoRetry) => patchCfg({ rateLimitAutoRetry })}
+              />
+
+              <SettingRow
+                label={t("Retry delay (seconds)")}
+                desc={t(
+                  "Default wait before retrying after HTTP 429 when the provider does not send a Retry-After time (5–300 seconds). Waits over 5 minutes stop immediately and keep partial progress.",
+                )}
+              >
+                <NumberField
+                  ariaLabel={t("Retry delay (seconds)")}
+                  value={cfg.rateLimitRetryDelaySeconds}
+                  min={5}
+                  max={300}
+                  fallback={DEFAULT_AI_SUBTITLES_SETTINGS.rateLimitRetryDelaySeconds}
+                  onCommit={(rateLimitRetryDelaySeconds) =>
+                    patchCfg({ rateLimitRetryDelaySeconds })
+                  }
+                />
+              </SettingRow>
+
+              <SettingRow
+                label={t("Max retries per part")}
+                desc={t(
+                  "Maximum automatic retries per audio part on HTTP 429 before stopping and saving partial progress (1–10).",
+                )}
+              >
+                <NumberField
+                  ariaLabel={t("Max retries per part")}
+                  value={cfg.rateLimitMaxRetries}
+                  min={1}
+                  max={10}
+                  fallback={DEFAULT_AI_SUBTITLES_SETTINGS.rateLimitMaxRetries}
+                  onCommit={(rateLimitMaxRetries) => patchCfg({ rateLimitMaxRetries })}
                 />
               </SettingRow>
             </div>
@@ -1329,22 +1400,75 @@ function AiSubtitlesDesktopPanel() {
                 {storageInfo?.effectiveCacheFolder || t("Default internal cache folder")}
               </span>
               <span>
-                {storageInfo
-                  ? t("{count} cached file(s) · {size}. Cache clearing activates in Stage 2.", {
-                      count: storageInfo.cacheEntryCount,
-                      size: formatBytes(storageInfo.cacheSizeBytes),
-                    })
-                  : t("Cache status and cleanup activate in Stage 2.")}
+                {!storageInfo
+                  ? t("Reading cache status…")
+                  : storageInfo.cacheEntryCount === 0
+                    ? t("Cache is empty · 0 B")
+                    : storageInfo.partialCount > 0
+                      ? t("{complete} complete, {partial} resumable · {size}", {
+                          complete: storageInfo.completeCount,
+                          partial: storageInfo.partialCount,
+                          size: formatBytes(storageInfo.cacheSizeBytes),
+                        })
+                      : t("{complete} cached subtitle(s) · {size}", {
+                          complete: storageInfo.completeCount,
+                          size: formatBytes(storageInfo.cacheSizeBytes),
+                        })}
               </span>
             </span>
           }
+          warn={cacheError ?? undefined}
         >
-          <SButton disabled title={t("Cache cleanup will be enabled in Stage 2")}>
+          <SButton
+            variant="danger"
+            disabled={!storageInfo || storageInfo.cacheEntryCount === 0 || clearingCache}
+            onClick={() => {
+              setCacheError(null);
+              setClearCacheOpen(true);
+            }}
+          >
             <Trash2 size={15} />
             {t("Clear cache")}
           </SButton>
         </SettingRow>
       </Section>
+
+      {/* Confirmation modal for clearing internal AI subtitle cache */}
+      <SettingsModal
+        open={clearCacheOpen}
+        onClose={() => {
+          if (!clearingCache) setClearCacheOpen(false);
+        }}
+        title={t("Clear AI subtitle cache?")}
+        sub={t(
+          "This removes all cached complete and resumable AI transcriptions inside the cache folder.",
+        )}
+        actions={
+          <>
+            <ModalButton
+              ghost
+              onClick={() => {
+                if (!clearingCache) setClearCacheOpen(false);
+              }}
+            >
+              {t("Cancel")}
+            </ModalButton>
+            <ModalButton
+              onClick={() => {
+                if (!clearingCache) void onConfirmClearCache();
+              }}
+            >
+              {clearingCache ? t("Clearing…") : t("Clear cache")}
+            </ModalButton>
+          </>
+        }
+      >
+        <p className="text-[14.5px] leading-[22px] text-ink-muted">
+          {t(
+            "Exported .srt and .vtt files already saved in your subtitle save folder will not be deleted.",
+          )}
+        </p>
+      </SettingsModal>
 
       {/* Confirmation modal for enabling global automatic AI subtitle generation */}
       <SettingsModal

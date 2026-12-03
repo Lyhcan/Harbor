@@ -447,6 +447,21 @@ const fr: Record<string, string> = {
   "Generated subtitle layout": "Mise en page des sous-titres générés",
   "Audio & delivery": "Audio et livraison",
   "Save folder & cache": "Dossier d'enregistrement et cache",
+  "Maximum time to wait for a single transcription request (10–600 seconds). Timeouts are never retried automatically.":
+    "Délai d'attente maximal pour une requête de transcription (10–600 secondes). Les expirations de délai ne sont jamais relancées automatiquement.",
+  "Auto-retry on rate limit (HTTP 429)": "Réessayer automatiquement en cas de limite (HTTP 429)",
+  "Automatically wait and retry only when the provider replies with HTTP 429 (rate limit). Never retries auth errors, timeouts, or network failures.":
+    "Attend et réessaie automatiquement uniquement lorsque le fournisseur répond par HTTP 429 (limite de débit). Ne réessaie jamais les erreurs d'authentification, les expirations ou les pannes réseau.",
+  "Retry delay (seconds)": "Délai avant nouvelle tentative (secondes)",
+  "Default wait before retrying after HTTP 429 when the provider does not send a Retry-After time (5–300 seconds). Waits over 5 minutes stop immediately and keep partial progress.":
+    "Attente par défaut avant de réessayer après HTTP 429 si le fournisseur n'indique pas Retry-After (5–300 secondes). Les attentes de plus de 5 minutes s'arrêtent immédiatement et conservent la progression partielle.",
+  "Max retries per part": "Nombre maximal de tentatives par partie",
+  "Maximum automatic retries per audio part on HTTP 429 before stopping and saving partial progress (1–10).":
+    "Nombre maximal de nouvelles tentatives automatiques par partie audio sur HTTP 429 avant d'arrêter et d'enregistrer la progression partielle (1–10).",
+  "Rate limited — retrying part {current}/{total} in {seconds}s…":
+    "Limite atteinte — nouvelle tentative pour la partie {current}/{total} dans {seconds}s…",
+  "Rate limited — retrying in {seconds}s…":
+    "Limite atteinte — nouvelle tentative dans {seconds}s…",
 };
 
 export default fr;

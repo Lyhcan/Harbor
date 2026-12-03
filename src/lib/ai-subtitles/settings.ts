@@ -19,6 +19,7 @@ export type AiSubtitlesSettings = {
   enabled: boolean;
   showPlayerButton: boolean;
   autoActivateTrack: boolean;
+  preferCachedOnLoad: boolean;
   autoMode: AiSubtitlesAutoMode;
   autoDelaySeconds: number;
   autoMaxDurationMinutes: number;
@@ -56,6 +57,9 @@ export type AiSubtitlesSettings = {
   chunkSeconds: number;
   maxUploadMb: number;
   timeoutSeconds: number;
+  rateLimitAutoRetry: boolean;
+  rateLimitRetryDelaySeconds: number;
+  rateLimitMaxRetries: number;
 
   // Save folder & cache
   cacheEnabled: boolean;
@@ -102,6 +106,7 @@ export const DEFAULT_AI_SUBTITLES_SETTINGS: AiSubtitlesSettings = {
   enabled: true,
   showPlayerButton: true,
   autoActivateTrack: true,
+  preferCachedOnLoad: true,
   autoMode: "off",
   autoDelaySeconds: 10,
   autoMaxDurationMinutes: 90,
@@ -136,6 +141,9 @@ export const DEFAULT_AI_SUBTITLES_SETTINGS: AiSubtitlesSettings = {
   chunkSeconds: 120,
   maxUploadMb: 24,
   timeoutSeconds: 150,
+  rateLimitAutoRetry: true,
+  rateLimitRetryDelaySeconds: 20,
+  rateLimitMaxRetries: 3,
 
   cacheEnabled: true,
   saveFolder: "",
@@ -427,6 +435,10 @@ export function sanitizeAiSubtitlesSettings(raw: unknown): AiSubtitlesSettings {
       input.autoActivateTrack,
       DEFAULT_AI_SUBTITLES_SETTINGS.autoActivateTrack,
     ),
+    preferCachedOnLoad: sanitizeBool(
+      input.preferCachedOnLoad,
+      DEFAULT_AI_SUBTITLES_SETTINGS.preferCachedOnLoad,
+    ),
     autoMode: sanitizeEnum<AiSubtitlesAutoMode>(
       input.autoMode,
       ["off", "missing", "always"],
@@ -526,6 +538,22 @@ export function sanitizeAiSubtitlesSettings(raw: unknown): AiSubtitlesSettings {
       10,
       600,
       DEFAULT_AI_SUBTITLES_SETTINGS.timeoutSeconds,
+    ),
+    rateLimitAutoRetry: sanitizeBool(
+      input.rateLimitAutoRetry,
+      DEFAULT_AI_SUBTITLES_SETTINGS.rateLimitAutoRetry,
+    ),
+    rateLimitRetryDelaySeconds: clampInt(
+      input.rateLimitRetryDelaySeconds,
+      5,
+      300,
+      DEFAULT_AI_SUBTITLES_SETTINGS.rateLimitRetryDelaySeconds,
+    ),
+    rateLimitMaxRetries: clampInt(
+      input.rateLimitMaxRetries,
+      1,
+      10,
+      DEFAULT_AI_SUBTITLES_SETTINGS.rateLimitMaxRetries,
     ),
 
     cacheEnabled: sanitizeBool(input.cacheEnabled, DEFAULT_AI_SUBTITLES_SETTINGS.cacheEnabled),

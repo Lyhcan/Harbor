@@ -6,13 +6,16 @@ use crate::ai_subtitles::transcript::{
     normalize_transcript, parse_chat_transcript, NormalizedTranscript,
 };
 use base64::{engine::general_purpose::STANDARD as B64, Engine as _};
-use reqwest::header::{HeaderMap, HeaderName, HeaderValue, AUTHORIZATION, CONTENT_TYPE};
+use regex::Regex;
+use reqwest::header::{HeaderMap, HeaderName, HeaderValue, AUTHORIZATION, CONTENT_TYPE, RETRY_AFTER};
 use reqwest::multipart::{Form, Part};
+use reqwest::StatusCode;
 use serde::Serialize;
 use serde_json::{json, Value};
 use std::collections::HashSet;
 use std::path::Path;
-use std::time::{Duration, Instant};
+use std::sync::OnceLock;
+use std::time::{Duration, Instant, SystemTime};
 
 pub const MAX_TEST_AUDIO_BYTES: u64 = 2 * 1024 * 1024; // 2 MB strict cap for quick audio tests
 const DISCOVERY_TIMEOUT_SECS: u64 = 15;
@@ -440,21 +443,146 @@ async fn discover_models_validated(
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TranscribeError {
+    Cancelled,
+    RateLimited {
+        retry_after_secs: Option<u64>,
+        message: String,
+    },
+    Fatal(String),
+}
+
+impl TranscribeError {
+    pub fn into_message(self) -> String {
+        match self {
+            TranscribeError::Cancelled => "Cancelled".to_string(),
+            TranscribeError::RateLimited { message, .. } | TranscribeError::Fatal(message) => {
+                message
+            }
+        }
+    }
+}
+
+const MAX_PARSED_RETRY_AFTER_SECS: u64 = 86_400 * 7;
+
+pub fn parse_rate_limit_wait_secs(
+    retry_after_header: Option<&str>,
+    body: &str,
+) -> Option<u64> {
+    if let Some(raw_header) = retry_after_header {
+        let trimmed = raw_header.trim();
+        if !trimmed.is_empty() {
+            if let Ok(secs) = trimmed.parse::<f64>() {
+                if secs.is_finite() && secs >= 0.0 {
+                    let rounded = secs.ceil() as u64;
+                    return Some(rounded.clamp(1, MAX_PARSED_RETRY_AFTER_SECS));
+                }
+            }
+            if let Ok(target) = httpdate::parse_http_date(trimmed) {
+                let secs = match target.duration_since(SystemTime::now()) {
+                    Ok(dur) => dur.as_secs_f64().ceil() as u64,
+                    Err(_) => 1,
+                };
+                return Some(secs.clamp(1, MAX_PARSED_RETRY_AFTER_SECS));
+            }
+        }
+    }
+
+    static PHRASE_RE: OnceLock<Regex> = OnceLock::new();
+    static TOKEN_RE: OnceLock<Regex> = OnceLock::new();
+    let phrase_re = PHRASE_RE.get_or_init(|| {
+        Regex::new(r"(?i)(?:try\s+again\s+in|retry[- ]after|retry\s+in|please\s+wait(?:\s+for)?|wait(?:\s+for)?)\s*:?\s*((?:\.\d|[^\r\n.;,!?\x22']){1,64})").unwrap()
+    });
+    let token_re = TOKEN_RE.get_or_init(|| {
+        Regex::new(r"(?i)(\d+(?:\.\d+)?)\s*([a-z]+)").unwrap()
+    });
+
+    for caps in phrase_re.captures_iter(body) {
+        let Some(span) = caps.get(1).map(|m| m.as_str()) else {
+            continue;
+        };
+        let mut total_secs = 0.0f64;
+        let mut matched_any = false;
+        for tok in token_re.captures_iter(span) {
+            let Ok(val) = tok[1].parse::<f64>() else {
+                continue;
+            };
+            if !val.is_finite() || val < 0.0 {
+                continue;
+            }
+            let unit = tok[2].to_ascii_lowercase();
+            let mult = match unit.as_str() {
+                "ms" | "millisecond" | "milliseconds" => 0.001,
+                "s" | "sec" | "secs" | "second" | "seconds" => 1.0,
+                "m" | "min" | "mins" | "minute" | "minutes" => 60.0,
+                "h" | "hr" | "hrs" | "hour" | "hours" => 3600.0,
+                "d" | "day" | "days" => 86_400.0,
+                _ => continue,
+            };
+            total_secs += val * mult;
+            matched_any = true;
+        }
+        if matched_any && total_secs.is_finite() && total_secs > 0.0 {
+            let rounded = total_secs.ceil() as u64;
+            return Some(rounded.clamp(1, MAX_PARSED_RETRY_AFTER_SECS));
+        }
+    }
+
+    None
+}
+
 pub async fn transcribe_audio_bytes(
     req: &ValidatedTranscription,
     audio_bytes: Vec<u8>,
     ext: &str,
     mime: &str,
 ) -> Result<NormalizedTranscript, String> {
-    let client = build_http_client(req.timeout_seconds)?;
+    let (_tx, rx) = tokio::sync::watch::channel(false);
+    transcribe_audio_bytes_cancellable(req, &audio_bytes, ext, mime, rx)
+        .await
+        .map_err(TranscribeError::into_message)
+}
+
+async fn await_cancellable<T>(
+    fut: impl std::future::Future<Output = Result<T, String>>,
+    cancel_rx: &mut tokio::sync::watch::Receiver<bool>,
+) -> Result<T, TranscribeError> {
+    if *cancel_rx.borrow() {
+        return Err(TranscribeError::Cancelled);
+    }
+    tokio::select! {
+        res = fut => res.map_err(TranscribeError::Fatal),
+        _ = async {
+            while !*cancel_rx.borrow() {
+                if cancel_rx.changed().await.is_err() {
+                    std::future::pending::<()>().await;
+                }
+            }
+        } => Err(TranscribeError::Cancelled),
+    }
+}
+
+pub async fn transcribe_audio_bytes_cancellable(
+    req: &ValidatedTranscription,
+    audio_bytes: &[u8],
+    ext: &str,
+    mime: &str,
+    mut cancel_rx: tokio::sync::watch::Receiver<bool>,
+) -> Result<NormalizedTranscript, TranscribeError> {
+    if *cancel_rx.borrow() {
+        return Err(TranscribeError::Cancelled);
+    }
+    let client = build_http_client(req.timeout_seconds).map_err(TranscribeError::Fatal)?;
 
     let response = match req.provider {
         ProviderKind::Groq => {
-            let headers = build_headers(req.api_key.as_deref(), false, &Default::default())?;
-            let file_part = Part::bytes(audio_bytes)
+            let headers = build_headers(req.api_key.as_deref(), false, &Default::default())
+                .map_err(TranscribeError::Fatal)?;
+            let file_part = Part::bytes(audio_bytes.to_vec())
                 .file_name(format!("audio.{ext}"))
                 .mime_str(mime)
-                .map_err(|e| format!("Invalid audio MIME type: {e}"))?;
+                .map_err(|e| TranscribeError::Fatal(format!("Invalid audio MIME type: {e}")))?;
             let mut form = Form::new()
                 .part("file", file_part)
                 .text("model", req.model.clone())
@@ -469,20 +597,27 @@ pub async fn transcribe_audio_bytes(
             if let Some(prompt) = &req.prompt {
                 form = form.text("prompt", prompt.clone());
             }
-            client
-                .post(&req.endpoint_url)
-                .headers(headers)
-                .multipart(form)
-                .send()
-                .await
-                .map_err(|e| format!("Groq transcription request failed: {e}"))?
+            await_cancellable(
+                async {
+                    client
+                        .post(&req.endpoint_url)
+                        .headers(headers)
+                        .multipart(form)
+                        .send()
+                        .await
+                        .map_err(|e| format!("Groq transcription request failed: {e}"))
+                },
+                &mut cancel_rx,
+            )
+            .await?
         }
         ProviderKind::Deepinfra => {
-            let headers = build_headers(req.api_key.as_deref(), false, &Default::default())?;
-            let file_part = Part::bytes(audio_bytes)
+            let headers = build_headers(req.api_key.as_deref(), false, &Default::default())
+                .map_err(TranscribeError::Fatal)?;
+            let file_part = Part::bytes(audio_bytes.to_vec())
                 .file_name(format!("audio.{ext}"))
                 .mime_str(mime)
-                .map_err(|e| format!("Invalid audio MIME type: {e}"))?;
+                .map_err(|e| TranscribeError::Fatal(format!("Invalid audio MIME type: {e}")))?;
             let mut form = Form::new()
                 .part("audio", file_part)
                 .text("task", "transcribe")
@@ -496,35 +631,50 @@ pub async fn transcribe_audio_bytes(
             if let Some(lang) = &req.language {
                 form = form.text("language", lang.clone());
             }
-            client
-                .post(&req.endpoint_url)
-                .headers(headers)
-                .multipart(form)
-                .send()
-                .await
-                .map_err(|e| format!("DeepInfra transcription request failed: {e}"))?
+            await_cancellable(
+                async {
+                    client
+                        .post(&req.endpoint_url)
+                        .headers(headers)
+                        .multipart(form)
+                        .send()
+                        .await
+                        .map_err(|e| format!("DeepInfra transcription request failed: {e}"))
+                },
+                &mut cancel_rx,
+            )
+            .await?
         }
         ProviderKind::Openrouter | ProviderKind::Custom => {
             let mut headers = build_headers(
                 req.api_key.as_deref(),
                 req.is_openrouter_target,
                 &req.extra_headers,
-            )?;
+            )
+            .map_err(TranscribeError::Fatal)?;
             if req.is_chat {
                 headers.insert(CONTENT_TYPE, HeaderValue::from_static("application/json"));
-                let body = build_chat_body(req, &audio_bytes, ext);
-                client
-                    .post(&req.endpoint_url)
-                    .headers(headers)
-                    .json(&body)
-                    .send()
-                    .await
-                    .map_err(|e| format!("Chat transcription request failed: {e}"))?
+                let body = build_chat_body(req, audio_bytes, ext);
+                await_cancellable(
+                    async {
+                        client
+                            .post(&req.endpoint_url)
+                            .headers(headers)
+                            .json(&body)
+                            .send()
+                            .await
+                            .map_err(|e| format!("Chat transcription request failed: {e}"))
+                    },
+                    &mut cancel_rx,
+                )
+                .await?
             } else {
-                let file_part = Part::bytes(audio_bytes)
+                let file_part = Part::bytes(audio_bytes.to_vec())
                     .file_name(format!("audio.{ext}"))
                     .mime_str(mime)
-                    .map_err(|e| format!("Invalid audio MIME type: {e}"))?;
+                    .map_err(|e| {
+                        TranscribeError::Fatal(format!("Invalid audio MIME type: {e}"))
+                    })?;
                 let mut form = Form::new()
                     .part("file", file_part)
                     .text("model", req.model.clone())
@@ -556,42 +706,66 @@ pub async fn transcribe_audio_bytes(
                         form = form.text("provider", pin_json);
                     }
                 }
-                client
-                    .post(&req.endpoint_url)
-                    .headers(headers)
-                    .multipart(form)
-                    .send()
-                    .await
-                    .map_err(|e| format!("Transcription request failed: {e}"))?
+                await_cancellable(
+                    async {
+                        client
+                            .post(&req.endpoint_url)
+                            .headers(headers)
+                            .multipart(form)
+                            .send()
+                            .await
+                            .map_err(|e| format!("Transcription request failed: {e}"))
+                    },
+                    &mut cancel_rx,
+                )
+                .await?
             }
         }
     };
 
     let status = response.status();
-    let body = response.text().await.unwrap_or_default();
+    let retry_after_header = response
+        .headers()
+        .get(RETRY_AFTER)
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_string);
+    let body = await_cancellable(
+        async { Ok(response.text().await.unwrap_or_default()) },
+        &mut cancel_rx,
+    )
+    .await?;
     if !status.is_success() {
         let detail = extract_http_error_detail(&body, status);
-        return Err(format!(
+        let msg = format!(
             "{} HTTP {}: {detail}",
             req.provider.display_name(),
             status.as_u16()
-        ));
+        );
+        if status == StatusCode::TOO_MANY_REQUESTS {
+            let retry_after_secs =
+                parse_rate_limit_wait_secs(retry_after_header.as_deref(), &body);
+            return Err(TranscribeError::RateLimited {
+                retry_after_secs,
+                message: msg,
+            });
+        }
+        return Err(TranscribeError::Fatal(msg));
     }
 
     let raw_json: Value = serde_json::from_str(&body).map_err(|_| {
-        format!(
+        TranscribeError::Fatal(format!(
             "{} returned an incomplete or invalid JSON transcript.",
             req.provider.display_name()
-        )
+        ))
     })?;
 
     let transcript_json = if req.is_chat {
-        parse_chat_transcript(&raw_json)?
+        parse_chat_transcript(&raw_json).map_err(TranscribeError::Fatal)?
     } else {
         raw_json
     };
 
-    normalize_transcript(&transcript_json)
+    normalize_transcript(&transcript_json).map_err(TranscribeError::Fatal)
 }
 
 pub async fn test_audio_file(

@@ -394,6 +394,21 @@ const hi: Record<string, string> = {
   "Generated subtitle layout": "जनरेट किए गए सबटाइटल का लेआउट",
   "Audio & delivery": "ऑडियो और डिलीवरी",
   "Save folder & cache": "सेव फ़ोल्डर और कैश",
+  "Maximum time to wait for a single transcription request (10–600 seconds). Timeouts are never retried automatically.":
+    "एक ट्रांसक्रिप्शन अनुरोध के लिए अधिकतम प्रतीक्षा समय (10–600 सेकंड)। टाइमआउट पर कभी अपने-आप दोबारा प्रयास नहीं किया जाता।",
+  "Auto-retry on rate limit (HTTP 429)": "दर सीमा पर स्वतः पुनः प्रयास (HTTP 429)",
+  "Automatically wait and retry only when the provider replies with HTTP 429 (rate limit). Never retries auth errors, timeouts, or network failures.":
+    "केवल तभी प्रतीक्षा करें और पुनः प्रयास करें जब प्रदाता HTTP 429 (दर सीमा) लौटाए। प्रमाणीकरण त्रुटियों, टाइमआउट या नेटवर्क विफलताओं पर कभी पुनः प्रयास नहीं करता।",
+  "Retry delay (seconds)": "पुनः प्रयास विलंब (सेकंड)",
+  "Default wait before retrying after HTTP 429 when the provider does not send a Retry-After time (5–300 seconds). Waits over 5 minutes stop immediately and keep partial progress.":
+    "जब प्रदाता Retry-After समय न भेजे तो HTTP 429 के बाद डिफ़ॉल्ट प्रतीक्षा (5–300 सेकंड)। 5 मिनट से अधिक की प्रतीक्षा तुरंत रुक जाती है और आंशिक प्रगति सहेजी जाती है।",
+  "Max retries per part": "प्रति भाग अधिकतम पुनः प्रयास",
+  "Maximum automatic retries per audio part on HTTP 429 before stopping and saving partial progress (1–10).":
+    "रुकने और आंशिक प्रगति सहेजने से पहले HTTP 429 पर प्रति ऑडियो भाग अधिकतम स्वतः पुनः प्रयास (1–10)।",
+  "Rate limited — retrying part {current}/{total} in {seconds}s…":
+    "दर सीमा — भाग {current}/{total} का पुनः प्रयास {seconds}s में…",
+  "Rate limited — retrying in {seconds}s…":
+    "दर सीमा — {seconds}s में पुनः प्रयास…",
 };
 
 export default hi;

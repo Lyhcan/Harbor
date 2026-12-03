@@ -401,6 +401,21 @@ const zh: Record<string, string> = {
   "Generated subtitle layout": "生成字幕布局",
   "Audio & delivery": "音频与输出",
   "Save folder & cache": "保存文件夹与缓存",
+  "Maximum time to wait for a single transcription request (10–600 seconds). Timeouts are never retried automatically.":
+    "单次转录请求的最大等待时间（10–600 秒）。超时绝不会自动重试。",
+  "Auto-retry on rate limit (HTTP 429)": "达到速率限制时自动重试 (HTTP 429)",
+  "Automatically wait and retry only when the provider replies with HTTP 429 (rate limit). Never retries auth errors, timeouts, or network failures.":
+    "仅在提供方返回 HTTP 429（速率限制）时自动等待并重试。绝不重试身份验证错误、超时或网络故障。",
+  "Retry delay (seconds)": "重试延迟（秒）",
+  "Default wait before retrying after HTTP 429 when the provider does not send a Retry-After time (5–300 seconds). Waits over 5 minutes stop immediately and keep partial progress.":
+    "当提供方未返回 Retry-After 时间时，遇到 HTTP 429 后的默认等待时间（5–300 秒）。超过 5 分钟的等待会立即停止并保留部分进度。",
+  "Max retries per part": "每部分最大重试次数",
+  "Maximum automatic retries per audio part on HTTP 429 before stopping and saving partial progress (1–10).":
+    "遇到 HTTP 429 时每个音频片段在停止并保存部分进度前的最大自动重试次数（1–10）。",
+  "Rate limited — retrying part {current}/{total} in {seconds}s…":
+    "触发速率限制 — {seconds}秒后重试第 {current}/{total} 部分…",
+  "Rate limited — retrying in {seconds}s…":
+    "触发速率限制 — {seconds}秒后重试…",
 };
 
 export default zh;

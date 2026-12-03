@@ -415,6 +415,21 @@ const pl: Record<string, string> = {
   "Generated subtitle layout": "Układ wygenerowanych napisów",
   "Audio & delivery": "Dźwięk i dostarczanie",
   "Save folder & cache": "Folder zapisu i pamięć podręczna",
+  "Maximum time to wait for a single transcription request (10–600 seconds). Timeouts are never retried automatically.":
+    "Maksymalny czas oczekiwania na pojedyncze żądanie transkrypcji (10–600 sekund). Przekroczenia czasu nigdy nie są ponawiane automatycznie.",
+  "Auto-retry on rate limit (HTTP 429)": "Ponawiaj automatycznie przy limicie (HTTP 429)",
+  "Automatically wait and retry only when the provider replies with HTTP 429 (rate limit). Never retries auth errors, timeouts, or network failures.":
+    "Automatycznie czeka i ponawia próbę wyłącznie wtedy, gdy dostawca odpowie kodem HTTP 429 (limit zapytań). Nigdy nie ponawia błędów uwierzytelniania, przekroczeń czasu ani błędów sieci.",
+  "Retry delay (seconds)": "Opóźnienie ponowienia (sekundy)",
+  "Default wait before retrying after HTTP 429 when the provider does not send a Retry-After time (5–300 seconds). Waits over 5 minutes stop immediately and keep partial progress.":
+    "Domyślny czas oczekiwania przed ponowieniem po HTTP 429, gdy dostawca nie przekaże Retry-After (5–300 sekund). Oczekiwania powyżej 5 minut przerywają natychmiast i zachowują częściowy postęp.",
+  "Max retries per part": "Maks. liczba ponowień na część",
+  "Maximum automatic retries per audio part on HTTP 429 before stopping and saving partial progress (1–10).":
+    "Maksymalna liczba automatycznych ponowień dla jednej części audio przy HTTP 429 przed zatrzymaniem i zapisaniem częściowego postępu (1–10).",
+  "Rate limited — retrying part {current}/{total} in {seconds}s…":
+    "Limit zapytań — ponowienie części {current}/{total} za {seconds}s…",
+  "Rate limited — retrying in {seconds}s…":
+    "Limit zapytań — ponowienie za {seconds}s…",
 };
 
 export default pl;
