@@ -442,6 +442,12 @@ const ja: Record<string, string> = {
   ...wordAudioSources,
   ...dictionaryDownloads,
   ...forkUpdates,
+  Generation: "生成",
+  "Subtitle generation": "字幕生成",
+  "AI transcription provider": "AI文字起こしプロバイダー",
+  "Generated subtitle layout": "生成字幕のレイアウト",
+  "Audio & delivery": "音声と配信",
+  "Save folder & cache": "保存先フォルダーとキャッシュ",
 };
 
 export default ja;

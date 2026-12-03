@@ -388,6 +388,12 @@ const hi: Record<string, string> = {
   ...wordAudioSources,
   ...dictionaryDownloads,
   ...forkUpdates,
+  Generation: "जनरेशन",
+  "Subtitle generation": "सबटाइटल जनरेशन",
+  "AI transcription provider": "AI ट्रांसक्रिप्शन प्रदाता",
+  "Generated subtitle layout": "जनरेट किए गए सबटाइटल का लेआउट",
+  "Audio & delivery": "ऑडियो और डिलीवरी",
+  "Save folder & cache": "सेव फ़ोल्डर और कैश",
 };
 
 export default hi;

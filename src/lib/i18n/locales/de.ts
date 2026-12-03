@@ -447,6 +447,12 @@ const de: Record<string, string> = {
   ...wordAudioSources,
   ...dictionaryDownloads,
   ...forkUpdates,
+  Generation: "Erzeugung",
+  "Subtitle generation": "Untertitelerzeugung",
+  "AI transcription provider": "KI-Transkriptionsanbieter",
+  "Generated subtitle layout": "Layout erzeugter Untertitel",
+  "Audio & delivery": "Audio & Auslieferung",
+  "Save folder & cache": "Speicherordner & Cache",
 };
 
 export default de;

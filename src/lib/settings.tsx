@@ -50,6 +50,7 @@ export type {
   StreamPriorityEntry,
   WebhookTrigger,
 } from "./settings/types";
+export type { AiSubtitlesSettings } from "./ai-subtitles/settings";
 
 type SettingsValue = {
   settings: Settings;

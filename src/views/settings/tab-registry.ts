@@ -56,6 +56,7 @@ export const SECTION_TABS: Partial<Record<SectionId, TabEntry[]>> = {
     { id: "sources", label: "Sources", icon: "Download" },
     { id: "sync", label: "Sync", icon: "Timer" },
     { id: "look", label: "Look", icon: "SubtitleStyle" },
+    { id: "generation", label: "Generation", icon: "Sparkles" },
   ],
   streaming: [
     { id: "services", label: "Services", icon: "Tv" },

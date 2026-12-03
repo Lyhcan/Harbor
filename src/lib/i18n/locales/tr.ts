@@ -402,6 +402,12 @@ const tr: Record<string, string> = {
   ...wordAudioSources,
   ...dictionaryDownloads,
   ...forkUpdates,
+  Generation: "Oluşturma",
+  "Subtitle generation": "Altyazı oluşturma",
+  "AI transcription provider": "Yapay zekâ transkripsiyon sağlayıcısı",
+  "Generated subtitle layout": "Oluşturulan altyazı düzeni",
+  "Audio & delivery": "Ses ve aktarım",
+  "Save folder & cache": "Kayıt klasörü ve önbellek",
 };
 
 export default tr;

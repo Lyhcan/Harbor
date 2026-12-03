@@ -273,6 +273,8 @@ function isPortable(key: string): boolean {
   if (key.startsWith("harbor.update.")) return false;
   if (key === "harbor.auth" || key.startsWith("harbor.auth.")) return false;
   if (key === "harbor.together.clientId") return false;
+  // AI subtitle provider API keys live only in the local secrets.json vault.
+  if (key.startsWith("harbor.ai-subtitles.key.")) return false;
   return true;
 }
 

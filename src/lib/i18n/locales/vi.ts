@@ -442,6 +442,12 @@ const vi: Record<string, string> = {
   ...wordAudioSources,
   ...dictionaryDownloads,
   ...forkUpdates,
+  Generation: "Tạo phụ đề",
+  "Subtitle generation": "Tạo phụ đề AI",
+  "AI transcription provider": "Nhà cung cấp chuyển giọng nói AI",
+  "Generated subtitle layout": "Bố cục phụ đề đã tạo",
+  "Audio & delivery": "Âm thanh & phân phối",
+  "Save folder & cache": "Thư mục lưu & bộ nhớ đệm",
 };
 
 export default vi;

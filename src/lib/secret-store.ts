@@ -35,6 +35,10 @@ const IMMEDIATE_KEY_PREFIXES = [
   "harbor.media-server.token.v1",
   "harbor.plex-auth.device.v1",
   "harbor.publicmetadb.session.v1",
+  "harbor.ai-subtitles.key.openrouter.v1",
+  "harbor.ai-subtitles.key.groq.v1",
+  "harbor.ai-subtitles.key.deepinfra.v1",
+  "harbor.ai-subtitles.key.custom.v1",
 ];
 
 function isImmediateKey(key: string): boolean {
@@ -214,4 +218,29 @@ export function setSecret(key: string, value: string | null): void {
   } catch {
     void 0;
   }
+}
+
+/** True when the native Rust secrets.json vault is active in this runtime. */
+export function isVaultAvailable(): boolean {
+  return rustAvailable;
+}
+
+/** Reads exclusively from the native secrets.json vault (never localStorage). */
+export function getVaultSecret(key: string): string | null {
+  if (!rustAvailable) return null;
+  return store[key] ?? null;
+}
+
+/** Writes exclusively to the native secrets.json vault (never localStorage). */
+export async function setVaultSecret(key: string, value: string | null): Promise<boolean> {
+  if (!rustAvailable) return false;
+  if (value == null) delete store[key];
+  else store[key] = value;
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    void 0;
+  }
+  await persistSoon();
+  return true;
 }

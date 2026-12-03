@@ -50,6 +50,8 @@ mod web_server;
 // alias emitted by tauri-build, so on Windows, macOS and Linux the predicate
 // is a compile-time true and the compiler sees exactly the tree it saw before.
 #[cfg(desktop)]
+mod ai_subtitles;
+#[cfg(desktop)]
 mod airplay;
 #[cfg(desktop)]
 mod anime4k;
@@ -2152,6 +2154,9 @@ pub fn run() {
             dictionary::dict_list,
             dictionary::dict_manage,
             dictionary::dict_media,
+            ai_subtitles::ai_subtitles_discover_models,
+            ai_subtitles::ai_subtitles_test_audio,
+            ai_subtitles::ai_subtitles_storage_info,
             local_audio::local_audio_lookup,
             local_audio::local_audio_data,
             anki::anki_connect,

@@ -46,6 +46,7 @@ import type { Settings } from "./types";
 import { adoptLegacyPlaylists, readPlaylists } from "@/lib/iptv/playlists-store";
 import { sanitizeDisplaySelection } from "@/lib/monitors";
 import { migratePublicRelayUrl } from "@/lib/together/relay-version";
+import { sanitizeAiSubtitlesSettings } from "@/lib/ai-subtitles/settings";
 
 const HEX_RE = /^#[0-9a-f]{6}$/i;
 
@@ -696,6 +697,7 @@ export function parseStoredSettings(raw: string | null): {
       tmdbImageLangs: Array.isArray(parsed.tmdbImageLangs)
         ? parsed.tmdbImageLangs.filter((l): l is string => typeof l === "string")
         : DEFAULT.tmdbImageLangs,
+      aiSubtitles: sanitizeAiSubtitlesSettings(parsed.aiSubtitles),
     };
     return { settings, cacheable };
   } catch {

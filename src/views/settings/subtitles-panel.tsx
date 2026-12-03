@@ -7,8 +7,9 @@ import { SubtitleOffsetSettings } from "./player-panel/subtitle-offset-settings"
 import { SubtitlesLanguageTab } from "./language-panel/subtitles-tab";
 import { SubSourcesPanel } from "./sub-sources-panel";
 import { AutoSyncPanel } from "./autosync-panel";
+import { AiSubtitlesPanel } from "./ai-subtitles-panel";
 
-type Tab = "languages" | "sources" | "sync" | "look";
+type Tab = "languages" | "sources" | "sync" | "look" | "generation";
 
 export function SubtitlesPanel() {
   const t = useT();
@@ -18,6 +19,7 @@ export function SubtitlesPanel() {
     { id: "sources" as const, label: t("Sources") },
     { id: "sync" as const, label: t("Sync") },
     { id: "look" as const, label: t("Look") },
+    { id: "generation" as const, label: t("Generation") },
   ];
   useSubTabs(tabs, tab, (id) => setTab(id as Tab));
   return (
@@ -26,6 +28,7 @@ export function SubtitlesPanel() {
       {tab === "sources" && <SubSourcesPanel />}
       {tab === "sync" && <AutoSyncPanel />}
       {tab === "look" && <LookTab />}
+      {tab === "generation" && <AiSubtitlesPanel />}
     </div>
   );
 }

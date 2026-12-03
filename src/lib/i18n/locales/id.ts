@@ -405,6 +405,12 @@ const id: Record<string, string> = {
   ...wordAudioSources,
   ...dictionaryDownloads,
   ...forkUpdates,
+  Generation: "Pembuatan",
+  "Subtitle generation": "Pembuatan subtitle",
+  "AI transcription provider": "Penyedia transkripsi AI",
+  "Generated subtitle layout": "Tata letak subtitle yang dibuat",
+  "Audio & delivery": "Audio & pengiriman",
+  "Save folder & cache": "Folder simpan & cache",
 };
 
 export default id;

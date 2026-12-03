@@ -395,6 +395,12 @@ const zh: Record<string, string> = {
   ...wordAudioSources,
   ...dictionaryDownloads,
   ...forkUpdates,
+  Generation: "生成",
+  "Subtitle generation": "字幕生成",
+  "AI transcription provider": "AI 转录提供商",
+  "Generated subtitle layout": "生成字幕布局",
+  "Audio & delivery": "音频与输出",
+  "Save folder & cache": "保存文件夹与缓存",
 };
 
 export default zh;

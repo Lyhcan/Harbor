@@ -401,6 +401,12 @@ const ko: Record<string, string> = {
   ...wordAudioSources,
   ...dictionaryDownloads,
   ...forkUpdates,
+  Generation: "생성",
+  "Subtitle generation": "자막 생성",
+  "AI transcription provider": "AI 전사 제공업체",
+  "Generated subtitle layout": "생성된 자막 레이아웃",
+  "Audio & delivery": "오디오 및 전달",
+  "Save folder & cache": "저장 폴더 및 캐시",
 };
 
 export default ko;

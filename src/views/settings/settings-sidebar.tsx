@@ -42,6 +42,7 @@ const PAGE_LABELS: Record<string, string> = {
   "subtitles.sources": "Subtitle sources",
   "subtitles.sync": "Subtitle timing",
   "subtitles.look": "Subtitle style",
+  "subtitles.generation": "Subtitle generation",
   "streaming.services": "Streaming services",
   "streaming.filters": "Source preferences",
   "streaming.sorting": "Stream sorting",

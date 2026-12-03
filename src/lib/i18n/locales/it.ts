@@ -399,6 +399,12 @@ const it: Record<string, string> = {
   ...wordAudioSources,
   ...dictionaryDownloads,
   ...forkUpdates,
+  Generation: "Generazione",
+  "Subtitle generation": "Generazione sottotitoli",
+  "AI transcription provider": "Fornitore di trascrizione IA",
+  "Generated subtitle layout": "Layout dei sottotitoli generati",
+  "Audio & delivery": "Audio e consegna",
+  "Save folder & cache": "Cartella di salvataggio e cache",
 };
 
 export default it;

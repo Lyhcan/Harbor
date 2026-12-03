@@ -456,6 +456,12 @@ const ru: Record<string, string> = {
   ...wordAudioSources,
   ...dictionaryDownloads,
   ...forkUpdates,
+  Generation: "Генерация",
+  "Subtitle generation": "Генерация субтитров",
+  "AI transcription provider": "Провайдер ИИ-транскрибации",
+  "Generated subtitle layout": "Оформление сгенерированных субтитров",
+  "Audio & delivery": "Аудио и доставка",
+  "Save folder & cache": "Папка сохранения и кэш",
 };
 
 export default ru;

@@ -1,4 +1,5 @@
 import forkUpdates from "./pt/fork-updates";
+import aiSubtitles from "./pt/ai-subtitles";
 import seekSteps from "./pt/seek-steps";
 import subtitleLineHotkeys from "./pt/subtitle-line-hotkeys";
 import clearShortcut from "./pt/clear-shortcut";
@@ -449,6 +450,7 @@ const pt: Record<string, string> = {
   ...wordAudioSources,
   ...dictionaryDownloads,
   ...forkUpdates,
+  ...aiSubtitles,
 };
 
 export default pt;

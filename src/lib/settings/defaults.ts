@@ -11,6 +11,7 @@ import {
   AI_EXPLAIN_DEFAULT_PROMPT,
   AI_EXPLAIN_DEFAULT_SYSTEM_PROMPT,
 } from "@/lib/mining/ai-explain-prompts";
+import { DEFAULT_AI_SUBTITLES_SETTINGS } from "@/lib/ai-subtitles/settings";
 
 export const STORAGE_KEY = "harbor.settings";
 
@@ -763,4 +764,10 @@ export const DEFAULT: Settings = {
   immersionAudioSentenceField: "",
   immersionUpdateWindowMin: 10,
   immersionRecordMaxSec: 120,
+  aiSubtitles: {
+    ...DEFAULT_AI_SUBTITLES_SETTINGS,
+    seriesPreferences: {},
+    extraHeaders: {},
+    audioFormatProfiles: {},
+  },
 };

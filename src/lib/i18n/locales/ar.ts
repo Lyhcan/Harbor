@@ -446,6 +446,12 @@ const ar: Record<string, string> = {
   ...wordAudioSources,
   ...dictionaryDownloads,
   ...forkUpdates,
+  Generation: "التوليد",
+  "Subtitle generation": "توليد الترجمة",
+  "AI transcription provider": "مزود النسخ بالذكاء الاصطناعي",
+  "Generated subtitle layout": "تخطيط الترجمة المولدة",
+  "Audio & delivery": "الصوت والتسليم",
+  "Save folder & cache": "مجلد الحفظ والذاكرة المؤقتة",
 };
 
 export default ar;

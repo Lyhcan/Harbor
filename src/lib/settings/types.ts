@@ -12,6 +12,7 @@ import type { BufferSizeId } from "@/lib/player/buffer-profile";
 import type { UiLanguage } from "@/lib/i18n/languages";
 import type { DisplaySelection } from "@/lib/monitors";
 import type { WordAudioSource } from "@/lib/mining/word-audio-core";
+import type { AiSubtitlesSettings } from "@/lib/ai-subtitles/settings";
 
 export type StreamingService =
   | "netflix"
@@ -955,6 +956,8 @@ export type Settings = {
   // How recent a note must be for "update last card" to touch it.
   immersionUpdateWindowMin: number;
   immersionRecordMaxSec: number;
+  // Native AI subtitle generation preferences (API keys live exclusively in secrets.json).
+  aiSubtitles: AiSubtitlesSettings;
 };
 
 export type AnkiFieldSource =
