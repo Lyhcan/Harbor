@@ -121,6 +121,7 @@ export function buildDefaultCtx(opts: MockOptions): ControlContext {
     onOpenDvr: NOOP,
     setAudioMenuOpen: NOOP_BOOL,
     setSubtitleMenuOpen: NOOP_BOOL,
+    setAiMenuOpen: NOOP_BOOL,
     setSpeedMenuOpen: NOOP_BOOL,
     setAspectMenuOpen: NOOP_BOOL,
     setChapterMenuOpen: NOOP_BOOL,

@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import {
   aiSubtitleOriginalUrl,
+  isAiSubtitleTrack,
   publishAiSubtitlesHandle,
   type AiSubtitlesMenuState,
   type AiSubtitlesMenuTrack,
+  type AiSubtitlesReadyBanner,
+  type AiSubtitlesToggleOutcome,
 } from "@/components/player/subtitle-menu/ai-subtitles-store";
 import {
   aiSubtitlesAvailable,
@@ -11,13 +14,17 @@ import {
   getAiSubtitlesActiveMediaInfo,
   getAiSubtitlesConfig,
   getAiSubtitlesTranscript,
+  listenAiSubtitlesPartialReady,
   listenAiSubtitlesProgress,
   listAiSubtitlesForMedia,
+  openAiSubtitlesSaveFolder,
   startAiSubtitlesJob,
   writeAiSubtitlesFormattedFile,
   type ActiveMpvMediaInfo,
+  type AiSubtitlesGenerateResult,
   type AiSubtitlesJobProgress,
   type AiSubtitlesMediaCacheListing,
+  type AiSubtitlesPartialReadyEvent,
   type LoadedCachedTranscript,
 } from "@/lib/ai-subtitles/client";
 import { exportSubtitles, formatTranscript, type MergedTranscript } from "@/lib/ai-subtitles/formats";
@@ -26,6 +33,16 @@ import {
   selectPreferredCachedTrack,
 } from "@/lib/ai-subtitles/identity";
 import {
+  createDeferredSubtitleUpdater,
+  evaluateProgressiveReloadPolicy,
+  mergeTimeRanges,
+  resolveAiQuickToggleAction,
+  resolveProgressiveTrackState,
+  shouldRestoreCompleteTrackAfterRegenerateCancel,
+  type DeferredSubtitleUpdater,
+  type SubtitleTimeRange,
+} from "@/lib/ai-subtitles/progressive";
+import {
   EMPTY_AI_SUBTITLES_KEYS,
   loadAiSubtitlesApiKeys,
   type AiSubtitlesKeyMap,
@@ -33,7 +50,9 @@ import {
 import {
   activeProviderModel,
   isLocalLoopbackHttpUrl,
+  sanitizeAiSubtitlesSettings,
   validateAiSubtitlesPreflight,
+  type AiSubtitlesCueBreaks,
   type AiSubtitlesProvider,
   type AiSubtitlesSettings,
 } from "@/lib/ai-subtitles/settings";
@@ -42,14 +61,16 @@ import {
   isReadyForPreferredAiAutoload,
   publishAiPreferredLoadState,
 } from "@/lib/ai-subtitles/autoload-guard";
-import { setSubsHidden } from "@/lib/player/subs-hidden";
+import { isLookupEngaged, subscribeLookupEngagement } from "@/lib/player/lookup-nav";
+import { isSubsHidden, setSubsHidden, useSubsHidden } from "@/lib/player/subs-hidden";
 import type { PlayerBridge, PlayerSnapshot } from "@/lib/player/bridge";
 import { playerLoadIdentity } from "@/lib/player/load-identity";
 import { isLivePlaybackSrc } from "@/lib/player/live-src";
 import { setSecondarySub } from "@/lib/player/secondary-sub";
 import type { SubtitleSelectionOrigin } from "@/lib/player/subtitle-selection";
-import type { Settings } from "@/lib/settings";
+import { useSettings, type Settings } from "@/lib/settings";
 import { trackLanguageName } from "@/lib/subtitles/language";
+import type { SubCue } from "@/lib/subtitles/parser";
 import type { PlayerSrc } from "@/lib/view";
 
 const PROVIDER_NAMES: Record<AiSubtitlesProvider, string> = {
@@ -58,6 +79,8 @@ const PROVIDER_NAMES: Record<AiSubtitlesProvider, string> = {
   deepinfra: "DeepInfra",
   custom: "Custom API",
 };
+
+const READY_BANNER_DURATION_MS = 3200;
 
 function shortModelName(model: string): string {
   const last = model.split("/").pop() ?? model;
@@ -102,6 +125,42 @@ function isMissingApiKey(cfg: AiSubtitlesSettings, apiKey: string): boolean {
   return true;
 }
 
+function isJobRunningStage(job: AiSubtitlesJobProgress | null): boolean {
+  return (
+    job != null &&
+    (job.stage === "extracting" ||
+      job.stage === "transcribing" ||
+      job.stage === "rate_limited" ||
+      job.stage === "formatting")
+  );
+}
+
+type LoadedTranscriptEntry = {
+  transcript: MergedTranscript;
+  isPartial: boolean;
+  percent: number;
+  exactRelease: boolean;
+  language: string | null;
+  model: string;
+  audioTrackLabel: string;
+  audioOrdinal: number;
+  hasMultipleAudioTracks: boolean;
+  mediaTitle: string;
+  season: number | null;
+  episode: number | null;
+};
+
+type DeferredUpdatePayload =
+  | { kind: "partial"; event: AiSubtitlesPartialReadyEvent; expectedScope: string }
+  | {
+      kind: "final";
+      result: AiSubtitlesGenerateResult;
+      renderedPath: string;
+      cues: SubCue[];
+      expectedScope: string;
+    }
+  | { kind: "reformat"; expectedScope: string };
+
 export function useAiSubtitles(params: {
   src: PlayerSrc;
   snap: PlayerSnapshot;
@@ -114,6 +173,7 @@ export function useAiSubtitles(params: {
   resolutionSettled: boolean;
   season: number | undefined;
   episode: number | undefined;
+  onOpenSettings?: () => void;
 }): void {
   const {
     src,
@@ -127,8 +187,11 @@ export function useAiSubtitles(params: {
     resolutionSettled,
     season,
     episode,
+    onOpenSettings,
   } = params;
 
+  const { update } = useSettings();
+  const subsHidden = useSubsHidden();
   const cfg = useMemo(() => getAiSubtitlesConfig(settings), [settings]);
   const desktopMpv = aiSubtitlesAvailable() && engine === "mpv";
   const isLive = isLivePlaybackSrc(src);
@@ -148,6 +211,8 @@ export function useAiSubtitles(params: {
   srcRef.current = src;
   const resolutionSettledRef = useRef(resolutionSettled);
   resolutionSettledRef.current = resolutionSettled;
+  const onOpenSettingsRef = useRef(onOpenSettings);
+  onOpenSettingsRef.current = onOpenSettings;
 
   const [keys, setKeys] = useState<AiSubtitlesKeyMap>(EMPTY_AI_SUBTITLES_KEYS);
   const [keysLoaded, setKeysLoaded] = useState(false);
@@ -174,6 +239,8 @@ export function useAiSubtitles(params: {
     activeCacheKey: null,
     tracks: [],
   });
+  const listingRef = useRef(listing);
+  listingRef.current = listing;
   const [listingMeta, setListingMeta] = useState<{
     scopeKey: string;
     audioTrackKey: string;
@@ -183,30 +250,65 @@ export function useAiSubtitles(params: {
     resolutionSettled: boolean;
   } | null>(null);
   const [job, setJob] = useState<AiSubtitlesJobProgress | null>(null);
+  const [readyBanner, setReadyBanner] = useState<AiSubtitlesReadyBanner | null>(null);
 
   const activeJobIdRef = useRef<string | null>(null);
+  const activeRunRef = useRef<{
+    jobId: string;
+    cacheKey: string | null;
+    ignoreCache: boolean;
+    hadCompleteBefore: boolean;
+    partialApplied: boolean;
+    restoreAttempted: boolean;
+  } | null>(null);
+  const lastProgressCompletedRef = useRef<number>(0);
   const refreshSeqRef = useRef(0);
-  const loadedTranscriptsRef = useRef<
-    Map<
-      string,
-      {
-        transcript: MergedTranscript;
-        isPartial: boolean;
-        percent: number;
-        exactRelease: boolean;
-        language: string | null;
-        model: string;
-        audioTrackLabel: string;
-        audioOrdinal: number;
-        hasMultipleAudioTracks: boolean;
-        mediaTitle: string;
-        season: number | null;
-        episode: number | null;
-      }
-    >
-  >(new Map());
+  const readyBannerTimerRef = useRef<number | null>(null);
+  const loadedTranscriptsRef = useRef<Map<string, LoadedTranscriptEntry>>(new Map());
   const pendingSecondaryKeyRef = useRef<{ cacheKey: string; excludeId: string | null } | null>(null);
   const autoAppliedScopeAudioRef = useRef<string | null>(null);
+  const deferredUpdaterRef = useRef<DeferredSubtitleUpdater<DeferredUpdatePayload> | null>(null);
+  const loadedRangesRef = useRef<SubtitleTimeRange[]>([]);
+  const pendingProgressiveRef = useRef<{
+    payload: Extract<DeferredUpdatePayload, { kind: "partial" | "final" }>;
+    pendingRanges: SubtitleTimeRange[];
+    isFinal: boolean;
+    firstQueuedAt: number;
+    lastPushedAt: number;
+  } | null>(null);
+  const progressiveTimerRef = useRef<number | null>(null);
+
+  const clearPendingProgressive = useCallback(() => {
+    if (progressiveTimerRef.current != null) {
+      window.clearTimeout(progressiveTimerRef.current);
+      progressiveTimerRef.current = null;
+    }
+    pendingProgressiveRef.current = null;
+  }, []);
+
+  const clearReadyBanner = useCallback(() => {
+    if (readyBannerTimerRef.current != null) {
+      window.clearTimeout(readyBannerTimerRef.current);
+      readyBannerTimerRef.current = null;
+    }
+    setReadyBanner(null);
+  }, []);
+
+  const showReadyBanner = useCallback(
+    (message: string) => {
+      if (readyBannerTimerRef.current != null) {
+        window.clearTimeout(readyBannerTimerRef.current);
+      }
+      setReadyBanner({ message, at: Date.now() });
+      readyBannerTimerRef.current = window.setTimeout(() => {
+        readyBannerTimerRef.current = null;
+        setReadyBanner(null);
+      }, READY_BANNER_DURATION_MS);
+    },
+    [],
+  );
+
+  useEffect(() => () => clearReadyBanner(), [clearReadyBanner]);
 
   const selectedAudioSig = useMemo(() => {
     const sel = snap.audioTracks.find((t) => t.selected);
@@ -214,6 +316,8 @@ export function useAiSubtitles(params: {
   }, [snap.audioTracks]);
 
   const effectiveDuration = mpvInfo?.durationSec ?? snap.durationSec;
+  const effectiveDurationRef = useRef(effectiveDuration);
+  effectiveDurationRef.current = effectiveDuration;
 
   const mediaIdentity = useMemo(
     () =>
@@ -234,10 +338,15 @@ export function useAiSubtitles(params: {
   // Cancel any in-flight job and clear local state when media/scope changes or unmounts.
   useEffect(() => {
     activeJobIdRef.current = null;
+    activeRunRef.current = null;
     pendingSecondaryKeyRef.current = null;
     autoAppliedScopeAudioRef.current = null;
     refreshSeqRef.current += 1;
     loadedTranscriptsRef.current.clear();
+    loadedRangesRef.current = [];
+    clearPendingProgressive();
+    deferredUpdaterRef.current?.clear();
+    clearReadyBanner();
     setMpvInfo(null);
     setListing({ activeCacheKey: null, tracks: [] });
     setListingMeta(null);
@@ -264,11 +373,13 @@ export function useAiSubtitles(params: {
     }
     return () => {
       activeJobIdRef.current = null;
+      clearPendingProgressive();
+      deferredUpdaterRef.current?.clear();
       if (desktopMpv) {
         void cancelAiSubtitlesJob(scopeKey);
       }
     };
-  }, [scopeKey, desktopMpv, isLive]);
+  }, [scopeKey, desktopMpv, isLive, clearReadyBanner, clearPendingProgressive]);
 
   const refreshMediaAndCache = useCallback(async () => {
     if (!desktopMpv || !cfgRef.current.enabled) return;
@@ -307,6 +418,8 @@ export function useAiSubtitles(params: {
       resolutionSettled: resolutionSettledRef.current,
     });
   }, [desktopMpv, bridgeReady, resolvedImdbId, season, episode]);
+  const refreshMediaAndCacheRef = useRef(refreshMediaAndCache);
+  refreshMediaAndCacheRef.current = refreshMediaAndCache;
 
   useEffect(() => {
     if (!desktopMpv || !cfg.enabled || !bridgeReady) return;
@@ -355,6 +468,16 @@ export function useAiSubtitles(params: {
         setJob(null);
       } else {
         setJob(progress);
+        if (progress.cacheKey && activeRunRef.current?.jobId === progress.jobId) {
+          activeRunRef.current.cacheKey = progress.cacheKey;
+        }
+        if (
+          progress.completedChunks > lastProgressCompletedRef.current &&
+          !activeRunRef.current?.ignoreCache
+        ) {
+          lastProgressCompletedRef.current = progress.completedChunks;
+          void refreshMediaAndCacheRef.current();
+        }
       }
     }).then((fn) => {
       if (disposed) fn();
@@ -380,6 +503,53 @@ export function useAiSubtitles(params: {
     }
   }, [snap.subtitleTracks]);
 
+  const formatAndWriteTranscript = useCallback(
+    async (params: {
+      cacheKey: string;
+      transcript: MergedTranscript;
+      isPartial: boolean;
+      language: string | null;
+      model: string;
+      audioTrackLabel: string;
+      audioOrdinal: number;
+      hasMultipleAudioTracks: boolean;
+      mediaTitle: string;
+      season: number | null;
+      episode: number | null;
+    }): Promise<{ renderedPath: string; cues: SubCue[] }> => {
+      const currentCfg = cfgRef.current;
+      const formatted = formatTranscript(params.transcript, {
+        cueBreaks: currentCfg.cueBreaks,
+        wordsPerLine: currentCfg.wordsPerLine,
+        maxLineLength: currentCfg.maxLineLength,
+        wordTimestamps: currentCfg.wordTimestamps,
+      });
+      const cues: SubCue[] = formatted.map((c) => ({
+        start: c.start,
+        end: c.end,
+        text: c.text,
+      }));
+      const serialized = exportSubtitles(formatted, currentCfg.exportFormat);
+      const written = await writeAiSubtitlesFormattedFile({
+        config: currentCfg,
+        cacheKey: params.cacheKey,
+        isPartial: params.isPartial,
+        format: currentCfg.exportFormat,
+        content: serialized,
+        mediaTitle: params.mediaTitle,
+        season: params.season,
+        episode: params.episode,
+        language: params.language,
+        model: params.model,
+        audioTrackLabel: params.audioTrackLabel,
+        audioOrdinal: params.audioOrdinal,
+        hasMultipleAudioTracks: params.hasMultipleAudioTracks,
+      });
+      return { renderedPath: written.renderedPath, cues };
+    },
+    [],
+  );
+
   const injectTranscript = useCallback(
     async (params: {
       cacheKey: string;
@@ -398,34 +568,17 @@ export function useAiSubtitles(params: {
       select: boolean;
       secondary: boolean;
       forceReplace?: boolean;
+      allowInPlaceReload?: boolean;
+      unhideSubs?: boolean;
+      prewritten?: { renderedPath: string; cues: SubCue[] };
       origin: SubtitleSelectionOrigin;
     }) => {
       const bridge = bridgeRef.current;
       if (!bridge) return;
       const expectedScope = scopeKeyRef.current;
       const currentCfg = cfgRef.current;
-      const formatted = formatTranscript(params.transcript, {
-        cueBreaks: currentCfg.cueBreaks,
-        wordsPerLine: currentCfg.wordsPerLine,
-        maxLineLength: currentCfg.maxLineLength,
-        wordTimestamps: currentCfg.wordTimestamps,
-      });
-      const serialized = exportSubtitles(formatted, currentCfg.exportFormat);
-      const written = await writeAiSubtitlesFormattedFile({
-        config: currentCfg,
-        cacheKey: params.cacheKey,
-        isPartial: params.isPartial,
-        format: currentCfg.exportFormat,
-        content: serialized,
-        mediaTitle: params.mediaTitle,
-        season: params.season,
-        episode: params.episode,
-        language: params.language,
-        model: params.model,
-        audioTrackLabel: params.audioTrackLabel,
-        audioOrdinal: params.audioOrdinal,
-        hasMultipleAudioTracks: params.hasMultipleAudioTracks,
-      });
+      const written =
+        params.prewritten ?? (await formatAndWriteTranscript(params));
       if (scopeKeyRef.current !== expectedScope) return;
 
       loadedTranscriptsRef.current.set(params.cacheKey, {
@@ -443,21 +596,6 @@ export function useAiSubtitles(params: {
         episode: params.episode,
       });
 
-      const originalUrl = aiSubtitleOriginalUrl(params.cacheKey);
-      if (params.secondary) {
-        const existing = snapRef.current.subtitleTracks.find(
-          (t) => t.originalUrl === originalUrl || t.url === originalUrl,
-        );
-        if (!params.forceReplace && existing) {
-          setSecondarySub(existing.secondary ? null : existing.id);
-          return;
-        }
-        pendingSecondaryKeyRef.current = {
-          cacheKey: params.cacheKey,
-          excludeId: params.forceReplace ? (existing?.id ?? null) : null,
-        };
-      }
-
       const title = buildTrackDisplayTitle({
         model: params.model,
         language: params.language,
@@ -467,6 +605,40 @@ export function useAiSubtitles(params: {
         audioTrackLabel: params.audioTrackLabel,
         hasMultipleAudioTracks: params.hasMultipleAudioTracks,
       });
+
+      const originalUrl = aiSubtitleOriginalUrl(params.cacheKey);
+      const existingTrack = snapRef.current.subtitleTracks.find(
+        (t) => t.originalUrl === originalUrl || t.url === originalUrl,
+      );
+
+      if (
+        params.allowInPlaceReload &&
+        existingTrack &&
+        existingTrack.externalFilename &&
+        existingTrack.externalFilename.replace(/\\/g, "/") ===
+          written.renderedPath.replace(/\\/g, "/") &&
+        bridge.reloadSubtitleTrack
+      ) {
+        const reloaded = await bridge.reloadSubtitleTrack(written.renderedPath, existingTrack.id, {
+          cues: written.cues,
+          title,
+        });
+        if (reloaded) {
+          if (params.unhideSubs) setSubsHidden(false);
+          return;
+        }
+      }
+
+      if (params.secondary) {
+        if (!params.forceReplace && existingTrack) {
+          setSecondarySub(existingTrack.secondary ? null : existingTrack.id);
+          return;
+        }
+        pendingSecondaryKeyRef.current = {
+          cacheKey: params.cacheKey,
+          excludeId: params.forceReplace ? (existingTrack?.id ?? null) : null,
+        };
+      }
 
       const added = await bridge.addSubtitle(
         written.renderedPath,
@@ -481,6 +653,7 @@ export function useAiSubtitles(params: {
           release: shortModelName(params.model),
           localTrusted: true,
           prepared: true,
+          cues: written.cues,
           autoSelectionEligible: params.exactRelease && !params.isPartial,
         },
         params.origin,
@@ -491,47 +664,367 @@ export function useAiSubtitles(params: {
         }
         throw new Error("Could not load the generated subtitle into mpv.");
       }
+      if (params.unhideSubs) {
+        setSubsHidden(false);
+      }
     },
-    [bridgeRef],
+    [bridgeRef, formatAndWriteTranscript],
   );
+
+  // Shared deferred updater: keeps Yomitan lookup popups and Word lookup nav safe from live updates.
+  const applyDeferredPayload = useCallback(
+    async (payload: DeferredUpdatePayload) => {
+      if (payload.expectedScope !== scopeKeyRef.current) return;
+      if (payload.kind === "partial") {
+        const ev = payload.event;
+        if (activeJobIdRef.current !== ev.jobId) return;
+        if (activeRunRef.current?.jobId === ev.jobId) {
+          activeRunRef.current.cacheKey = ev.cacheKey;
+          activeRunRef.current.partialApplied = true;
+        }
+        const written = await formatAndWriteTranscript({
+          cacheKey: ev.cacheKey,
+          transcript: ev.transcript,
+          isPartial: true,
+          language: ev.language,
+          model: ev.model,
+          audioTrackLabel: ev.audioTrackLabel,
+          audioOrdinal: ev.audioOrdinal,
+          hasMultipleAudioTracks: ev.hasMultipleAudioTracks,
+          mediaTitle: ev.mediaTitle,
+          season: ev.season,
+          episode: ev.episode,
+        });
+        if (
+          payload.expectedScope !== scopeKeyRef.current ||
+          activeJobIdRef.current !== ev.jobId
+        ) {
+          return;
+        }
+        const originalUrl = aiSubtitleOriginalUrl(ev.cacheKey);
+        const existingTrack = snapRef.current.subtitleTracks.find(
+          (t) => t.originalUrl === originalUrl || t.url === originalUrl,
+        );
+        const plan = resolveProgressiveTrackState({
+          existingTrack,
+          autoActivateTrack: cfgRef.current.autoActivateTrack,
+          subsHidden: isSubsHidden(),
+          renderedPath: written.renderedPath,
+        });
+        await injectTranscript({
+          cacheKey: ev.cacheKey,
+          transcript: ev.transcript,
+          isPartial: true,
+          percent: ev.percent,
+          exactRelease: true,
+          language: ev.language,
+          model: ev.model,
+          audioTrackLabel: ev.audioTrackLabel,
+          audioOrdinal: ev.audioOrdinal,
+          hasMultipleAudioTracks: ev.hasMultipleAudioTracks,
+          mediaTitle: ev.mediaTitle,
+          season: ev.season,
+          episode: ev.episode,
+          select: plan.select,
+          secondary: plan.secondary,
+          forceReplace: plan.forceReplace,
+          allowInPlaceReload: plan.canReloadInPlace,
+          unhideSubs: plan.unhideSubs,
+          prewritten: written,
+          origin: existingTrack ? "manual" : cfgRef.current.autoActivateTrack ? "manual" : "automatic",
+        });
+        loadedRangesRef.current = mergeTimeRanges(ev.coveredRanges ?? []);
+        return;
+      }
+
+      if (payload.kind === "final") {
+        const res = payload.result;
+        const originalUrl = aiSubtitleOriginalUrl(res.cacheKey);
+        const existingTrack = snapRef.current.subtitleTracks.find(
+          (t) => t.originalUrl === originalUrl || t.url === originalUrl,
+        );
+        const plan = resolveProgressiveTrackState({
+          existingTrack,
+          autoActivateTrack: cfgRef.current.autoActivateTrack,
+          subsHidden: isSubsHidden(),
+          renderedPath: payload.renderedPath,
+        });
+        await injectTranscript({
+          cacheKey: res.cacheKey,
+          transcript: res.transcript,
+          isPartial: false,
+          percent: 100,
+          exactRelease: true,
+          language: res.language,
+          model: res.model,
+          audioTrackLabel: res.audioTrackLabel,
+          audioOrdinal: res.audioOrdinal,
+          hasMultipleAudioTracks: res.hasMultipleAudioTracks,
+          mediaTitle: res.mediaTitle,
+          season: res.season,
+          episode: res.episode,
+          select: plan.select,
+          secondary: plan.secondary,
+          forceReplace: plan.forceReplace,
+          allowInPlaceReload: plan.canReloadInPlace,
+          unhideSubs: plan.unhideSubs,
+          prewritten: { renderedPath: payload.renderedPath, cues: payload.cues },
+          origin: "manual",
+        });
+        loadedRangesRef.current = [[0, Math.max(effectiveDurationRef.current || 0, 86400)]];
+        if (plan.select && plan.unhideSubs) {
+          publishAiPreferredLoadState({
+            mediaUrl: srcRef.current.url,
+            status: "applied",
+            appliedTrackUrl: originalUrl,
+          });
+        }
+        return;
+      }
+
+      if (payload.kind === "reformat") {
+        const loadedEntries = Array.from(loadedTranscriptsRef.current.entries());
+        if (loadedEntries.length === 0) return;
+        const currentTracks = snapRef.current.subtitleTracks;
+        for (const [cacheKey, entry] of loadedEntries) {
+          const originalUrl = aiSubtitleOriginalUrl(cacheKey);
+          const trackInMpv = currentTracks.find(
+            (t) => t.originalUrl === originalUrl || t.url === originalUrl,
+          );
+          if (!trackInMpv) continue;
+          const written = await formatAndWriteTranscript({
+            cacheKey,
+            transcript: entry.transcript,
+            isPartial: entry.isPartial,
+            language: entry.language,
+            model: entry.model,
+            audioTrackLabel: entry.audioTrackLabel,
+            audioOrdinal: entry.audioOrdinal,
+            hasMultipleAudioTracks: entry.hasMultipleAudioTracks,
+            mediaTitle: entry.mediaTitle,
+            season: entry.season,
+            episode: entry.episode,
+          });
+          if (payload.expectedScope !== scopeKeyRef.current) return;
+          const plan = resolveProgressiveTrackState({
+            existingTrack: trackInMpv,
+            autoActivateTrack: cfgRef.current.autoActivateTrack,
+            subsHidden: isSubsHidden(),
+            renderedPath: written.renderedPath,
+          });
+          await injectTranscript({
+            cacheKey,
+            transcript: entry.transcript,
+            isPartial: entry.isPartial,
+            percent: entry.percent,
+            exactRelease: entry.exactRelease,
+            language: entry.language,
+            model: entry.model,
+            audioTrackLabel: entry.audioTrackLabel,
+            audioOrdinal: entry.audioOrdinal,
+            hasMultipleAudioTracks: entry.hasMultipleAudioTracks,
+            mediaTitle: entry.mediaTitle,
+            season: entry.season,
+            episode: entry.episode,
+            select: plan.select,
+            secondary: plan.secondary,
+            forceReplace: plan.forceReplace,
+            allowInPlaceReload: plan.canReloadInPlace,
+            unhideSubs: plan.unhideSubs,
+            prewritten: written,
+            origin: "manual",
+          });
+        }
+      }
+    },
+    [formatAndWriteTranscript, injectTranscript],
+  );
+
+  const applyDeferredPayloadRef = useRef(applyDeferredPayload);
+  applyDeferredPayloadRef.current = applyDeferredPayload;
+
+  const evaluatePendingProgressive = useCallback(() => {
+    const pending = pendingProgressiveRef.current;
+    if (!pending) return;
+
+    if (pending.payload.expectedScope !== scopeKeyRef.current) {
+      clearPendingProgressive();
+      return;
+    }
+
+    const s = snapRef.current;
+    const cacheKey =
+      pending.payload.kind === "partial"
+        ? pending.payload.event.cacheKey
+        : pending.payload.result.cacheKey;
+    const originalUrl = aiSubtitleOriginalUrl(cacheKey);
+    const existingTrack = s.subtitleTracks.find(
+      (t) => t.originalUrl === originalUrl || t.url === originalUrl,
+    );
+    const hiddenNow = isSubsHidden();
+    const isPrimary = existingTrack?.selected === true;
+    const isSecondary = existingTrack?.secondary === true;
+    const aiTrackVisible = (isPrimary && !hiddenNow) || isSecondary;
+    const hasActiveSubtitleText = isPrimary
+      ? !hiddenNow && s.subText.trim().length > 0
+      : isSecondary
+        ? s.secondarySubText.trim().length > 0
+        : false;
+
+    const now = Date.now();
+    const decision = evaluateProgressiveReloadPolicy({
+      lookupEngaged: isLookupEngaged(),
+      hasExistingAiTrack: existingTrack != null,
+      aiTrackVisible,
+      isPlaying: s.status === "playing",
+      hasActiveSubtitleText,
+      positionSec: s.positionSec,
+      subDelaySec: s.subDelaySec,
+      loadedRanges: loadedRangesRef.current,
+      pendingRanges: pending.pendingRanges,
+      isFinal: pending.isFinal,
+      elapsedSinceQueuedMs: now - pending.firstQueuedAt,
+      elapsedSinceLastPushMs: now - pending.lastPushedAt,
+    });
+
+    if (decision.action === "apply-now") {
+      if (progressiveTimerRef.current != null) {
+        window.clearTimeout(progressiveTimerRef.current);
+        progressiveTimerRef.current = null;
+      }
+      pendingProgressiveRef.current = null;
+      void deferredUpdaterRef.current?.push(pending.payload).catch((err) => {
+        console.warn("[ai-subtitles] progressive update failed", err);
+      });
+      return;
+    }
+
+    if (progressiveTimerRef.current != null) {
+      window.clearTimeout(progressiveTimerRef.current);
+      progressiveTimerRef.current = null;
+    }
+
+    if (decision.action === "wait" && decision.waitMs != null) {
+      progressiveTimerRef.current = window.setTimeout(() => {
+        progressiveTimerRef.current = null;
+        evaluatePendingProgressive();
+      }, decision.waitMs);
+    }
+  }, [clearPendingProgressive]);
+
+  const evaluatePendingProgressiveRef = useRef(evaluatePendingProgressive);
+  evaluatePendingProgressiveRef.current = evaluatePendingProgressive;
+
+  const scheduleProgressiveUpdate = useCallback(
+    (
+      payload: Extract<DeferredUpdatePayload, { kind: "partial" | "final" }>,
+      pendingRanges: SubtitleTimeRange[],
+      isFinal: boolean,
+    ) => {
+      const existing = pendingProgressiveRef.current;
+      // Never let an earlier partial chunk overwrite a queued final 100% track.
+      if (existing?.isFinal && !isFinal) return;
+      const now = Date.now();
+      pendingProgressiveRef.current = {
+        payload,
+        pendingRanges: mergeTimeRanges(pendingRanges),
+        isFinal,
+        firstQueuedAt: existing ? existing.firstQueuedAt : now,
+        lastPushedAt: now,
+      };
+      evaluatePendingProgressive();
+    },
+    [evaluatePendingProgressive],
+  );
+  const scheduleProgressiveUpdateRef = useRef(scheduleProgressiveUpdate);
+  scheduleProgressiveUpdateRef.current = scheduleProgressiveUpdate;
+
+  useEffect(() => {
+    const updater = createDeferredSubtitleUpdater<DeferredUpdatePayload>(
+      isLookupEngaged,
+      (payload) => applyDeferredPayloadRef.current(payload),
+    );
+    deferredUpdaterRef.current = updater;
+    const unsubLookup = subscribeLookupEngagement(() => {
+      if (!isLookupEngaged()) {
+        evaluatePendingProgressiveRef.current();
+        void updater.flush().catch((err) => {
+          console.warn("[ai-subtitles] deferred flush failed", err);
+        });
+      }
+    });
+    return () => {
+      unsubLookup();
+      clearPendingProgressive();
+      updater.clear();
+      if (deferredUpdaterRef.current === updater) {
+        deferredUpdaterRef.current = null;
+      }
+    };
+  }, [clearPendingProgressive]);
+
+  // Listen to native progressive partial-ready events.
+  useEffect(() => {
+    if (!desktopMpv) return;
+    let disposed = false;
+    let unlisten: (() => void) | null = null;
+    void listenAiSubtitlesPartialReady((ev) => {
+      if (disposed) return;
+      if (cfgRef.current.deliveryMode !== "progressive") return;
+      if (ev.scopeKey !== scopeKeyRef.current) return;
+      if (!activeJobIdRef.current || ev.jobId !== activeJobIdRef.current) return;
+      scheduleProgressiveUpdateRef.current(
+        { kind: "partial", event: ev, expectedScope: ev.scopeKey },
+        ev.coveredRanges ?? [],
+        false,
+      );
+    }).then((fn) => {
+      if (disposed) fn();
+      else unlisten = fn;
+    });
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, [desktopMpv]);
+
+  // Re-evaluate queued progressive/final reloads whenever a silent gap opens, playback pauses,
+  // user seeks, or playback nears the uncovered subtitle frontier.
+  const hasPrimarySubText = snap.subText.trim().length > 0;
+  const hasSecondarySubText = snap.secondarySubText.trim().length > 0;
+  const positionBucketSec = Math.floor(snap.positionSec);
+  const activeAiTrackSig = useMemo(
+    () =>
+      snap.subtitleTracks
+        .filter((t) => (t.selected || t.secondary === true) && isAiSubtitleTrack(t))
+        .map((t) => `${t.id}:${t.selected ? "1" : "0"}:${t.secondary ? "1" : "0"}`)
+        .join("|"),
+    [snap.subtitleTracks],
+  );
+  useEffect(() => {
+    if (pendingProgressiveRef.current) {
+      evaluatePendingProgressive();
+    }
+  }, [
+    hasPrimarySubText,
+    hasSecondarySubText,
+    snap.status,
+    positionBucketSec,
+    snap.subDelaySec,
+    subsHidden,
+    activeAiTrackSig,
+    evaluatePendingProgressive,
+  ]);
 
   // Instant zero-cost re-formatting when layout or export format changes.
   useEffect(() => {
     if (!desktopMpv || !bridgeReady) return;
-    const loadedEntries = Array.from(loadedTranscriptsRef.current.entries());
-    if (loadedEntries.length === 0) return;
-
-    const currentTracks = snapRef.current.subtitleTracks;
-    for (const [cacheKey, entry] of loadedEntries) {
-      const originalUrl = aiSubtitleOriginalUrl(cacheKey);
-      const trackInMpv = currentTracks.find(
-        (t) => t.originalUrl === originalUrl || t.url === originalUrl,
-      );
-      if (!trackInMpv) continue;
-      const wasPrimary = trackInMpv.selected;
-      const wasSecondary = trackInMpv.secondary === true;
-      void injectTranscript({
-        cacheKey,
-        transcript: entry.transcript,
-        isPartial: entry.isPartial,
-        percent: entry.percent,
-        exactRelease: entry.exactRelease,
-        language: entry.language,
-        model: entry.model,
-        audioTrackLabel: entry.audioTrackLabel,
-        audioOrdinal: entry.audioOrdinal,
-        hasMultipleAudioTracks: entry.hasMultipleAudioTracks,
-        mediaTitle: entry.mediaTitle,
-        season: entry.season,
-        episode: entry.episode,
-        select: wasPrimary,
-        secondary: wasSecondary,
-        forceReplace: wasSecondary,
-        origin: "manual",
-      }).catch((err) => {
+    if (loadedTranscriptsRef.current.size === 0) return;
+    void deferredUpdaterRef.current
+      ?.push({ kind: "reformat", expectedScope: scopeKeyRef.current })
+      .catch((err) => {
         console.warn("[ai-subtitles] reformat failed", err);
       });
-    }
   }, [
     desktopMpv,
     bridgeReady,
@@ -539,7 +1032,6 @@ export function useAiSubtitles(params: {
     cfg.wordsPerLine,
     cfg.maxLineLength,
     cfg.exportFormat,
-    injectTranscript,
   ]);
 
   // Safety timeout: never let preferred AI check keep normal subtitle autoload waiting indefinitely.
@@ -578,7 +1070,7 @@ export function useAiSubtitles(params: {
     scopeKey,
   ]);
 
-  // Refinement #2: Prefer cached AI subtitles on load (exact release + complete + active audio, zero API cost).
+  // Prefer cached AI subtitles on load (exact release + complete + active audio, zero API cost).
   useEffect(() => {
     if (
       !desktopMpv ||
@@ -686,10 +1178,10 @@ export function useAiSubtitles(params: {
         episode: loaded.episode,
         select: true,
         secondary: false,
+        unhideSubs: true,
         origin: "automatic",
       });
       if (scopeKeyRef.current !== expectedScope) return;
-      setSubsHidden(false);
       publishAiPreferredLoadState({
         mediaUrl,
         status: "applied",
@@ -730,18 +1222,107 @@ export function useAiSubtitles(params: {
     injectTranscript,
   ]);
 
+  const restoreCompleteTrackIfNeeded = useCallback(
+    async (
+      run: {
+        jobId: string;
+        cacheKey: string | null;
+        ignoreCache: boolean;
+        hadCompleteBefore: boolean;
+        partialApplied: boolean;
+        restoreAttempted: boolean;
+      } | null,
+      expectedScope: string,
+    ) => {
+      if (!run || run.restoreAttempted || !run.cacheKey) return;
+      if (!shouldRestoreCompleteTrackAfterRegenerateCancel(run)) return;
+      run.restoreAttempted = true;
+      try {
+        const loaded = await getAiSubtitlesTranscript(cfgRef.current, run.cacheKey, false);
+        if (scopeKeyRef.current !== expectedScope) return;
+        const written = await formatAndWriteTranscript({
+          cacheKey: loaded.key,
+          transcript: loaded.transcript,
+          isPartial: false,
+          language: loaded.language,
+          model: loaded.model,
+          audioTrackLabel: loaded.audioTrackLabel,
+          audioOrdinal: loaded.audioOrdinal,
+          hasMultipleAudioTracks: loaded.hasMultipleAudioTracks,
+          mediaTitle: loaded.mediaTitle,
+          season: loaded.season,
+          episode: loaded.episode,
+        });
+        if (scopeKeyRef.current !== expectedScope) return;
+        const originalUrl = aiSubtitleOriginalUrl(loaded.key);
+        const existingTrack = snapRef.current.subtitleTracks.find(
+          (t) => t.originalUrl === originalUrl || t.url === originalUrl,
+        );
+        const plan = resolveProgressiveTrackState({
+          existingTrack,
+          autoActivateTrack: cfgRef.current.autoActivateTrack,
+          subsHidden: isSubsHidden(),
+          renderedPath: written.renderedPath,
+        });
+        await injectTranscript({
+          cacheKey: loaded.key,
+          transcript: loaded.transcript,
+          isPartial: false,
+          percent: 100,
+          exactRelease: true,
+          language: loaded.language,
+          model: loaded.model,
+          audioTrackLabel: loaded.audioTrackLabel,
+          audioOrdinal: loaded.audioOrdinal,
+          hasMultipleAudioTracks: loaded.hasMultipleAudioTracks,
+          mediaTitle: loaded.mediaTitle,
+          season: loaded.season,
+          episode: loaded.episode,
+          select: plan.select,
+          secondary: plan.secondary,
+          forceReplace: plan.forceReplace,
+          allowInPlaceReload: plan.canReloadInPlace,
+          unhideSubs: plan.unhideSubs,
+          prewritten: written,
+          origin: "manual",
+        });
+      } catch (err) {
+        console.warn("[ai-subtitles] could not restore complete track after regenerate cancel", err);
+      }
+    },
+    [formatAndWriteTranscript, injectTranscript],
+  );
+
   const startGeneration = useCallback(
     (ignoreCache: boolean) => {
       if (!desktopMpv || !cfgRef.current.enabled) return;
       if (activeJobIdRef.current) return;
 
+      clearReadyBanner();
+      clearPendingProgressive();
+      loadedRangesRef.current = [];
       const jobId = crypto.randomUUID();
       const expectedScope = scopeKeyRef.current;
+      const currentListing = listingRef.current;
+      const activeKey = currentListing.activeCacheKey ?? null;
+      const hadCompleteBefore = currentListing.tracks.some(
+        (t) => !t.isPartial && (activeKey ? t.key === activeKey : t.matchesActiveKey),
+      );
+      lastProgressCompletedRef.current = 0;
+      const runState = {
+        jobId,
+        cacheKey: activeKey,
+        ignoreCache,
+        hadCompleteBefore,
+        partialApplied: false,
+        restoreAttempted: false,
+      };
+      activeRunRef.current = runState;
       activeJobIdRef.current = jobId;
       setJob({
         jobId,
         scopeKey: expectedScope,
-        cacheKey: listing.activeCacheKey ?? "",
+        cacheKey: activeKey ?? "",
         stage: "extracting",
         completedChunks: 0,
         totalChunks: 0,
@@ -766,6 +1347,9 @@ export function useAiSubtitles(params: {
             audioTracks: snapRef.current.audioTracks,
             mpvInfo: latestMpvInfo,
           });
+          const rawPos = snapRef.current.positionSec;
+          const startPositionSec =
+            Number.isFinite(rawPos) && rawPos > 0 ? rawPos : undefined;
           const res = await startAiSubtitlesJob({
             jobId,
             scopeKey: expectedScope,
@@ -773,21 +1357,16 @@ export function useAiSubtitles(params: {
             identity,
             headers: srcRef.current.headers,
             ignoreCache,
+            startPositionSec,
           });
           if (scopeKeyRef.current !== expectedScope || activeJobIdRef.current !== jobId) return;
 
-          const existingTrack = snapRef.current.subtitleTracks.find(
-            (t) => t.originalUrl === aiSubtitleOriginalUrl(res.cacheKey),
-          );
-          const preserveSecondary = existingTrack?.secondary === true;
-
-          const willSelect = cfgRef.current.autoActivateTrack && !preserveSecondary;
-          await injectTranscript({
+          // Persist final formatted file (.srt/.vtt in saveFolder) immediately at 100%,
+          // while deferring ONLY the visual mpv swap if the user is mid-lookup in Yomitan.
+          const written = await formatAndWriteTranscript({
             cacheKey: res.cacheKey,
             transcript: res.transcript,
             isPartial: false,
-            percent: 100,
-            exactRelease: true,
             language: res.language,
             model: res.model,
             audioTrackLabel: res.audioTrackLabel,
@@ -796,23 +1375,29 @@ export function useAiSubtitles(params: {
             mediaTitle: res.mediaTitle,
             season: res.season,
             episode: res.episode,
-            select: willSelect,
-            secondary: preserveSecondary,
-            forceReplace: preserveSecondary,
-            origin: "manual",
           });
-          if (willSelect) {
-            setSubsHidden(false);
-            publishAiPreferredLoadState({
-              mediaUrl: srcRef.current.url,
-              status: "applied",
-              appliedTrackUrl: aiSubtitleOriginalUrl(res.cacheKey),
-            });
-          }
+          if (scopeKeyRef.current !== expectedScope || activeJobIdRef.current !== jobId) return;
+
+          scheduleProgressiveUpdate(
+            {
+              kind: "final",
+              result: res,
+              renderedPath: written.renderedPath,
+              cues: written.cues,
+              expectedScope,
+            },
+            [[0, Math.max(effectiveDurationRef.current || 0, 86400)]],
+            true,
+          );
+
           await refreshMediaAndCache();
           if (activeJobIdRef.current === jobId) {
             activeJobIdRef.current = null;
+            if (activeRunRef.current?.jobId === jobId) {
+              activeRunRef.current = null;
+            }
             setJob(null);
+            showReadyBanner("AI subtitles ready");
           }
         } catch (err) {
           if (scopeKeyRef.current !== expectedScope) return;
@@ -820,13 +1405,16 @@ export function useAiSubtitles(params: {
           if (activeJobIdRef.current === jobId) {
             activeJobIdRef.current = null;
           }
+          if (activeRunRef.current?.jobId === jobId) {
+            activeRunRef.current = null;
+          }
           if (msg === "Cancelled") {
             setJob(null);
           } else {
             setJob({
               jobId,
               scopeKey: expectedScope,
-              cacheKey: listing.activeCacheKey ?? "",
+              cacheKey: listingRef.current.activeCacheKey ?? "",
               stage: "error",
               completedChunks: 0,
               totalChunks: 0,
@@ -839,17 +1427,24 @@ export function useAiSubtitles(params: {
             });
           }
           await refreshMediaAndCache();
+          if (msg === "Cancelled") {
+            await restoreCompleteTrackIfNeeded(runState, expectedScope);
+          }
         }
       })();
     },
     [
       desktopMpv,
-      listing.activeCacheKey,
       resolvedImdbId,
       season,
       episode,
-      injectTranscript,
+      clearReadyBanner,
+      clearPendingProgressive,
+      formatAndWriteTranscript,
       refreshMediaAndCache,
+      restoreCompleteTrackIfNeeded,
+      scheduleProgressiveUpdate,
+      showReadyBanner,
     ],
   );
 
@@ -890,11 +1485,9 @@ export function useAiSubtitles(params: {
           episode: loaded.episode,
           select: !secondary,
           secondary,
+          unhideSubs: !secondary,
           origin: "manual",
         });
-        if (!secondary) {
-          setSubsHidden(false);
-        }
       })().catch((err) => {
         const msg = err instanceof Error ? err.message : String(err);
         setJob({
@@ -917,10 +1510,20 @@ export function useAiSubtitles(params: {
   );
 
   const cancel = useCallback(() => {
+    const scope = scopeKeyRef.current;
     activeJobIdRef.current = null;
+    activeRunRef.current = null;
+    loadedRangesRef.current = [];
+    clearPendingProgressive();
+    deferredUpdaterRef.current?.clear();
+    clearReadyBanner();
     setJob(null);
-    void cancelAiSubtitlesJob(scopeKeyRef.current);
-  }, []);
+    void cancelAiSubtitlesJob(scope).finally(() => {
+      if (scopeKeyRef.current === scope) {
+        void refreshMediaAndCacheRef.current();
+      }
+    });
+  }, [clearReadyBanner, clearPendingProgressive]);
 
   const dismissError = useCallback(() => {
     setJob((prev) => (prev?.stage === "error" ? null : prev));
@@ -934,6 +1537,112 @@ export function useAiSubtitles(params: {
     return validateAiSubtitlesPreflight(cfg, activeKey);
   }, [cfg, activeKey, keysLoaded, missingKeyProvider]);
 
+  const loadedAiTracks = useMemo(
+    () => snap.subtitleTracks.filter((t) => isAiSubtitleTrack(t)),
+    [snap.subtitleTracks],
+  );
+  const selectedPrimaryAi = useMemo(
+    () => loadedAiTracks.find((t) => t.selected) ?? null,
+    [loadedAiTracks],
+  );
+  const selectedSecondaryAi = useMemo(
+    () => loadedAiTracks.find((t) => t.secondary === true) ?? null,
+    [loadedAiTracks],
+  );
+  const activeAiTrackId = selectedPrimaryAi?.id ?? selectedSecondaryAi?.id ?? null;
+  const activeAiTrackVisible =
+    selectedPrimaryAi != null ? !subsHidden : selectedSecondaryAi != null;
+  const hasReadyTrack =
+    loadedAiTracks.length > 0 || listing.tracks.some((t) => !t.isPartial);
+  const canResumePartial = listing.tracks.some((t) => t.isPartial && t.matchesActiveKey);
+
+  const isRunning = isJobRunningStage(job);
+  const blockedReason = isLive || mpvInfo?.isLive === true
+    ? "Unavailable for live streams"
+    : missingKeyProvider
+      ? `Set your ${missingKeyProvider} API key in Settings → Languages → Subtitle generation.`
+      : preflight.ok
+        ? null
+        : preflight.error;
+
+  const toggleOrGenerate = useCallback((): AiSubtitlesToggleOutcome => {
+    const decision = resolveAiQuickToggleAction({
+      source: "hotkey",
+      isRunning,
+      blockedReason,
+      hasReadyTrack,
+      activeAiTrackVisible,
+    });
+    if (decision.kind === "noop" || decision.kind === "open-menu") return "busy";
+    if (decision.kind === "blocked") return "blocked";
+    if (decision.kind === "turn-off") {
+      if (selectedPrimaryAi) {
+        setSubsHidden(false);
+        bridgeRef.current?.setSubtitleTrack(null, "manual");
+      } else if (selectedSecondaryAi) {
+        setSecondarySub(null);
+      }
+      return "toggled-off";
+    }
+    if (decision.kind === "turn-on") {
+      const activeUrl = listing.activeCacheKey
+        ? aiSubtitleOriginalUrl(listing.activeCacheKey)
+        : null;
+      const loadedTarget =
+        (activeUrl
+          ? loadedAiTracks.find((t) => t.originalUrl === activeUrl || t.url === activeUrl)
+          : undefined) ?? loadedAiTracks[0];
+      if (loadedTarget) {
+        setSubsHidden(false);
+        bridgeRef.current?.setSubtitleTrack(loadedTarget.id, "manual");
+        return "toggled-on";
+      }
+      const completeTracks = listing.tracks.filter((t) => !t.isPartial);
+      const preferred =
+        completeTracks.find((t) => t.matchesActiveKey) ??
+        selectPreferredCachedTrack(completeTracks, true) ??
+        completeTracks[0];
+      if (preferred) {
+        selectTrack(preferred.key, false, false);
+        return "toggled-on";
+      }
+    }
+    startGeneration(false);
+    return "started";
+  }, [
+    isRunning,
+    blockedReason,
+    hasReadyTrack,
+    activeAiTrackVisible,
+    selectedPrimaryAi,
+    selectedSecondaryAi,
+    bridgeRef,
+    listing.activeCacheKey,
+    listing.tracks,
+    loadedAiTracks,
+    selectTrack,
+    startGeneration,
+  ]);
+
+  const setCueBreaks = useCallback(
+    (cueBreaks: AiSubtitlesCueBreaks) => {
+      update({
+        aiSubtitles: sanitizeAiSubtitlesSettings({ ...cfgRef.current, cueBreaks }),
+      });
+    },
+    [update],
+  );
+
+  const openSaveFolder = useCallback(() => {
+    void openAiSubtitlesSaveFolder(cfgRef.current).catch((err) => {
+      console.warn("[ai-subtitles] could not open save folder", err);
+    });
+  }, []);
+
+  const openSettings = useCallback(() => {
+    onOpenSettingsRef.current?.();
+  }, []);
+
   const menuState = useMemo<AiSubtitlesMenuState>(() => {
     const tracks: AiSubtitlesMenuTrack[] = listing.tracks.map((t) => ({
       ...t,
@@ -942,10 +1651,15 @@ export function useAiSubtitles(params: {
     return {
       enabled: cfg.enabled,
       available: desktopMpv,
+      showPlayerButton: cfg.showPlayerButton,
+      progressIndicatorStyle: cfg.progressIndicatorStyle,
+      progressIndicatorVisibility: cfg.progressIndicatorVisibility,
+      progressIndicatorOpacity: cfg.progressIndicatorOpacity,
       isLive: isLive || mpvInfo?.isLive === true,
       provider: cfg.provider,
       providerName: PROVIDER_NAMES[cfg.provider],
       model: activeProviderModel(cfg),
+      cueBreaks: cfg.cueBreaks,
       missingKeyProvider,
       preflightError: preflight.ok ? null : preflight.error,
       audioTrackLabel: mediaIdentity.audioTrackLabel,
@@ -953,6 +1667,11 @@ export function useAiSubtitles(params: {
       activeCacheKey: listing.activeCacheKey,
       tracks,
       job,
+      readyBanner,
+      activeAiTrackId,
+      activeAiTrackVisible,
+      hasReadyTrack,
+      canResumePartial,
     };
   }, [
     cfg,
@@ -966,6 +1685,11 @@ export function useAiSubtitles(params: {
     listing.activeCacheKey,
     listing.tracks,
     job,
+    readyBanner,
+    activeAiTrackId,
+    activeAiTrackVisible,
+    hasReadyTrack,
+    canResumePartial,
   ]);
 
   const actions = useMemo(
@@ -975,8 +1699,23 @@ export function useAiSubtitles(params: {
       cancel,
       selectTrack,
       dismissError,
+      toggleOrGenerate,
+      setCueBreaks,
+      openSaveFolder,
+      openSettings,
+      dismissReadyBanner: clearReadyBanner,
     }),
-    [startGeneration, cancel, selectTrack, dismissError],
+    [
+      startGeneration,
+      cancel,
+      selectTrack,
+      dismissError,
+      toggleOrGenerate,
+      setCueBreaks,
+      openSaveFolder,
+      openSettings,
+      clearReadyBanner,
+    ],
   );
 
   const handle = useMemo(() => ({ state: menuState, actions }), [menuState, actions]);

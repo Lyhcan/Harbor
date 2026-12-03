@@ -1,10 +1,11 @@
 use crate::ai_subtitles::audio::{
-    extract_whole_audio, plan_audio_chunks, stream_missing_chunks_sequentially,
-    validate_audio_source_duration, ActiveMpvAudioSource, PreparedAudioUpload, TempDirGuard,
+    extract_whole_audio, plan_audio_chunks, select_start_chunk_index,
+    stream_missing_chunks_sequentially, validate_audio_source_duration, ActiveMpvAudioSource,
+    PreparedAudioUpload, TempDirGuard,
 };
 use crate::ai_subtitles::config::{
     redact, validate_transcription_request, AiSubtitlesConfig, AudioFormat, AudioMode,
-    ProviderKind,
+    DeliveryMode, ProviderKind,
 };
 use crate::ai_subtitles::providers::{transcribe_audio_bytes_cancellable, TranscribeError};
 use crate::ai_subtitles::storage::{
@@ -26,6 +27,7 @@ use tauri::{AppHandle, Emitter};
 use tokio::sync::{mpsc, watch, Mutex, Notify};
 
 pub const AI_SUBTITLES_PROGRESS_EVENT: &str = "ai-subtitles://progress";
+pub const AI_SUBTITLES_PARTIAL_EVENT: &str = "ai-subtitles://partial-ready";
 pub const MAX_RATE_LIMIT_WAIT_SECS: u64 = 300;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -76,6 +78,8 @@ pub struct StartJobRequest {
     pub headers: Option<HashMap<String, String>>,
     #[serde(default)]
     pub ignore_cache: bool,
+    #[serde(default)]
+    pub start_position_sec: Option<f64>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -85,6 +89,31 @@ pub struct GenerateJobResult {
     pub from_cache: bool,
     pub resumed_chunks: usize,
     pub total_chunks: usize,
+    pub language: Option<String>,
+    pub model: String,
+    pub provider: ProviderKind,
+    pub audio_track_key: String,
+    pub audio_track_label: String,
+    pub audio_track_lang: Option<String>,
+    pub audio_ordinal: u32,
+    pub has_multiple_audio_tracks: bool,
+    pub media_title: String,
+    pub season: Option<u32>,
+    pub episode: Option<u32>,
+    pub transcript: MergedTranscript,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JobPartialEvent {
+    pub job_id: String,
+    pub scope_key: String,
+    pub cache_key: String,
+    pub contiguous_chunks: usize,
+    pub completed_chunks: usize,
+    pub total_chunks: usize,
+    pub percent: u8,
+    pub covered_ranges: Vec<(f64, f64)>,
     pub language: Option<String>,
     pub model: String,
     pub provider: ProviderKind,
@@ -171,6 +200,188 @@ impl AiSubtitlesManager {
 
 fn emit_progress(app: &AppHandle, event: &JobProgressEvent) {
     let _ = app.emit(AI_SUBTITLES_PROGRESS_EVENT, event);
+}
+
+#[cfg(test)]
+pub fn contiguous_prefix_len(
+    completed_parts: &BTreeMap<usize, PartialChunkEntry>,
+    total_chunks: usize,
+) -> usize {
+    let mut prefix = 0usize;
+    while prefix < total_chunks && completed_parts.contains_key(&prefix) {
+        prefix += 1;
+    }
+    prefix
+}
+
+#[cfg(test)]
+pub fn merge_contiguous_prefix(
+    completed_parts: &BTreeMap<usize, PartialChunkEntry>,
+    prefix_len: usize,
+) -> Result<Option<MergedTranscript>, String> {
+    if prefix_len == 0 {
+        return Ok(None);
+    }
+    let indices: Vec<usize> = (0..prefix_len)
+        .take_while(|idx| completed_parts.contains_key(idx))
+        .collect();
+    merge_chunk_indices(completed_parts, &indices)
+}
+
+pub fn collect_progressive_indices(
+    completed_parts: &BTreeMap<usize, PartialChunkEntry>,
+    total_chunks: usize,
+    start_chunk_index: usize,
+) -> Vec<usize> {
+    if total_chunks == 0 {
+        return Vec::new();
+    }
+    let mut picked = std::collections::BTreeSet::new();
+    let mut idx = 0usize;
+    while idx < total_chunks && completed_parts.contains_key(&idx) {
+        picked.insert(idx);
+        idx += 1;
+    }
+    let mut fwd = start_chunk_index.min(total_chunks);
+    while fwd < total_chunks && completed_parts.contains_key(&fwd) {
+        picked.insert(fwd);
+        fwd += 1;
+    }
+    picked.into_iter().collect()
+}
+
+pub fn merge_covered_ranges(
+    completed_parts: &BTreeMap<usize, PartialChunkEntry>,
+    indices: &[usize],
+) -> Vec<(f64, f64)> {
+    let mut intervals: Vec<(f64, f64)> = indices
+        .iter()
+        .filter_map(|idx| {
+            let entry = completed_parts.get(idx)?;
+            let start = entry.offset.max(0.0);
+            let end = (entry.offset + entry.duration).max(start);
+            if end > start {
+                Some((start, end))
+            } else {
+                None
+            }
+        })
+        .collect();
+    if intervals.is_empty() {
+        return Vec::new();
+    }
+    intervals.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut merged: Vec<(f64, f64)> = Vec::with_capacity(intervals.len());
+    for (start, end) in intervals {
+        if let Some(last) = merged.last_mut() {
+            if start <= last.1 + 0.05 {
+                if end > last.1 {
+                    last.1 = end;
+                }
+                continue;
+            }
+        }
+        merged.push((start, end));
+    }
+    merged
+}
+
+pub fn merge_chunk_indices(
+    completed_parts: &BTreeMap<usize, PartialChunkEntry>,
+    indices: &[usize],
+) -> Result<Option<MergedTranscript>, String> {
+    if indices.is_empty() {
+        return Ok(None);
+    }
+    let mut parts = Vec::with_capacity(indices.len());
+    for idx in indices {
+        if let Some(entry) = completed_parts.get(idx) {
+            parts.push(ChunkTranscriptPart {
+                offset: entry.offset,
+                duration: entry.duration,
+                transcript: entry.transcript.clone(),
+            });
+        }
+    }
+    if parts.is_empty() {
+        return Ok(None);
+    }
+    merge_chunks(&parts).map(Some)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn maybe_emit_progressive_partial(
+    app: &AppHandle,
+    partial_arc: &Arc<StdMutex<PartialCacheRecord>>,
+    last_emitted_indices: &mut Vec<usize>,
+    start_chunk_index: usize,
+    total_chunks: usize,
+    job_id: &str,
+    scope_key: &str,
+    cache_key: &str,
+    provider: ProviderKind,
+    model: &str,
+) {
+    let snapshot = {
+        let guard = partial_arc.lock().unwrap_or_else(|e| e.into_inner());
+        let indices = collect_progressive_indices(
+            &guard.completed_parts,
+            total_chunks,
+            start_chunk_index,
+        );
+        if indices.is_empty() || indices.len() >= total_chunks || indices == *last_emitted_indices {
+            return;
+        }
+        let completed_chunks = guard.completed_parts.len();
+        let meta = guard.meta.clone();
+        let covered_ranges = merge_covered_ranges(&guard.completed_parts, &indices);
+        let merged = merge_chunk_indices(&guard.completed_parts, &indices);
+        (indices, completed_chunks, meta, covered_ranges, merged)
+    };
+    let (indices, completed_chunks, meta, covered_ranges, merged_res) = snapshot;
+    let Ok(Some(transcript)) = merged_res else {
+        return;
+    };
+    let contiguous_chunks = indices.len();
+    *last_emitted_indices = indices;
+    let language = transcript
+        .language
+        .clone()
+        .or_else(|| meta.detected_language.clone())
+        .or_else(|| {
+            let s = meta.source_language.as_str();
+            if s.is_empty() || s == "auto" {
+                None
+            } else {
+                Some(s.to_string())
+            }
+        });
+    let percent = percent_for(completed_chunks, total_chunks).min(99);
+    let _ = app.emit(
+        AI_SUBTITLES_PARTIAL_EVENT,
+        &JobPartialEvent {
+            job_id: job_id.to_string(),
+            scope_key: scope_key.to_string(),
+            cache_key: cache_key.to_string(),
+            contiguous_chunks,
+            completed_chunks,
+            total_chunks,
+            percent,
+            covered_ranges,
+            language,
+            model: model.to_string(),
+            provider,
+            audio_track_key: meta.audio_track_key,
+            audio_track_label: meta.audio_track_label,
+            audio_track_lang: meta.audio_track_lang,
+            audio_ordinal: meta.audio_ordinal,
+            has_multiple_audio_tracks: meta.has_multiple_audio_tracks,
+            media_title: meta.media_title,
+            season: meta.season,
+            episode: meta.episode,
+            transcript,
+        },
+    );
 }
 
 fn percent_for(completed: usize, total: usize) -> u8 {
@@ -713,6 +924,33 @@ pub async fn execute_generation_job(
 
     let temp_guard = TempDirGuard::new(&req.job_id)?;
     let missing_count = total_chunks.saturating_sub(resumed_chunks);
+    let progressive_enabled =
+        validated.delivery_mode == DeliveryMode::Progressive && validated.audio_mode == AudioMode::Chunks;
+    let start_chunk_index = if validated.audio_mode == AudioMode::Chunks {
+        select_start_chunk_index(
+            &plan,
+            req.start_position_sec,
+            validated.prioritize_current_position,
+        )
+    } else {
+        0
+    };
+    let mut last_emitted_indices: Vec<usize> = Vec::new();
+
+    if progressive_enabled && resuming_from_partial && missing_count > 0 {
+        maybe_emit_progressive_partial(
+            app,
+            &partial_record,
+            &mut last_emitted_indices,
+            start_chunk_index,
+            total_chunks,
+            &req.job_id,
+            &req.scope_key,
+            &cache_key,
+            validated.provider,
+            &validated.model,
+        );
+    }
 
     if missing_count > 0 {
         let (tx, rx) = mpsc::channel::<PreparedAudioUpload>(
@@ -725,6 +963,8 @@ pub async fn execute_generation_job(
         let extractor_source = source.clone();
         let extractor_mode = validated.audio_mode;
         let extractor_format = validated.audio_format;
+        let extractor_start_pos = req.start_position_sec;
+        let extractor_prioritize = validated.prioritize_current_position;
         let max_upload_bytes = (validated.max_upload_mb as usize) * 1_000_000;
         let mut extractor_cancel = cancel_rx.clone();
 
@@ -753,6 +993,8 @@ pub async fn execute_generation_job(
                         &extractor_temp,
                         &extractor_plan,
                         &extractor_completed,
+                        extractor_start_pos,
+                        extractor_prioritize,
                         extractor_format,
                         max_upload_bytes,
                         tx,
@@ -956,6 +1198,20 @@ pub async fn execute_generation_job(
                             retry_max_attempts: None,
                         },
                     );
+                    if progressive_enabled {
+                        maybe_emit_progressive_partial(
+                            &app_clone,
+                            &partial_arc,
+                            &mut last_emitted_indices,
+                            start_chunk_index,
+                            total_chunks,
+                            &req.job_id,
+                            &req.scope_key,
+                            &cache_key,
+                            validated.provider,
+                            &validated.model,
+                        );
+                    }
                 }
                 Ok(())
             },

@@ -71,6 +71,7 @@ export function usePlayerMedia(params: {
   castActiveRef: RefObject<boolean>;
   season: number | undefined;
   episode: number | undefined;
+  onOpenAiSettings?: () => void;
 }) {
   const {
     src,
@@ -89,6 +90,7 @@ export function usePlayerMedia(params: {
     castActiveRef,
     season,
     episode,
+    onOpenAiSettings,
   } = params;
 
   useWebviewMemory(engine === "mpv");
@@ -187,6 +189,7 @@ export function usePlayerMedia(params: {
     resolutionSettled,
     season,
     episode,
+    onOpenSettings: onOpenAiSettings,
   });
 
   const autoSync = useAutoSync({

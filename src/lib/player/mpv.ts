@@ -35,6 +35,7 @@ import { PreparedSubtitleSeedBatch } from "@/lib/subtitles/seed-batch";
 import { automaticSubtitleGate } from "@/lib/subtitles/autoload";
 import { isSafeProviderSubtitleUrl } from "@/lib/subtitles/provider-url";
 import { traceFrameDrops, tracePlayback } from "./pause-trace";
+import { shouldHoldReloadBlankFrame } from "@/lib/ai-subtitles/progressive";
 import {
   initialPlayerSnapshot,
   type PlayerBridge,
@@ -335,9 +336,37 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
   let svpFilterFailed = false;
   let secondarySid: string | null = null;
   let primarySubtitleOff = false;
+  const SUB_RELOAD_HOLD_MS = 180;
+  let subReloadHoldUntil = 0;
+  let subReloadHoldTimer: number | null = null;
+  let heldPrimaryClearPending = false;
+  let heldSecondaryClearPending = false;
+  const clearSubReloadHold = (applyPendingClears: boolean) => {
+    if (subReloadHoldTimer != null) {
+      window.clearTimeout(subReloadHoldTimer);
+      subReloadHoldTimer = null;
+    }
+    subReloadHoldUntil = 0;
+    const applyPrimary = applyPendingClears && heldPrimaryClearPending;
+    const applySecondary = applyPendingClears && heldSecondaryClearPending;
+    heldPrimaryClearPending = false;
+    heldSecondaryClearPending = false;
+    if (applyPrimary || applySecondary) {
+      if (applyPrimary) {
+        snap.subText = "";
+        snap.subStartSec = 0;
+        snap.subEndSec = undefined;
+      }
+      if (applySecondary) {
+        snap.secondarySubText = "";
+      }
+      emit();
+    }
+  };
   const confirmPrimarySubtitleVisibility = (off: boolean) => {
     primarySubtitleOff = off;
     if (off) {
+      clearSubReloadHold(false);
       // mpv may not deliver an empty sub-text event when the track is disabled.
       snap.subText = "";
       snap.subStartSec = 0;
@@ -1061,16 +1090,49 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
       if (name === "container-fps" && typeof data === "number" && Number.isFinite(data))
         snap.videoFps = data;
       if (name === "sub-text") {
-        snap.subText = !primarySubtitleOff && typeof data === "string" ? data : "";
+        const nextSubText = !primarySubtitleOff && typeof data === "string" ? data : "";
+        if (
+          !primarySubtitleOff &&
+          shouldHoldReloadBlankFrame({
+            nowMs: Date.now(),
+            holdUntilMs: subReloadHoldUntil,
+            nextText: nextSubText,
+            currentText: snap.subText,
+          })
+        ) {
+          heldPrimaryClearPending = true;
+        } else {
+          heldPrimaryClearPending = false;
+          snap.subText = nextSubText;
+        }
       }
       if (name === "sub-start") {
-        snap.subStartSec = !primarySubtitleOff && typeof data === "number" ? data : 0;
+        const nextSubStart = !primarySubtitleOff && typeof data === "number" ? data : 0;
+        if (!(!primarySubtitleOff && heldPrimaryClearPending && nextSubStart === 0)) {
+          snap.subStartSec = nextSubStart;
+        }
       }
       if (name === "sub-end") {
-        snap.subEndSec = !primarySubtitleOff && typeof data === "number" ? data : undefined;
+        const nextSubEnd = !primarySubtitleOff && typeof data === "number" ? data : undefined;
+        if (!(!primarySubtitleOff && heldPrimaryClearPending && nextSubEnd === undefined)) {
+          snap.subEndSec = nextSubEnd;
+        }
       }
       if (name === "secondary-sub-text") {
-        snap.secondarySubText = typeof data === "string" ? data : "";
+        const nextSecondaryText = typeof data === "string" ? data : "";
+        if (
+          shouldHoldReloadBlankFrame({
+            nowMs: Date.now(),
+            holdUntilMs: subReloadHoldUntil,
+            nextText: nextSecondaryText,
+            currentText: snap.secondarySubText,
+          })
+        ) {
+          heldSecondaryClearPending = true;
+        } else {
+          heldSecondaryClearPending = false;
+          snap.secondarySubText = nextSecondaryText;
+        }
       }
       if (name === "dwidth" && typeof data === "number") snap.videoWidth = data;
       if (name === "dheight" && typeof data === "number") snap.videoHeight = data;
@@ -1233,6 +1295,7 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
     },
     async load(src: PlayerSource) {
       clearAudioDeviceReload();
+      clearSubReloadHold(false);
       cancelSeedSubtitles();
       const activeLoadId = ++mediaLoadId;
       if (activeTraceId && activeTraceId !== src.traceId) {
@@ -1426,6 +1489,7 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
       invoke("mpv_set_property", { name: "pause", value: true }).catch(() => {});
     },
     seek(sec, precision: PlayerSeekPrecision = "exact") {
+      clearSubReloadHold(false);
       lastUserSeekAt = Date.now();
       snap.subText = "";
       snap.subStartSec = 0;
@@ -1459,6 +1523,7 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
     canAutoSelectSubtitle: () => mainSubtitleSelection.canAutoSelect(mediaRevision),
     setSubtitleTrack(id, origin = "manual") {
       if (!mainSubtitleSelection.claim(mediaRevision, origin)) return;
+      clearSubReloadHold(false);
       // The viewer picked (or turned subtitles off) themselves: a translation
       // still being fetched is no longer wanted.
       if (origin === "manual") cancelPendingTranslations();
@@ -1510,6 +1575,7 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
         });
     },
     setSecondarySubtitleTrack(id) {
+      clearSubReloadHold(false);
       const requestMediaRevision = mediaRevision;
       const previousSecondarySid = secondarySid;
       const request = secondarySubtitleSelection.begin(
@@ -1589,6 +1655,38 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
     },
     async addSubtitle(url, lang, title, select, metadata, origin = "manual"): Promise<boolean> {
       return await addSubtitleInternal(url, lang, title, select, metadata, origin);
+    },
+    async reloadSubtitleTrack(filePath, trackId, updates): Promise<boolean> {
+      const requestMediaRevision = mediaRevision;
+      const norm = filePath.replace(/\\/g, "/");
+      const existingMeta = urlByExternalFilename.get(norm);
+      if (existingMeta) {
+        if (updates?.cues) existingMeta.cues = updates.cues;
+        if (updates?.title) existingMeta.title = updates.title;
+      }
+      if (updates?.title) {
+        let changed = false;
+        snap.subtitleTracks = snap.subtitleTracks.map((track) => {
+          if (track.id !== trackId) return track;
+          changed = true;
+          return { ...track, title: updates.title };
+        });
+        if (changed) emit();
+      }
+      try {
+        return await enqueueSubtitleTransition(async () => {
+          if (requestMediaRevision !== mediaRevision) return false;
+          subReloadHoldUntil = Date.now() + SUB_RELOAD_HOLD_MS;
+          if (subReloadHoldTimer != null) window.clearTimeout(subReloadHoldTimer);
+          subReloadHoldTimer = window.setTimeout(() => clearSubReloadHold(true), SUB_RELOAD_HOLD_MS);
+          await invoke("mpv_command", { cmd: ["sub-reload", String(trackId)] });
+          return true;
+        });
+      } catch (e) {
+        clearSubReloadHold(false);
+        console.warn("[mpv] sub-reload failed", e);
+        return false;
+      }
     },
     getSelectedTrackCues() {
       const selected = snap.subtitleTracks.find((track) => track.selected);
@@ -1697,6 +1795,7 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
     },
     destroy() {
       cancelSeedSubtitles();
+      clearSubReloadHold(false);
       mediaLoadId += 1;
       clearAudioDeviceReload();
       stopGeometryTracking?.();
@@ -1925,7 +2024,7 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
         url: metadata?.originalUrl ?? url,
         lang: addLang,
         title,
-        cues: preparedCues,
+        cues: preparedCues ?? metadata?.cues,
         originalUrl: metadata?.originalUrl ?? url,
         downloadAuth: metadata?.downloadAuth,
         format: metadata?.format,

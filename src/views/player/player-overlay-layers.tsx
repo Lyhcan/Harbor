@@ -270,6 +270,7 @@ export const PlayerOverlayLayers = memo(function PlayerOverlayLayers(p: PlayerOv
         subDropToast={p.subDropToast}
         contentAdvisory={p.contentAdvisory}
         contentAdvisoryPosition={contentAdvisoryPosition}
+        topRightOccupied={topRightOccupied}
         onSubDelay={(s) => {
           p.bridgeRef.current?.setSubDelay(s);
           writePlayerPrefs(p.metaId, { subDelaySec: s });

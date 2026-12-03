@@ -95,6 +95,11 @@ import { useRemotePlaybackBinding } from "@/lib/remote/use-remote-playback-bindi
 import { usePlaybackPresence } from "./player/hooks/use-playback-presence";
 import { usePlayerExit } from "./player/hooks/use-player-exit";
 import { usePendingSeekApply } from "./player/hooks/use-pending-seek-apply";
+import { getAiSubtitlesHandle } from "@/components/player/subtitle-menu/ai-subtitles-store";
+import {
+  resolveAiQuickToggleAction,
+  resolveAiRegenerateAction,
+} from "@/lib/ai-subtitles/progressive";
 import { usePlayerHotkeys } from "./player/hooks/use-player-hotkeys";
 import { useImmersion } from "./player/hooks/use-immersion";
 import { sendLookupCommand } from "@/lib/player/lookup-nav";
@@ -149,6 +154,7 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     topPath,
     openPicker,
     openMeta,
+    openSettings,
     exitPlayback,
     replacePlayerSrc,
     setPipDocked,
@@ -435,6 +441,18 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
   const queueOrSleepArmed = queuePlaybackEnabled || sleepAtEndArmed;
 
   const closePlayerRef = useRef<() => void>(() => {});
+  const closePlayerAsyncRef = useRef<() => Promise<void>>(() => Promise.resolve());
+  const openAiSubtitleSettings = useCallback(() => {
+    try {
+      sessionStorage.setItem("harbor.settings.subtitles.tab", "generation");
+    } catch {}
+    void closePlayerAsyncRef.current().finally(() => {
+      window.dispatchEvent(
+        new CustomEvent("harbor:settings-subtitles-tab", { detail: { tab: "generation" } }),
+      );
+      openSettings("subtitles");
+    });
+  }, [openSettings]);
   const {
     prompt: stillPrompt,
     gateAdvance,
@@ -553,6 +571,7 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     castActiveRef: cast.castActiveRef,
     season,
     episode,
+    onOpenAiSettings: openAiSubtitleSettings,
   });
 
   const contentAdvisory = useContentAdvisory(
@@ -626,6 +645,7 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     openPicker,
   });
   closePlayerRef.current = () => void closePlayer();
+  closePlayerAsyncRef.current = closePlayer;
   // Leaving for another title must go through the same teardown as exiting
   // playback: snapshot, resume, cast, PiP, room and fullscreen, then the picker.
   const playFromEndScreen = useCallback(
@@ -1122,6 +1142,68 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     onVolumeFeedback: showVolumeFeedback,
     onToggleSubtitles: () => {
       toggleSubtitles();
+    },
+    onAiSubtitlesToggle: () => {
+      const handle = getAiSubtitlesHandle();
+      if (!handle || !handle.state.enabled || !handle.state.available) {
+        showSyncToast("error", t("AI subtitle generation is disabled or unavailable here."));
+        return;
+      }
+      const { state, actions } = handle;
+      const isRunning =
+        state.job != null &&
+        (state.job.stage === "extracting" ||
+          state.job.stage === "transcribing" ||
+          state.job.stage === "rate_limited" ||
+          state.job.stage === "formatting");
+      const blockedReason = state.isLive
+        ? t("Unavailable for live streams")
+        : state.missingKeyProvider
+          ? t("Set your {provider} API key in Settings → Languages → Subtitle generation.", {
+              provider: state.missingKeyProvider,
+            })
+          : state.preflightError;
+      const decision = resolveAiQuickToggleAction({
+        source: "hotkey",
+        isRunning,
+        blockedReason,
+        hasReadyTrack: state.hasReadyTrack,
+        activeAiTrackVisible: state.activeAiTrackVisible,
+      });
+      if (decision.kind === "noop") return;
+      if (decision.kind === "blocked") {
+        showSyncToast("error", decision.reason);
+        return;
+      }
+      actions.toggleOrGenerate();
+    },
+    onAiSubtitlesRegenerate: () => {
+      const handle = getAiSubtitlesHandle();
+      if (!handle || !handle.state.enabled || !handle.state.available) {
+        showSyncToast("error", t("AI subtitle generation is disabled or unavailable here."));
+        return;
+      }
+      const { state, actions } = handle;
+      const isRunning =
+        state.job != null &&
+        (state.job.stage === "extracting" ||
+          state.job.stage === "transcribing" ||
+          state.job.stage === "rate_limited" ||
+          state.job.stage === "formatting");
+      const blockedReason = state.isLive
+        ? t("Unavailable for live streams")
+        : state.missingKeyProvider
+          ? t("Set your {provider} API key in Settings → Languages → Subtitle generation.", {
+              provider: state.missingKeyProvider,
+            })
+          : state.preflightError;
+      const decision = resolveAiRegenerateAction({ isRunning, blockedReason });
+      if (decision.kind === "noop") return;
+      if (decision.kind === "blocked") {
+        showSyncToast("error", decision.reason);
+        return;
+      }
+      actions.regenerate();
     },
     onImmersion: immersion.trigger,
     onLookupMode: () => {

@@ -262,6 +262,58 @@ const aiSubtitles: Record<string, string> = {
     "No modo Quando faltar legenda, o Harbor pedirá transcrição por IA sempre que não houver legenda compatível, consumindo créditos de API automaticamente.",
   "Tip: You can keep the maximum video length limit enabled or leave Automatic generation set to Off to generate subtitles manually.":
     "Dica: você pode manter o limite máximo de duração ativo ou deixar a Geração automática desligada para gerar legendas manualmente.",
+  "AI subtitles": "Legendas por IA",
+  "AI Extracting…": "IA Extraindo…",
+  "AI Resuming {done}/{total}": "IA Retomando {done}/{total}",
+  "AI {percent}% ({done}/{total})": "IA {percent}% ({done}/{total})",
+  "AI {percent}%": "IA {percent}%",
+  "AI Retry {seconds}s": "IA Nova tentativa {seconds}s",
+  "AI Formatting…": "IA Formatando…",
+  "AI subtitles ready": "Legendas por IA prontas",
+  "AI subtitles failed": "Falha nas legendas por IA",
+  "AI subtitles ({percent}%) — click for options":
+    "Legendas por IA ({percent}%) — clique para opções",
+  "AI subtitles: On (right-click for options)":
+    "Legendas por IA: Ligadas (botão direito para opções)",
+  "AI subtitles: Off (click to enable)": "Legendas por IA: Desligadas (clique para ativar)",
+  "Resume AI subtitles (right-click for options)":
+    "Retomar legendas por IA (botão direito para opções)",
+  "Generate AI subtitles (right-click for options)":
+    "Gerar legendas por IA (botão direito para opções)",
+  "Turn AI subtitles off": "Desligar legendas por IA",
+  "Turn AI subtitles on": "Ligar legendas por IA",
+  "Cancel generation": "Cancelar geração",
+  "Regenerate from scratch": "Regenerar do zero",
+  "Open save folder": "Abrir pasta salva",
+  "Subtitle generation settings": "Configurações de geração de legendas",
+  "Part {current}/{total}": "Parte {current}/{total}",
+  "Generate / toggle AI subtitles": "Gerar / alternar legendas por IA",
+  "Start AI subtitle generation (or resume partial progress), or toggle the ready AI subtitle on and off.":
+    "Inicia a geração de legendas por IA (ou retoma o progresso parcial), ou liga/desliga a legenda por IA pronta.",
+  "Regenerate AI subtitles": "Regenerar legendas por IA",
+  "Generate AI subtitles from scratch for the current video, ignoring cached results.":
+    "Gera legendas por IA do zero para o vídeo atual, ignorando o cache salvo.",
+  "AI subtitle generation is disabled or unavailable here.":
+    "A geração de legendas por IA está desativada ou indisponível aqui.",
+  Generating: "Gerando",
+  "Rate limited": "Limite atingido",
+  "Progress indicator style": "Estilo do indicador de progresso",
+  "Choose between the compact floating pill or a minimal icon-and-text label over the video.":
+    "Escolha entre a pílula flutuante compacta ou um aviso minimalista só com ícone e texto sobre o vídeo.",
+  "Compact pill": "Pílula compacta",
+  "Minimal (icon & text only)": "Minimalista (apenas ícone e texto)",
+  "Progress indicator visibility": "Visibilidade do indicador de progresso",
+  "Control when the on-screen progress indicator appears during subtitle generation.":
+    "Controle quando o indicador de progresso na tela aparece durante a geração da legenda.",
+  "Always while generating": "Sempre ao gerar",
+  "Only with player controls": "Apenas com os controles do player",
+  Hidden: "Oculto",
+  "Progress indicator opacity": "Opacidade do indicador de progresso",
+  "Adjust transparency of the on-screen progress indicator (25%–100%).":
+    "Ajuste a transparência do indicador de progresso na tela (25%–100%).",
+  "Prioritize current playback position": "Priorizar posição atual do vídeo",
+  "When generating or resuming mid-video, transcribe from your current playback position to the end first, then automatically fill in any earlier missing parts.":
+    "Ao gerar ou retomar com o vídeo adiantado, transcreve primeiro da posição atual até o fim e depois preenche automaticamente o começo restante.",
 };
 
 export default aiSubtitles;

@@ -1,6 +1,7 @@
 import type { SubtitleMatchConfidence } from "./release-match";
 import type { SubtitleMatchExplanation, SubtitleTimingStatus } from "./candidate-preflight";
 import type { SubtitleDownloadAuth } from "./provider-auth";
+import type { SubCue } from "./parser";
 
 export type ProviderMatchConfidence = "exact" | "high" | "medium" | "low" | "unknown";
 
@@ -107,6 +108,7 @@ export type SubtitleLoadMetadata = {
   /** See SubResult.localTrusted; downloads for these tracks may use local networking. */
   localTrusted?: boolean;
   prepared?: boolean;
+  cues?: SubCue[];
   autoSelectionEligible?: boolean;
   originalUrl?: string;
   /**

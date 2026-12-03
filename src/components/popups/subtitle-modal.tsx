@@ -96,6 +96,11 @@ export function SubtitleModal({
         dismissError: () => {
           void modalOverlayEmitAction("modal://subtitle/ai-dismiss-error", {});
         },
+        toggleOrGenerate: () => "started",
+        setCueBreaks: () => {},
+        openSaveFolder: () => {},
+        openSettings: () => {},
+        dismissReadyBanner: () => {},
       },
     });
     return () => publishAiSubtitlesHandle(null);

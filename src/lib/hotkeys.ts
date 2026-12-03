@@ -74,6 +74,8 @@ export type HotkeyId =
   | "playerHalfSpeed"
   | "playerSubDelayDown"
   | "playerSubDelayUp"
+  | "playerAiSubtitlesToggle"
+  | "playerAiSubtitlesRegenerate"
   | "playerStreamSwitcher"
   | "playerEpisodePanel"
   | "playerTvGuide"
@@ -479,6 +481,24 @@ export const HOTKEYS: HotkeyDef[] = [
     label: "Subtitle delay +0.1s",
     description: "Shift subtitle timing later (Shift for fine steps).",
     defaultBinding: "x",
+  },
+  {
+    id: "playerAiSubtitlesToggle",
+    scope: "Player",
+    group: "Tracks",
+    label: "Generate / toggle AI subtitles",
+    description:
+      "Start AI subtitle generation (or resume partial progress), or toggle the ready AI subtitle on and off.",
+    defaultBinding: "ctrl+g",
+  },
+  {
+    id: "playerAiSubtitlesRegenerate",
+    scope: "Player",
+    group: "Tracks",
+    label: "Regenerate AI subtitles",
+    description:
+      "Generate AI subtitles from scratch for the current video, ignoring cached results.",
+    defaultBinding: "ctrl+alt+g",
   },
 
   {

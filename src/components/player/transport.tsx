@@ -175,6 +175,7 @@ export function Transport({
   const showEpisodeNav = hasPrevEp || hasNextEp;
   const [audioMenuOpen, setAudioMenuOpen] = useState(false);
   const [subtitleMenuOpen, setSubtitleMenuOpen] = useState(false);
+  const [aiMenuOpen, setAiMenuOpen] = useState(false);
   const [speedMenuOpen, setSpeedMenuOpen] = useState(false);
   const [aspectMenuOpen, setAspectMenuOpen] = useState(false);
   const [anime4kMenuOpen, setAnime4kMenuOpen] = useState(false);
@@ -210,6 +211,7 @@ export function Transport({
     onMenuOpenChange?.(
       audioMenuOpen ||
         subtitleMenuOpen ||
+        aiMenuOpen ||
         speedMenuOpen ||
         aspectMenuOpen ||
         anime4kMenuOpen ||
@@ -218,6 +220,7 @@ export function Transport({
   }, [
     audioMenuOpen,
     subtitleMenuOpen,
+    aiMenuOpen,
     speedMenuOpen,
     aspectMenuOpen,
     anime4kMenuOpen,
@@ -444,6 +447,7 @@ export function Transport({
     onOpenDvr,
     setAudioMenuOpen,
     setSubtitleMenuOpen,
+    setAiMenuOpen,
     setSpeedMenuOpen,
     setAspectMenuOpen,
     setChapterMenuOpen,

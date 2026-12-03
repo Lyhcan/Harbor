@@ -32,6 +32,7 @@ export type PlayerControlId =
   | "home-server-quality"
   | "audio-menu"
   | "subtitle-menu"
+  | "ai-subtitles"
   | "speed-menu"
   | "aspect-menu"
   | "anime4k-menu"
@@ -106,6 +107,7 @@ export const CONTROL_STATES: Partial<Record<PlayerControlId, readonly string[]>>
   dvr: ["recording", "idle"],
   pip: ["active", "inactive"],
   download: ["idle", "downloading", "complete", "error"],
+  "ai-subtitles": ["idle", "active", "generating", "rate_limited"],
 };
 
 export const STATE_LABEL: Record<string, string> = {
@@ -121,6 +123,8 @@ export const STATE_LABEL: Record<string, string> = {
   downloading: "Downloading",
   complete: "Complete",
   error: "Error",
+  generating: "Generating",
+  rate_limited: "Rate limited",
 };
 
 export function controlStates(id: PlayerControlId): readonly string[] {
@@ -195,6 +199,7 @@ export const DEFAULT_DEFAULT_CONFIG: PlayerChromeConfig = {
     { id: "home-server-quality", slot: "bottom-right", order: 5 },
     { id: "audio-menu", slot: "bottom-right", order: 10 },
     { id: "subtitle-menu", slot: "bottom-right", order: 20 },
+    { id: "ai-subtitles", slot: "bottom-right", order: 21 },
     { id: "chapter-menu", slot: "bottom-right", order: 22, hidden: true },
     { id: "aspect-menu", slot: "bottom-right", order: 25, hidden: true },
     { id: "anime4k-menu", slot: "bottom-right", order: 27 },
@@ -236,6 +241,7 @@ export const DEFAULT_STREMIO_CONFIG: PlayerChromeConfig = {
     { id: "home-server-quality", slot: "bottom-right", order: 5 },
     { id: "audio-menu", slot: "bottom-right", order: 10 },
     { id: "subtitle-menu", slot: "bottom-right", order: 20 },
+    { id: "ai-subtitles", slot: "bottom-right", order: 21 },
     { id: "chapter-menu", slot: "bottom-right", order: 22, hidden: true },
     { id: "aspect-menu", slot: "bottom-right", order: 25, hidden: true },
     { id: "anime4k-menu", slot: "bottom-right", order: 27 },
@@ -285,6 +291,7 @@ export const CONTROL_META: Record<
   },
   "audio-menu": { label: "Audio tracks", group: "menus", defaultSlot: "bottom-right" },
   "subtitle-menu": { label: "Subtitles", group: "menus", defaultSlot: "bottom-right" },
+  "ai-subtitles": { label: "AI subtitles", group: "menus", defaultSlot: "bottom-right" },
   "chapter-menu": { label: "Chapters", group: "menus", defaultSlot: "bottom-right" },
   "speed-menu": { label: "Playback speed", group: "menus", defaultSlot: "bottom-right" },
   "aspect-menu": {

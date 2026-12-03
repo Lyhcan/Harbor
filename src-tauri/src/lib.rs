@@ -2165,6 +2165,7 @@ pub fn run() {
             ai_subtitles::ai_subtitles_write_formatted_subtitle,
             ai_subtitles::ai_subtitles_start_job,
             ai_subtitles::ai_subtitles_cancel_job,
+            ai_subtitles::ai_subtitles_open_save_folder,
             local_audio::local_audio_lookup,
             local_audio::local_audio_data,
             anki::anki_connect,

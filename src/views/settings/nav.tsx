@@ -2036,6 +2036,9 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
       "whisper",
       "buttercup",
       "prefer cached ai subtitles",
+      "progress indicator style",
+      "progress indicator visibility",
+      "progress indicator opacity",
     ],
   },
   {
@@ -2073,6 +2076,7 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
     anchorTitle: "Audio & delivery",
     keywords: [
       "progressive subtitles",
+      "prioritize current playback position",
       "chunk duration",
       "parallel requests",
       "flac",
@@ -9470,6 +9474,20 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
     tab: "keys",
     anchorTitle: "Player",
     keywords: ["hide subtitles", "subtitles off", "show subtitles", "captions toggle"],
+  },
+  {
+    label: "Generate / toggle AI subtitles",
+    section: "hotkeys",
+    tab: "keys",
+    anchorTitle: "Player",
+    keywords: ["ai subtitles hotkey", "generate ai subtitles", "ctrl g", "toggle ai subtitles"],
+  },
+  {
+    label: "Regenerate AI subtitles",
+    section: "hotkeys",
+    tab: "keys",
+    anchorTitle: "Player",
+    keywords: ["regenerate ai subtitles", "ai subtitles redo", "ctrl alt g", "retranscribe"],
   },
   {
     label: "Next subtitle line",

@@ -52,10 +52,13 @@ import {
   type AiSubtitlesCueBreaks,
   type AiSubtitlesDeliveryMode,
   type AiSubtitlesExportFormat,
+  type AiSubtitlesProgressStyle,
+  type AiSubtitlesProgressVisibility,
   type AiSubtitlesProvider,
   type AiSubtitlesResponseFormat,
   type AiSubtitlesSettings,
 } from "@/lib/ai-subtitles/settings";
+import { fillStyle, SliderReset } from "@/components/slider";
 import { Disclosure } from "./disclosure";
 import { ModalButton, ROW_ACTION, SettingRow, SettingsModal } from "./kit";
 import { ExtLink, KeyField, Section, Segmented, ToggleRow } from "./shared";
@@ -502,6 +505,69 @@ function AiSubtitlesDesktopPanel() {
           value={cfg.showPlayerButton}
           onChange={(showPlayerButton) => patchCfg({ showPlayerButton })}
         />
+        <SettingRow
+          label={t("Progress indicator style")}
+          desc={t(
+            "Choose between the compact floating pill or a minimal icon-and-text label over the video.",
+          )}
+        >
+          <Segmented<AiSubtitlesProgressStyle>
+            value={cfg.progressIndicatorStyle}
+            onChange={(progressIndicatorStyle) => patchCfg({ progressIndicatorStyle })}
+            options={[
+              { value: "pill", label: "Compact pill" },
+              { value: "minimal", label: "Minimal (icon & text only)" },
+            ]}
+          />
+        </SettingRow>
+        <SettingRow
+          label={t("Progress indicator visibility")}
+          desc={t(
+            "Control when the on-screen progress indicator appears during subtitle generation.",
+          )}
+        >
+          <Segmented<AiSubtitlesProgressVisibility>
+            value={cfg.progressIndicatorVisibility}
+            onChange={(progressIndicatorVisibility) => patchCfg({ progressIndicatorVisibility })}
+            options={[
+              { value: "always", label: "Always while generating" },
+              { value: "controls", label: "Only with player controls" },
+              { value: "hidden", label: "Hidden" },
+            ]}
+          />
+        </SettingRow>
+        <SettingRow
+          wide
+          label={t("Progress indicator opacity")}
+          desc={t("Adjust transparency of the on-screen progress indicator (25%–100%).")}
+        >
+          <div className="flex h-11 w-full max-w-[520px] items-center gap-4">
+            <input
+              type="range"
+              aria-label={t("Progress indicator opacity")}
+              min={25}
+              max={100}
+              step={5}
+              value={cfg.progressIndicatorOpacity}
+              onChange={(e) =>
+                patchCfg({ progressIndicatorOpacity: Math.round(Number(e.target.value)) })
+              }
+              className="harbor-slider min-w-0 flex-1"
+              style={fillStyle(cfg.progressIndicatorOpacity, 25, 100, 5)}
+            />
+            <span className="w-[56px] shrink-0 text-end text-[15.5px] font-medium tabular-nums text-ink">
+              {cfg.progressIndicatorOpacity}%
+            </span>
+            <SliderReset
+              show={cfg.progressIndicatorOpacity !== DEFAULT_AI_SUBTITLES_SETTINGS.progressIndicatorOpacity}
+              onReset={() =>
+                patchCfg({
+                  progressIndicatorOpacity: DEFAULT_AI_SUBTITLES_SETTINGS.progressIndicatorOpacity,
+                })
+              }
+            />
+          </div>
+        </SettingRow>
         <ToggleRow
           label={t("Activate generated subtitle track automatically")}
           sub={t("Select the newly generated subtitle track automatically as soon as it is ready.")}
@@ -1157,6 +1223,14 @@ function AiSubtitlesDesktopPanel() {
                   ]}
                 />
               </SettingRow>
+              <ToggleRow
+                label={t("Prioritize current playback position")}
+                sub={t(
+                  "When generating or resuming mid-video, transcribe from your current playback position to the end first, then automatically fill in any earlier missing parts.",
+                )}
+                value={cfg.prioritizeCurrentPosition}
+                onChange={(prioritizeCurrentPosition) => patchCfg({ prioritizeCurrentPosition })}
+              />
 
               <SettingRow
                 label={t("Audio format for this route")}

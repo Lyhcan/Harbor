@@ -533,98 +533,227 @@ pub async fn extract_whole_audio(
     })
 }
 
-/// Streams PCM once sequentially from `source` (using `-ss` only when safe on resume,
-/// with automatic sequential fallback from `0.0` if remote seek fails) and pushes
-/// locally encoded chunks into `tx`.
+/// Selects the starting chunk index for priority playback-position extraction.
+pub(crate) fn select_start_chunk_index(
+    plan: &[ChunkSpec],
+    start_position_sec: Option<f64>,
+    prioritize_current_position: bool,
+) -> usize {
+    if !prioritize_current_position || plan.len() <= 1 {
+        return 0;
+    }
+    let Some(pos) = start_position_sec else {
+        return 0;
+    };
+    if !pos.is_finite() || pos < 30.0 {
+        return 0;
+    }
+    plan.iter().rposition(|c| c.offset <= pos).unwrap_or(0)
+}
+
+/// Splits missing chunks into Phase 1 (`>= start_chunk_index`, priority from current position)
+/// and Phase 2 (`< start_chunk_index`, automatic backfill), never repeating completed parts.
+pub(crate) fn partition_missing_passes(
+    plan: &[ChunkSpec],
+    completed_indices: &HashSet<usize>,
+    start_chunk_index: usize,
+) -> (Vec<ChunkSpec>, Vec<ChunkSpec>) {
+    let mut phase1 = Vec::new();
+    let mut phase2 = Vec::new();
+    for spec in plan {
+        if completed_indices.contains(&spec.index) {
+            continue;
+        }
+        if spec.index >= start_chunk_index {
+            phase1.push(spec.clone());
+        } else {
+            phase2.push(spec.clone());
+        }
+    }
+    (phase1, phase2)
+}
+
+/// Computes `(pre_seek_sec, fine_trim_sec)` for two-stage accurate ffmpeg seeking:
+/// fast container jump to 15s before target (`-accurate_seek -ss pre_seek -i`) followed by
+/// decoded output trim (`-ss fine_trim`) to eliminate keyframe/codec priming drift.
+pub(crate) fn compute_two_stage_seek(target_sec: f64) -> (f64, f64) {
+    if !target_sec.is_finite() || target_sec <= 0.0 {
+        return (0.0, 0.0);
+    }
+    let pre_seek = (target_sec - 15.0).max(0.0);
+    let fine_trim = (target_sec - pre_seek).max(0.0);
+    (pre_seek, fine_trim)
+}
+
+/// Streams PCM cleanly from `source`, prioritizing chunks from the user's current playback position
+/// when enabled (`Phase 1`: current position to end) and automatically backfilling earlier missing
+/// chunks afterwards (`Phase 2`: earliest missing chunk up to `start_chunk_index - 1`, stopping
+/// immediately when backfill completes). Falls back safely to a single sequential read from `0.0`
+/// if seeking before output is unsupported by the stream.
 #[allow(clippy::too_many_arguments)]
 pub async fn stream_missing_chunks_sequentially(
     source: &ActiveMpvAudioSource,
     temp_dir: &Path,
     plan: &[ChunkSpec],
     completed_indices: &HashSet<usize>,
+    start_position_sec: Option<f64>,
+    prioritize_current_position: bool,
     audio_format: AudioFormat,
     max_upload_bytes: usize,
     tx: mpsc::Sender<PreparedAudioUpload>,
     cancel_rx: &mut watch::Receiver<bool>,
 ) -> Result<(), String> {
-    let missing: Vec<&ChunkSpec> = plan
-        .iter()
-        .filter(|c| !completed_indices.contains(&c.index))
-        .collect();
-    if missing.is_empty() {
+    let start_chunk_index =
+        select_start_chunk_index(plan, start_position_sec, prioritize_current_position);
+    let (phase1, phase2) = partition_missing_passes(plan, completed_indices, start_chunk_index);
+    if phase1.is_empty() && phase2.is_empty() {
         return Ok(());
     }
 
-    let first_offset = missing[0].offset;
-    // Hybrid seek only when jumping >= 60s ahead; otherwise single sequential read from 0.0.
-    if first_offset >= 60.0 {
-        match run_single_pcm_pass(
+    fn map_seek_err(err: SeekAttemptError, cancelled: bool) -> String {
+        match err {
+            SeekAttemptError::Cancelled => "Cancelled".to_string(),
+            SeekAttemptError::SeekUnsupportedBeforeOutput | SeekAttemptError::Fatal(_)
+                if cancelled =>
+            {
+                "Cancelled".to_string()
+            }
+            SeekAttemptError::SeekUnsupportedBeforeOutput => {
+                "Could not read audio stream from the source.".to_string()
+            }
+            SeekAttemptError::Fatal(msg) => msg,
+        }
+    }
+
+    if !phase1.is_empty() {
+        let p1_offset = phase1[0].offset;
+        let p1_seek = if p1_offset >= 30.0 {
+            Some(p1_offset)
+        } else {
+            None
+        };
+        if p1_seek.is_some() {
+            match run_single_pcm_pass(
+                source,
+                temp_dir,
+                &phase1,
+                audio_format,
+                max_upload_bytes,
+                p1_seek,
+                !phase2.is_empty() || phase1.last().map(|c| c.index + 1 < plan.len()).unwrap_or(false),
+                tx.clone(),
+                cancel_rx,
+            )
+            .await
+            {
+                Ok(()) => {}
+                Err(SeekAttemptError::SeekUnsupportedBeforeOutput) if !*cancel_rx.borrow() => {
+                    // Stream rejected mid-stream range seek: fall back to ONE sequential pass from 0.0
+                    // covering all remaining missing chunks (Phase 2 + Phase 1) without double download.
+                    let all_missing: Vec<ChunkSpec> = plan
+                        .iter()
+                        .filter(|c| !completed_indices.contains(&c.index))
+                        .cloned()
+                        .collect();
+                    return run_single_pcm_pass(
+                        source,
+                        temp_dir,
+                        &all_missing,
+                        audio_format,
+                        max_upload_bytes,
+                        None,
+                        false,
+                        tx,
+                        cancel_rx,
+                    )
+                    .await
+                    .map_err(|err| map_seek_err(err, *cancel_rx.borrow()));
+                }
+                Err(err) => return Err(map_seek_err(err, *cancel_rx.borrow())),
+            }
+        } else {
+            run_single_pcm_pass(
+                source,
+                temp_dir,
+                &phase1,
+                audio_format,
+                max_upload_bytes,
+                None,
+                false,
+                tx.clone(),
+                cancel_rx,
+            )
+            .await
+            .map_err(|err| map_seek_err(err, *cancel_rx.borrow()))?;
+        }
+    }
+
+    if !phase2.is_empty() {
+        let p2_offset = phase2[0].offset;
+        let p2_seek = if p2_offset >= 30.0 {
+            Some(p2_offset)
+        } else {
+            None
+        };
+        if p2_seek.is_some() {
+            match run_single_pcm_pass(
+                source,
+                temp_dir,
+                &phase2,
+                audio_format,
+                max_upload_bytes,
+                p2_seek,
+                true,
+                tx.clone(),
+                cancel_rx,
+            )
+            .await
+            {
+                Ok(()) => return Ok(()),
+                Err(SeekAttemptError::SeekUnsupportedBeforeOutput) if !*cancel_rx.borrow() => {}
+                Err(err) => return Err(map_seek_err(err, *cancel_rx.borrow())),
+            }
+        }
+        run_single_pcm_pass(
             source,
             temp_dir,
-            plan,
-            completed_indices,
+            &phase2,
             audio_format,
             max_upload_bytes,
-            Some(first_offset),
-            tx.clone(),
+            None,
+            true,
+            tx,
             cancel_rx,
         )
         .await
-        {
-            Ok(()) => return Ok(()),
-            Err(SeekAttemptError::Cancelled) => return Err("Cancelled".to_string()),
-            Err(SeekAttemptError::SeekUnsupportedBeforeOutput) => {
-                // Fall back to full sequential read from 0.0 without keyframe drift.
-            }
-            Err(SeekAttemptError::Fatal(msg)) => return Err(msg),
-        }
+        .map_err(|err| map_seek_err(err, *cancel_rx.borrow()))?;
     }
 
-    match run_single_pcm_pass(
-        source,
-        temp_dir,
-        plan,
-        completed_indices,
-        audio_format,
-        max_upload_bytes,
-        None,
-        tx,
-        cancel_rx,
-    )
-    .await
-    {
-        Ok(()) => Ok(()),
-        Err(SeekAttemptError::Cancelled) => Err("Cancelled".to_string()),
-        Err(SeekAttemptError::SeekUnsupportedBeforeOutput | SeekAttemptError::Fatal(_))
-            if *cancel_rx.borrow() =>
-        {
-            Err("Cancelled".to_string())
-        }
-        Err(SeekAttemptError::SeekUnsupportedBeforeOutput) => {
-            Err("Could not read audio stream from the source.".to_string())
-        }
-        Err(SeekAttemptError::Fatal(msg)) => Err(msg),
-    }
+    Ok(())
 }
 
-enum SeekAttemptError {
+#[derive(Debug)]
+pub(crate) enum SeekAttemptError {
     Cancelled,
     SeekUnsupportedBeforeOutput,
     Fatal(String),
 }
 
 #[allow(clippy::too_many_arguments)]
-async fn run_single_pcm_pass(
+pub(crate) async fn run_single_pcm_pass(
     source: &ActiveMpvAudioSource,
     temp_dir: &Path,
-    plan: &[ChunkSpec],
-    completed_indices: &HashSet<usize>,
+    pass_chunks: &[ChunkSpec],
     audio_format: AudioFormat,
     max_upload_bytes: usize,
     resume_seek_sec: Option<f64>,
+    stop_when_complete: bool,
     tx: mpsc::Sender<PreparedAudioUpload>,
     cancel_rx: &mut watch::Receiver<bool>,
 ) -> Result<(), SeekAttemptError> {
+    if pass_chunks.is_empty() {
+        return Ok(());
+    }
     let ffmpeg = locate_ffmpeg().ok_or_else(|| SeekAttemptError::Fatal("ffmpeg not found.".to_string()))?;
     let map_spec = sanitize_map_spec(&source.ffmpeg_map_spec);
 
@@ -635,16 +764,21 @@ async fn run_single_pcm_pass(
         .arg("-loglevel")
         .arg("error");
     apply_http_input_args(&mut cmd, source.ffmpeg_is_local, &source.headers);
-    let stream_origin_sec = if let Some(seek_sec) = resume_seek_sec {
-        // Seek with -accurate_seek (default) so timestamps align accurately.
-        cmd.arg("-ss").arg(format!("{seek_sec:.3}"));
-        seek_sec
+    let (stream_origin_sec, fine_trim_sec) = if let Some(seek_sec) = resume_seek_sec.filter(|s| s.is_finite() && *s > 0.0) {
+        let (pre_seek, fine_trim) = compute_two_stage_seek(seek_sec);
+        cmd.arg("-accurate_seek");
+        if pre_seek > 0.0 {
+            cmd.arg("-ss").arg(format!("{pre_seek:.3}"));
+        }
+        (pre_seek + fine_trim, Some(fine_trim).filter(|f| *f > 0.0))
     } else {
-        0.0
+        (0.0, None)
     };
-    cmd.arg("-i")
-        .arg(&source.ffmpeg_input)
-        .arg("-vn")
+    cmd.arg("-i").arg(&source.ffmpeg_input);
+    if let Some(fine_trim) = fine_trim_sec {
+        cmd.arg("-ss").arg(format!("{fine_trim:.3}"));
+    }
+    cmd.arg("-vn")
         .arg("-sn")
         .arg("-dn")
         .arg("-map")
@@ -682,9 +816,9 @@ async fn run_single_pcm_pass(
         pcm: Vec<u8>,
     }
 
-    let mut queue: VecDeque<OpenChunk> = plan
+    let mut queue: VecDeque<OpenChunk> = pass_chunks
         .iter()
-        .filter(|c| !completed_indices.contains(&c.index) && (c.offset + c.duration) > stream_origin_sec)
+        .filter(|c| (c.offset + c.duration) > stream_origin_sec)
         .map(|c| {
             let rel_start = (c.offset - stream_origin_sec).max(0.0);
             let rel_end = (c.offset + c.duration - stream_origin_sec).max(rel_start);
@@ -703,6 +837,7 @@ async fn run_single_pcm_pass(
     let mut emitted_any_pcm = false;
     let mut read_buf = vec![0u8; 64 * 1024];
     let mut active_open: Vec<OpenChunk> = Vec::new();
+    let mut stopped_early = false;
 
     loop {
         if *cancel_rx.borrow() {
@@ -796,9 +931,21 @@ async fn run_single_pcm_pass(
                 i += 1;
             }
         }
+
+        if stop_when_complete && queue.is_empty() && active_open.is_empty() {
+            stopped_early = true;
+            break;
+        }
     }
 
     drop(stdout);
+    if stopped_early {
+        let _ = child.kill().await;
+        let _ = child.wait().await;
+        let _ = finish_stderr_drain(stderr_handle).await;
+        return Ok(());
+    }
+
     let status = wait_child_cancellable(&mut child, cancel_rx)
         .await
         .map_err(|e| {

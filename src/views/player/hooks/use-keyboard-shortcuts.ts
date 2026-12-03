@@ -86,6 +86,8 @@ export function useKeyboardShortcuts(params: {
   onRestartServer?: () => void;
   onVolumeFeedback?: (volume: number, muted: boolean) => void;
   onToggleSubtitles?: () => void;
+  onAiSubtitlesToggle?: () => void;
+  onAiSubtitlesRegenerate?: () => void;
   onImmersion?: (action: ImmersionAction) => void;
   onLookupMode?: () => void;
   onPopupSize?: (dir: 1 | -1) => void;
@@ -135,6 +137,8 @@ export function useKeyboardShortcuts(params: {
     onRestartServer,
     onVolumeFeedback,
     onToggleSubtitles,
+    onAiSubtitlesToggle,
+    onAiSubtitlesRegenerate,
     onImmersion,
     onLookupMode,
     onPopupSize,
@@ -520,6 +524,18 @@ export function useKeyboardShortcuts(params: {
         onToggleSubtitles();
         return;
       }
+      if (match("playerAiSubtitlesToggle") && onAiSubtitlesToggle) {
+        e.preventDefault();
+        if (e.repeat) return;
+        onAiSubtitlesToggle();
+        return;
+      }
+      if (match("playerAiSubtitlesRegenerate") && onAiSubtitlesRegenerate) {
+        e.preventDefault();
+        if (e.repeat) return;
+        onAiSubtitlesRegenerate();
+        return;
+      }
       if (onImmersion) {
         const immersion: [HotkeyId, ImmersionAction][] = [
           ["playerAnkiNewCard", "new"],
@@ -789,6 +805,8 @@ export function useKeyboardShortcuts(params: {
     onFrameStep,
     onVolumeFeedback,
     onToggleSubtitles,
+    onAiSubtitlesToggle,
+    onAiSubtitlesRegenerate,
     onImmersion,
     onLookupMode,
     onPopupSize,

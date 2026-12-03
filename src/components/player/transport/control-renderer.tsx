@@ -54,6 +54,7 @@ function getControlState(id: PlayerControlId, ctx: ControlContext): string | und
   return undefined;
 }
 import { SubtitleMenu } from "../subtitle-menu";
+import { AiSubtitlesButton } from "./ai-subtitles-button";
 import { AudioMenu } from "../audio-menu";
 import { DownloadButton } from "./download-button";
 import { Tooltip } from "./tooltip";
@@ -153,6 +154,7 @@ export type ControlContext = {
   onOpenDvr?: () => void;
   setAudioMenuOpen: (v: boolean) => void;
   setSubtitleMenuOpen: (v: boolean) => void;
+  setAiMenuOpen?: (v: boolean) => void;
   setSpeedMenuOpen: (v: boolean) => void;
   setAspectMenuOpen: (v: boolean) => void;
   setChapterMenuOpen: (v: boolean) => void;
@@ -516,6 +518,18 @@ export function renderControl(id: PlayerControlId, ctx: ControlContext): ReactNo
           episode={ctx.episode}
           useOverlayPopup={ctx.useOverlayPopups}
           onOpenChange={ctx.setSubtitleMenuOpen}
+          iconUrl={iconUrl}
+        />
+      );
+    }
+    case "ai-subtitles": {
+      if (!ctx.editing && (ctx.tight || ctx.engine === "html5" || ctx.isLiveChannel)) return null;
+      return (
+        <AiSubtitlesButton
+          variant="default"
+          editing={ctx.editing}
+          previewState={ctx.previewStates?.["ai-subtitles"]}
+          onOpenChange={ctx.setAiMenuOpen}
           iconUrl={iconUrl}
         />
       );

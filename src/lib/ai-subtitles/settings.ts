@@ -8,6 +8,8 @@ export type AiSubtitlesDeliveryMode = "progressive" | "complete";
 export type AiSubtitlesAudioFormat = "mp3" | "flac";
 export type AiSubtitlesAudioMode = "chunks" | "whole";
 export type AiSubtitlesExportFormat = "srt" | "vtt";
+export type AiSubtitlesProgressStyle = "pill" | "minimal";
+export type AiSubtitlesProgressVisibility = "always" | "controls" | "hidden";
 
 export type AiSubtitlesSeriesPreference = {
   mode: AiSubtitlesSeriesMode;
@@ -51,6 +53,10 @@ export type AiSubtitlesSettings = {
 
   // Audio & delivery (advanced)
   deliveryMode: AiSubtitlesDeliveryMode;
+  prioritizeCurrentPosition: boolean;
+  progressIndicatorStyle: AiSubtitlesProgressStyle;
+  progressIndicatorVisibility: AiSubtitlesProgressVisibility;
+  progressIndicatorOpacity: number;
   audioFormatProfiles: Record<string, AiSubtitlesAudioFormat>;
   audioMode: AiSubtitlesAudioMode;
   parallelRequests: number;
@@ -135,6 +141,10 @@ export const DEFAULT_AI_SUBTITLES_SETTINGS: AiSubtitlesSettings = {
   maxLineLength: 8,
 
   deliveryMode: "progressive",
+  prioritizeCurrentPosition: true,
+  progressIndicatorStyle: "pill",
+  progressIndicatorVisibility: "always",
+  progressIndicatorOpacity: 100,
   audioFormatProfiles: {},
   audioMode: "chunks",
   parallelRequests: 1,
@@ -508,6 +518,26 @@ export function sanitizeAiSubtitlesSettings(raw: unknown): AiSubtitlesSettings {
       input.deliveryMode,
       ["progressive", "complete"],
       DEFAULT_AI_SUBTITLES_SETTINGS.deliveryMode,
+    ),
+    prioritizeCurrentPosition: sanitizeBool(
+      input.prioritizeCurrentPosition,
+      DEFAULT_AI_SUBTITLES_SETTINGS.prioritizeCurrentPosition,
+    ),
+    progressIndicatorStyle: sanitizeEnum<AiSubtitlesProgressStyle>(
+      input.progressIndicatorStyle,
+      ["pill", "minimal"],
+      DEFAULT_AI_SUBTITLES_SETTINGS.progressIndicatorStyle,
+    ),
+    progressIndicatorVisibility: sanitizeEnum<AiSubtitlesProgressVisibility>(
+      input.progressIndicatorVisibility,
+      ["always", "controls", "hidden"],
+      DEFAULT_AI_SUBTITLES_SETTINGS.progressIndicatorVisibility,
+    ),
+    progressIndicatorOpacity: clampInt(
+      input.progressIndicatorOpacity,
+      25,
+      100,
+      DEFAULT_AI_SUBTITLES_SETTINGS.progressIndicatorOpacity,
     ),
     audioFormatProfiles: sanitizeAudioFormatProfiles(input.audioFormatProfiles),
     audioMode: sanitizeEnum<AiSubtitlesAudioMode>(

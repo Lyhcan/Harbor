@@ -15,6 +15,7 @@ import {
 import { PlayerNavigationProvider, type PlayerNavigation, type PlayerSrc } from "@/lib/view";
 import { effectiveBinding } from "@/lib/hotkeys";
 import { PlayerInteractionLockControls } from "@/components/player/player-interaction-lock";
+import { AiSubtitlesPill } from "@/components/player/ai-subtitles-pill";
 import {
   publishAiSubtitlesHandle,
   type AiSubtitlesMenuState,
@@ -213,6 +214,19 @@ function HdrOverlayChrome() {
             secondary,
           }),
         dismissError: () => void hdrOverlayEmitAction("hdr-stage://ai-dismiss-error", {}),
+        toggleOrGenerate: () => {
+          void hdrOverlayEmitAction("hdr-stage://ai-toggle-or-generate", {});
+          return aiState.activeAiTrackVisible
+            ? "toggled-off"
+            : aiState.hasReadyTrack
+              ? "toggled-on"
+              : "started";
+        },
+        setCueBreaks: (cueBreaks) =>
+          void hdrOverlayEmitAction("hdr-stage://ai-set-cue-breaks", { cueBreaks }),
+        openSaveFolder: () => void hdrOverlayEmitAction("hdr-stage://ai-open-save-folder", {}),
+        openSettings: () => void hdrOverlayEmitAction("hdr-stage://ai-open-settings", {}),
+        dismissReadyBanner: () => void hdrOverlayEmitAction("hdr-stage://ai-dismiss-ready", {}),
       },
     });
     return () => publishAiSubtitlesHandle(null);
@@ -288,6 +302,7 @@ function HdrOverlayChrome() {
         download={download}
         sleep={undefined}
       />
+      {!payload.pipMode && <AiSubtitlesPill controlsVisible={payload.visible} />}
       <PlayerInteractionLockControls
         enabled={payload.screenLockEnabled}
         locked={payload.screenLocked}

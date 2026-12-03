@@ -28,6 +28,7 @@ import {
 import type { DownloadStatus } from "@/views/player/hooks/use-video-download";
 import { useT } from "@/lib/i18n";
 import { SubtitleMenu } from "../subtitle-menu";
+import { AiSubtitlesButton } from "./ai-subtitles-button";
 import { AudioMenu } from "../audio-menu";
 import { DownloadButton } from "./download-button";
 import { Tooltip } from "./tooltip";
@@ -109,6 +110,7 @@ export type StremioRenderCtx = {
   setShowRemaining: (fn: (r: boolean) => boolean) => void;
   setAudioMenuOpen: (v: boolean) => void;
   setSubtitleMenuOpen: (v: boolean) => void;
+  setAiMenuOpen?: (v: boolean) => void;
   setSpeedMenuOpen: (v: boolean) => void;
   setAspectMenuOpen: (v: boolean) => void;
   setChapterMenuOpen: (v: boolean) => void;
@@ -472,6 +474,17 @@ export function RenderedStremioControl({
           episode={ctx.episode}
           useOverlayPopup={ctx.useOverlayPopups}
           onOpenChange={ctx.setSubtitleMenuOpen}
+        />
+      );
+    case "ai-subtitles":
+      if (!ctx.editing && (ctx.engine === "html5" || ctx.isLiveChannel)) return null;
+      return (
+        <AiSubtitlesButton
+          variant="stremio"
+          editing={ctx.editing}
+          previewState={ctx.previewStates?.["ai-subtitles"]}
+          onOpenChange={ctx.setAiMenuOpen}
+          iconUrl={iconUrl}
         />
       );
     case "audio-menu":

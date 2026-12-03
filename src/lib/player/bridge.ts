@@ -169,6 +169,11 @@ export type PlayerBridge = {
     metadata?: SubtitleLoadMetadata,
     origin?: SubtitleSelectionOrigin,
   ) => Promise<boolean>;
+  reloadSubtitleTrack?: (
+    filePath: string,
+    trackId: string,
+    updates?: { cues?: SubCue[]; title?: string },
+  ) => Promise<boolean>;
   getSelectedTrackCues: () => SubCue[] | null;
   getSelectedTrackUrl: () => string | null;
   getLoadedMediaSource?: () => Pick<PlayerSource, "url" | "headers"> | null;

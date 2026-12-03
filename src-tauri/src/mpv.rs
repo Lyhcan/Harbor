@@ -3155,6 +3155,7 @@ const MPV_ALLOWED_COMMANDS: &[&str] = &[
     "vf",
     "seek",
     "sub-seek",
+    "sub-reload",
     "stop",
     "frame-step",
     "frame-back-step",

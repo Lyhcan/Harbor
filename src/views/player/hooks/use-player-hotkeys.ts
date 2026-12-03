@@ -49,6 +49,8 @@ export function usePlayerHotkeys(params: {
   onRestartServer?: () => void;
   onVolumeFeedback?: (volume: number, muted: boolean) => void;
   onToggleSubtitles?: () => void;
+  onAiSubtitlesToggle?: () => void;
+  onAiSubtitlesRegenerate?: () => void;
   onImmersion?: (action: ImmersionAction) => void;
   onLookupMode?: () => void;
   onPopupSize?: (dir: 1 | -1) => void;
@@ -93,6 +95,8 @@ export function usePlayerHotkeys(params: {
     onRestartServer,
     onVolumeFeedback,
     onToggleSubtitles,
+    onAiSubtitlesToggle,
+    onAiSubtitlesRegenerate,
     onImmersion,
     onLookupMode,
     onPopupSize,
@@ -152,6 +156,8 @@ export function usePlayerHotkeys(params: {
     onFrameStep: (dir) => bridgeRef.current?.frameStep?.(dir),
     onVolumeFeedback,
     onToggleSubtitles,
+    onAiSubtitlesToggle,
+    onAiSubtitlesRegenerate,
     onImmersion,
     onLookupMode,
     onPopupSize,

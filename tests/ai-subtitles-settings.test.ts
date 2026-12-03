@@ -106,6 +106,34 @@ test("aiSubtitles defaults and bounds are sanitized cleanly through parseStoredS
   assert.equal(customRetry.rateLimitAutoRetry, false);
   assert.equal(customRetry.rateLimitRetryDelaySeconds, 5);
   assert.equal(customRetry.rateLimitMaxRetries, 10);
+
+  // Progress indicator customization and playback-position priority bounds
+  assert.equal(DEFAULT_AI_SUBTITLES_SETTINGS.progressIndicatorStyle, "pill");
+  assert.equal(DEFAULT_AI_SUBTITLES_SETTINGS.progressIndicatorVisibility, "always");
+  assert.equal(DEFAULT_AI_SUBTITLES_SETTINGS.progressIndicatorOpacity, 100);
+  assert.equal(DEFAULT_AI_SUBTITLES_SETTINGS.prioritizeCurrentPosition, true);
+
+  const indicatorValid = sanitizeAiSubtitlesSettings({
+    progressIndicatorStyle: "minimal",
+    progressIndicatorVisibility: "controls",
+    progressIndicatorOpacity: 65,
+    prioritizeCurrentPosition: false,
+  });
+  assert.equal(indicatorValid.progressIndicatorStyle, "minimal");
+  assert.equal(indicatorValid.progressIndicatorVisibility, "controls");
+  assert.equal(indicatorValid.progressIndicatorOpacity, 65);
+  assert.equal(indicatorValid.prioritizeCurrentPosition, false);
+
+  const indicatorClamped = sanitizeAiSubtitlesSettings({
+    progressIndicatorStyle: "glow-box",
+    progressIndicatorVisibility: "sometimes",
+    progressIndicatorOpacity: 5,
+    prioritizeCurrentPosition: "nope",
+  });
+  assert.equal(indicatorClamped.progressIndicatorStyle, "pill");
+  assert.equal(indicatorClamped.progressIndicatorVisibility, "always");
+  assert.equal(indicatorClamped.progressIndicatorOpacity, 25);
+  assert.equal(indicatorClamped.prioritizeCurrentPosition, true);
 });
 
 test("extra headers JSON parser blocks forbidden headers and allows X-* single-line headers", () => {

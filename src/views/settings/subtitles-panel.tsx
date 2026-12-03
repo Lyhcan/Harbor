@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useT } from "@/lib/i18n";
 import { useSubTabs } from "./sub-tabs";
 import { Section } from "./shared";
@@ -11,9 +11,40 @@ import { AiSubtitlesPanel } from "./ai-subtitles-panel";
 
 type Tab = "languages" | "sources" | "sync" | "look" | "generation";
 
+const SUBTITLES_TAB_STORAGE_KEY = "harbor.settings.subtitles.tab";
+const SUBTITLES_TAB_EVENT = "harbor:settings-subtitles-tab";
+const VALID_TABS = new Set<Tab>(["languages", "sources", "sync", "look", "generation"]);
+
+function consumeInitialTab(): Tab {
+  if (typeof sessionStorage === "undefined") return "languages";
+  try {
+    const requested = sessionStorage.getItem(SUBTITLES_TAB_STORAGE_KEY);
+    if (requested) {
+      sessionStorage.removeItem(SUBTITLES_TAB_STORAGE_KEY);
+      if (VALID_TABS.has(requested as Tab)) return requested as Tab;
+    }
+  } catch {
+    /* ignore storage errors */
+  }
+  return "languages";
+}
+
 export function SubtitlesPanel() {
   const t = useT();
-  const [tab, setTab] = useState<Tab>("languages");
+  const [tab, setTab] = useState<Tab>(consumeInitialTab);
+  useEffect(() => {
+    const onSwitch = (e: Event) => {
+      const requested = (e as CustomEvent<{ tab?: string }>).detail?.tab;
+      if (requested && VALID_TABS.has(requested as Tab)) {
+        try {
+          sessionStorage.removeItem(SUBTITLES_TAB_STORAGE_KEY);
+        } catch {}
+        setTab(requested as Tab);
+      }
+    };
+    window.addEventListener(SUBTITLES_TAB_EVENT, onSwitch);
+    return () => window.removeEventListener(SUBTITLES_TAB_EVENT, onSwitch);
+  }, []);
   const tabs = [
     { id: "languages" as const, label: t("Languages") },
     { id: "sources" as const, label: t("Sources") },

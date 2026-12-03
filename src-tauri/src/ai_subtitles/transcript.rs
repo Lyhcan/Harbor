@@ -467,7 +467,13 @@ pub fn merge_chunks(parts: &[ChunkTranscriptPart]) -> Result<MergedTranscript, S
         let duration = part.duration;
         let transcript = &part.transcript;
         let right = if i + 1 < ordered.len() {
-            (offset + duration + ordered[i + 1].offset) / 2.0
+            let next_offset = ordered[i + 1].offset;
+            if next_offset < offset + duration {
+                (offset + duration + next_offset) / 2.0
+            } else {
+                // Non-adjacent runs (e.g. Phase 2 backfill + Phase 1 priority): keep each run intact.
+                offset + duration
+            }
         } else {
             f64::INFINITY
         };

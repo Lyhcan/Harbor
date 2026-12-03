@@ -169,16 +169,28 @@ pub async fn ai_subtitles_cancel_job(
     Ok(())
 }
 
+#[tauri::command]
+pub fn ai_subtitles_open_save_folder(
+    app: tauri::AppHandle,
+    config: AiSubtitlesConfig,
+) -> Result<(), String> {
+    let paths = resolve_paths(&app, &config)?;
+    std::fs::create_dir_all(&paths.effective_save)
+        .map_err(|e| format!("Could not prepare save folder: {e}"))?;
+    tauri_plugin_opener::open_path(&paths.effective_save, None::<&str>)
+        .map_err(|e| format!("Could not open save folder: {e}"))
+}
+
 #[cfg(test)]
 mod tests {
-    use super::audio::*;
+    use super::audio::{self, *};
     use super::config::*;
     use super::jobs;
     use super::providers;
     use super::storage::*;
     use super::transcript::*;
     use serde_json::json;
-    use std::collections::BTreeMap;
+    use std::collections::{BTreeMap, HashMap, HashSet};
 
     fn sample_config() -> AiSubtitlesConfig {
         AiSubtitlesConfig {
@@ -206,6 +218,8 @@ mod tests {
             save_folder: String::new(),
             store_cache_in_save_folder: false,
             audio_mode: AudioMode::Chunks,
+            delivery_mode: DeliveryMode::Progressive,
+            prioritize_current_position: true,
             audio_format_profiles: BTreeMap::new(),
             audio_format: None,
             parallel_requests: 1,
@@ -1486,5 +1500,288 @@ mod tests {
         assert_eq!(ultra_paths.effective_cache, ultra_paths.default_save.join("cache"));
 
         let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn progressive_prefix_waits_for_gaps_and_merges_contiguous_chunks() {
+        let make_entry = |index: usize, offset: f64, text: &str| PartialChunkEntry {
+            index,
+            offset,
+            duration: 10.0,
+            transcript: NormalizedTranscript {
+                text: text.to_string(),
+                language: Some("en".to_string()),
+                segments: vec![TimedEntry {
+                    start: 1.0,
+                    end: 2.5,
+                    text: text.to_string(),
+                }],
+                words: vec![],
+                warnings: vec![],
+            },
+        };
+
+        let mut parts = BTreeMap::new();
+        // Chunk 1 and 2 arrive before chunk 0 (parallel_requests > 1) -> contiguous prefix is 0.
+        parts.insert(1, make_entry(1, 8.5, "Second"));
+        parts.insert(2, make_entry(2, 17.0, "Third"));
+        assert_eq!(jobs::contiguous_prefix_len(&parts, 4), 0);
+        assert!(jobs::merge_contiguous_prefix(&parts, 0).unwrap().is_none());
+
+        // Chunk 0 arrives -> contiguous prefix immediately jumps to 3 (0..3)!
+        parts.insert(0, make_entry(0, 0.0, "First"));
+        assert_eq!(jobs::contiguous_prefix_len(&parts, 4), 3);
+        let merged = jobs::merge_contiguous_prefix(&parts, 3).unwrap().unwrap();
+        assert_eq!(merged.segments.len(), 3);
+        assert_eq!(merged.segments[0].text, "First");
+        assert_eq!(merged.segments[1].text, "Second");
+        assert_eq!(merged.segments[2].text, "Third");
+        assert!((merged.segments[1].start - 9.5).abs() < 1e-6);
+        assert!((merged.segments[2].start - 18.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn priority_seek_planning_and_zero_waste_mixed_resume() {
+        let plan: Vec<ChunkSpec> = (0..8)
+            .map(|i| ChunkSpec {
+                index: i,
+                offset: i as f64 * 100.0,
+                duration: 101.5,
+            })
+            .collect();
+
+        // When disabled, start from 0. When < 30s, start from 0. Otherwise jump to chunk covering pos.
+        assert_eq!(audio::select_start_chunk_index(&plan, Some(520.0), false), 0);
+        assert_eq!(audio::select_start_chunk_index(&plan, Some(25.0), true), 0);
+        assert_eq!(audio::select_start_chunk_index(&plan, Some(520.0), true), 5);
+
+        // Mixed partial cache: 0..=2 and 6 already done, resuming at pos=520s (chunk 5):
+        // Phase 1 runs [5, 7], Phase 2 backfills strictly [3, 4] — zero duplicate chunks!
+        let mut completed = HashSet::new();
+        completed.insert(0);
+        completed.insert(1);
+        completed.insert(2);
+        completed.insert(6);
+        let start = audio::select_start_chunk_index(&plan, Some(520.0), true);
+        let (phase1, phase2) = audio::partition_missing_passes(&plan, &completed, start);
+        assert_eq!(
+            phase1.iter().map(|c| c.index).collect::<Vec<_>>(),
+            vec![5, 7]
+        );
+        assert_eq!(
+            phase2.iter().map(|c| c.index).collect::<Vec<_>>(),
+            vec![3, 4]
+        );
+
+        // Two-stage seek pre-rolls 15s and fine-trims remaining delta.
+        let (pre, fine) = audio::compute_two_stage_seek(500.0);
+        assert!((pre - 485.0).abs() < 1e-6);
+        assert!((fine - 15.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn progressive_multi_run_merges_chronologically_without_dropping_phase1() {
+        let make_entry = |index: usize, offset: f64, text: &str| PartialChunkEntry {
+            index,
+            offset,
+            duration: 100.0,
+            transcript: NormalizedTranscript {
+                text: text.to_string(),
+                language: Some("en".to_string()),
+                segments: vec![TimedEntry {
+                    start: 5.0,
+                    end: 8.0,
+                    text: text.to_string(),
+                }],
+                words: vec![],
+                warnings: vec![],
+            },
+        };
+
+        let mut parts = BTreeMap::new();
+        // Phase 1 completes chunks 5 and 6 first while playing mid-video.
+        parts.insert(5, make_entry(5, 500.0, "Mid-5"));
+        parts.insert(6, make_entry(6, 598.5, "Mid-6"));
+        let idx1 = jobs::collect_progressive_indices(&parts, 8, 5);
+        assert_eq!(idx1, vec![5, 6]);
+        let ranges1 = jobs::merge_covered_ranges(&parts, &idx1);
+        assert_eq!(ranges1.len(), 1);
+        assert!((ranges1[0].0 - 500.0).abs() < 1e-6);
+        assert!((ranges1[0].1 - 698.5).abs() < 1e-6);
+        let merged1 = jobs::merge_chunk_indices(&parts, &idx1).unwrap().unwrap();
+        assert_eq!(
+            merged1.segments.iter().map(|s| s.text.as_str()).collect::<Vec<_>>(),
+            vec!["Mid-5", "Mid-6"]
+        );
+
+        // Phase 2 begins backfilling from chunk 0 -> both [0] AND [5, 6] are preserved chronologically!
+        parts.insert(0, make_entry(0, 0.0, "Intro-0"));
+        let idx2 = jobs::collect_progressive_indices(&parts, 8, 5);
+        assert_eq!(idx2, vec![0, 5, 6]);
+        let ranges2 = jobs::merge_covered_ranges(&parts, &idx2);
+        assert_eq!(ranges2.len(), 2);
+        assert!((ranges2[0].0 - 0.0).abs() < 1e-6);
+        assert!((ranges2[0].1 - 100.0).abs() < 1e-6);
+        assert!((ranges2[1].0 - 500.0).abs() < 1e-6);
+        assert!((ranges2[1].1 - 698.5).abs() < 1e-6);
+        let merged2 = jobs::merge_chunk_indices(&parts, &idx2).unwrap().unwrap();
+        assert_eq!(
+            merged2.segments.iter().map(|s| s.text.as_str()).collect::<Vec<_>>(),
+            vec!["Intro-0", "Mid-5", "Mid-6"]
+        );
+        assert!((merged2.segments[0].start - 5.0).abs() < 1e-6);
+        assert!((merged2.segments[1].start - 505.0).abs() < 1e-6);
+        assert!((merged2.segments[2].start - 603.5).abs() < 1e-6);
+    }
+
+    #[test]
+    fn ffmpeg_midstream_two_stage_seek_preserves_exact_timestamps_and_backfill_early_stop() {
+        let ffmpeg = crate::transcode::locate_ffmpeg()
+            .expect("ffmpeg must be available in environment to run seek precision lab test");
+        let temp_root = std::env::temp_dir().join(format!("harbor-ai-seek-lab-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&temp_root).unwrap();
+        let mkv_path = temp_root.join("tone_lab_50s.mkv");
+
+        // Synthesize a 50s AAC MKV with silence everywhere except an exact 1000 Hz burst at 40.0s..41.0s.
+        let gen_status = std::process::Command::new(&ffmpeg)
+            .args([
+                "-y",
+                "-hide_banner",
+                "-loglevel",
+                "error",
+                "-f",
+                "lavfi",
+                "-i",
+                "aevalsrc=if(between(t\\,40\\,41)\\,0.8*sin(2*PI*1000*t)\\,0):s=48000:d=50",
+                "-c:a",
+                "aac",
+                "-b:a",
+                "128k",
+            ])
+            .arg(&mkv_path)
+            .status()
+            .unwrap();
+        assert!(gen_status.success(), "ffmpeg failed generating synthetic MKV");
+
+        let source = audio::ActiveMpvAudioSource {
+            ffmpeg_input: mkv_path.to_string_lossy().into_owned(),
+            ffmpeg_is_local: true,
+            ffmpeg_map_spec: "0:a:0".to_string(),
+            headers: HashMap::new(),
+            is_live: false,
+            duration_sec: Some(50.0),
+            is_local_file: true,
+            local_file_size: None,
+            audio_track_key: "default".to_string(),
+            audio_track_label: "Default".to_string(),
+            audio_track_lang: None,
+            audio_ordinal: 0,
+            has_multiple_audio_tracks: false,
+        };
+
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+
+        rt.block_on(async {
+            // 1. Direct two-stage mid-stream seek to 35.0s for a 12.0s FLAC chunk (35.0s..47.0s).
+            // The 40.0s..41.0s tone MUST land at exact chunk-relative 5.0s +/- 0.06s!
+            let (_cancel_tx, mut cancel_rx) = tokio::sync::watch::channel(false);
+            let (tx, mut rx) = tokio::sync::mpsc::channel(8);
+            let spec = ChunkSpec {
+                index: 2,
+                offset: 35.0,
+                duration: 12.0,
+            };
+            audio::run_single_pcm_pass(
+                &source,
+                &temp_root,
+                &[spec],
+                AudioFormat::Flac,
+                24_000_000,
+                Some(35.0),
+                true,
+                tx,
+                &mut cancel_rx,
+            )
+            .await
+            .expect("two-stage mid-stream seek should succeed");
+
+            let upload = rx.recv().await.expect("expected 1 encoded chunk");
+            let flac_path = temp_root.join("probe_seek.flac");
+            std::fs::write(&flac_path, &upload.bytes).unwrap();
+
+            let pcm_out = std::process::Command::new(&ffmpeg)
+                .args([
+                    "-hide_banner",
+                    "-loglevel",
+                    "error",
+                    "-i",
+                ])
+                .arg(&flac_path)
+                .args(["-ac", "1", "-ar", "16000", "-f", "s16le", "-acodec", "pcm_s16le", "pipe:1"])
+                .output()
+                .unwrap();
+            assert!(pcm_out.status.success());
+
+            let samples: Vec<i16> = pcm_out
+                .stdout
+                .chunks_exact(2)
+                .map(|b| i16::from_le_bytes([b[0], b[1]]))
+                .collect();
+            let window = 320usize; // 20 ms at 16 kHz
+            let mut onset_sec: Option<f64> = None;
+            for win_idx in 0..(samples.len() / window) {
+                let slice = &samples[win_idx * window..(win_idx + 1) * window];
+                let mean_abs = slice.iter().map(|&s| (s as f64).abs()).sum::<f64>() / window as f64;
+                if mean_abs > 3000.0 {
+                    onset_sec = Some((win_idx * window) as f64 / 16_000.0);
+                    break;
+                }
+            }
+            let onset = onset_sec.expect("expected 1000 Hz tone onset inside seeked chunk");
+            assert!(
+                (onset - 5.0).abs() <= 0.06,
+                "expected tone onset at 5.00s +/- 0.06s after seek to 35.0s, measured {onset:.4}s"
+            );
+
+            // 2. Mixed resume + priority Phase 1 + Phase 2 early-stop backfill:
+            // Chunks: 0 (0..15), 1 (13.5..28.5), 2 (27..42), 3 (40.5..50).
+            // Suppose chunk 0 is already cached, playback is at 35.0s (chunk 2).
+            // Emitted order MUST be [2, 3, 1] — skips chunk 0 and stops Phase 2 right after chunk 1!
+            let plan = vec![
+                ChunkSpec { index: 0, offset: 0.0, duration: 15.0 },
+                ChunkSpec { index: 1, offset: 13.5, duration: 15.0 },
+                ChunkSpec { index: 2, offset: 27.0, duration: 15.0 },
+                ChunkSpec { index: 3, offset: 40.5, duration: 9.5 },
+            ];
+            let mut completed = HashSet::new();
+            completed.insert(0);
+            let (tx2, mut rx2) = tokio::sync::mpsc::channel(8);
+            let mut cancel_rx2 = cancel_rx.clone();
+            audio::stream_missing_chunks_sequentially(
+                &source,
+                &temp_root,
+                &plan,
+                &completed,
+                Some(35.0),
+                true,
+                AudioFormat::Flac,
+                24_000_000,
+                tx2,
+                &mut cancel_rx2,
+            )
+            .await
+            .expect("priority Phase 1 + early-stop Phase 2 should succeed");
+
+            let mut order = Vec::new();
+            while let Some(item) = rx2.recv().await {
+                order.push(item.plan_index);
+            }
+            assert_eq!(order, vec![2, 3, 1]);
+        });
+
+        let _ = std::fs::remove_dir_all(&temp_root);
     }
 }

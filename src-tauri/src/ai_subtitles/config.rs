@@ -89,6 +89,13 @@ pub enum AudioMode {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
+pub enum DeliveryMode {
+    Progressive,
+    Complete,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum AudioFormat {
     Mp3,
     Flac,
@@ -167,6 +174,10 @@ pub struct AiSubtitlesConfig {
     pub store_cache_in_save_folder: bool,
     #[serde(default = "default_audio_mode")]
     pub audio_mode: AudioMode,
+    #[serde(default = "default_delivery_mode")]
+    pub delivery_mode: DeliveryMode,
+    #[serde(default = "default_true")]
+    pub prioritize_current_position: bool,
     #[serde(default)]
     pub audio_format_profiles: BTreeMap<String, AudioFormat>,
     #[serde(default)]
@@ -229,6 +240,10 @@ fn default_audio_mode() -> AudioMode {
     AudioMode::Chunks
 }
 
+fn default_delivery_mode() -> DeliveryMode {
+    DeliveryMode::Progressive
+}
+
 fn default_parallel_requests() -> u8 {
     1
 }
@@ -267,6 +282,8 @@ pub struct ValidatedTranscription {
     pub rate_limit_retry_delay_seconds: u64,
     pub rate_limit_max_retries: u8,
     pub audio_mode: AudioMode,
+    pub delivery_mode: DeliveryMode,
+    pub prioritize_current_position: bool,
     pub audio_format: AudioFormat,
     pub parallel_requests: u8,
     pub chunk_seconds: u64,
@@ -701,6 +718,8 @@ pub fn validate_transcription_request(
         rate_limit_retry_delay_seconds,
         rate_limit_max_retries,
         audio_mode: config.audio_mode,
+        delivery_mode: config.delivery_mode,
+        prioritize_current_position: config.prioritize_current_position,
         audio_format,
         parallel_requests,
         chunk_seconds,

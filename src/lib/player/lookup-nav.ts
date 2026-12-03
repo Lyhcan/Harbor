@@ -36,12 +36,18 @@ export const LOOKUP_ACTIONS: ReadonlyArray<readonly [HotkeyId, LookupCommand]> =
 
 let active = false;
 const stateListeners = new Set<() => void>();
+const engagementListeners = new Set<() => void>();
 const commandListeners = new Set<(cmd: LookupCommand, amount: number) => boolean>();
+
+function notifyEngagement(): void {
+  for (const l of engagementListeners) l();
+}
 
 export function setLookupNavActive(on: boolean): void {
   if (active === on) return;
   active = on;
   for (const l of stateListeners) l();
+  notifyEngagement();
 }
 
 export function isLookupNavActive(): boolean {
@@ -54,12 +60,26 @@ export function isLookupNavActive(): boolean {
 const openPopups = new Set<object>();
 
 export function setLookupPopupOpen(owner: object, open: boolean): void {
+  const wasOpen = openPopups.size > 0;
   if (open) openPopups.add(owner);
   else openPopups.delete(owner);
+  const nowOpen = openPopups.size > 0;
+  if (wasOpen !== nowOpen) notifyEngagement();
 }
 
 export function isLookupPopupOpen(): boolean {
   return openPopups.size > 0;
+}
+
+export function isLookupEngaged(): boolean {
+  return active || openPopups.size > 0;
+}
+
+export function subscribeLookupEngagement(cb: () => void): () => void {
+  engagementListeners.add(cb);
+  return () => {
+    engagementListeners.delete(cb);
+  };
 }
 
 export function useLookupNavActive(): boolean {

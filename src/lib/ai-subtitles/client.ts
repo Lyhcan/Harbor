@@ -185,6 +185,29 @@ export type AiSubtitlesGenerateResult = {
   transcript: MergedTranscript;
 };
 
+export type AiSubtitlesPartialReadyEvent = {
+  jobId: string;
+  scopeKey: string;
+  cacheKey: string;
+  contiguousChunks: number;
+  completedChunks: number;
+  totalChunks: number;
+  percent: number;
+  coveredRanges?: Array<[number, number]>;
+  language: string | null;
+  model: string;
+  provider: AiSubtitlesProvider;
+  audioTrackKey: string;
+  audioTrackLabel: string;
+  audioTrackLang: string | null;
+  audioOrdinal: number;
+  hasMultipleAudioTracks: boolean;
+  mediaTitle: string;
+  season: number | null;
+  episode: number | null;
+  transcript: MergedTranscript;
+};
+
 export async function discoverAiSubtitlesModels(
   config: AiSubtitlesSettings,
 ): Promise<AiSubtitlesModelDiscoveryResult> {
@@ -275,6 +298,7 @@ export async function startAiSubtitlesJob(params: {
   identity: AiSubtitlesMediaIdentityInput;
   headers?: Record<string, string>;
   ignoreCache: boolean;
+  startPositionSec?: number;
 }): Promise<AiSubtitlesGenerateResult> {
   return invoke<AiSubtitlesGenerateResult>("ai_subtitles_start_job", {
     req: {
@@ -284,6 +308,10 @@ export async function startAiSubtitlesJob(params: {
       identity: params.identity,
       headers: params.headers ?? null,
       ignoreCache: params.ignoreCache,
+      startPositionSec:
+        typeof params.startPositionSec === "number" && Number.isFinite(params.startPositionSec)
+          ? Math.max(0, params.startPositionSec)
+          : null,
     },
   });
 }
@@ -294,10 +322,24 @@ export async function cancelAiSubtitlesJob(scopeKey?: string): Promise<void> {
   }).catch(() => {});
 }
 
+export async function openAiSubtitlesSaveFolder(config: AiSubtitlesSettings): Promise<void> {
+  await invoke("ai_subtitles_open_save_folder", {
+    config: sanitizeAiSubtitlesSettings(config),
+  });
+}
+
 export function listenAiSubtitlesProgress(
   handler: (progress: AiSubtitlesJobProgress) => void,
 ): Promise<UnlistenFn> {
   return listen<AiSubtitlesJobProgress>("ai-subtitles://progress", (event) => {
+    handler(event.payload);
+  });
+}
+
+export function listenAiSubtitlesPartialReady(
+  handler: (event: AiSubtitlesPartialReadyEvent) => void,
+): Promise<UnlistenFn> {
+  return listen<AiSubtitlesPartialReadyEvent>("ai-subtitles://partial-ready", (event) => {
     handler(event.payload);
   });
 }

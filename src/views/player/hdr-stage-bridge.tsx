@@ -155,6 +155,28 @@ export function HdrStageBridge({
       await bind("hdr-stage://ai-dismiss-error", () =>
         aiSubtitlesRef.current?.actions.dismissError(),
       );
+      await bind("hdr-stage://ai-toggle-or-generate", () =>
+        aiSubtitlesRef.current?.actions.toggleOrGenerate(),
+      );
+      await bind("hdr-stage://ai-set-cue-breaks", (p) => {
+        const req = p as Partial<{ cueBreaks: "provider" | "speech" | "words" }>;
+        if (
+          req.cueBreaks === "provider" ||
+          req.cueBreaks === "speech" ||
+          req.cueBreaks === "words"
+        ) {
+          aiSubtitlesRef.current?.actions.setCueBreaks(req.cueBreaks);
+        }
+      });
+      await bind("hdr-stage://ai-open-save-folder", () =>
+        aiSubtitlesRef.current?.actions.openSaveFolder(),
+      );
+      await bind("hdr-stage://ai-open-settings", () =>
+        aiSubtitlesRef.current?.actions.openSettings(),
+      );
+      await bind("hdr-stage://ai-dismiss-ready", () =>
+        aiSubtitlesRef.current?.actions.dismissReadyBanner(),
+      );
       await bind("hdr-stage://request", () => {
         if (listening.current) void hdrOverlayEmitProps(payloadRef.current);
       });
