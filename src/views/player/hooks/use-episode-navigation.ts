@@ -5,6 +5,8 @@ import { isAddonNativeMeta, type Meta } from "@/lib/cinemeta";
 import type { Settings } from "@/lib/settings";
 import type { DebridStore } from "@/lib/debrid/types";
 import { fetchAdjacentEpisodes } from "@/lib/series-episodes";
+import { animeSeriesFromStreamId } from "@/lib/series-episodes";
+import { registerLinkedSeriesKeys } from "@/lib/ai-subtitles/session-auto";
 import { isEpisodeHidden } from "@/lib/hidden-episodes";
 import { findLocalEpisode, localShowEpisodes } from "@/lib/local-library";
 import { isLocalUrl } from "@/lib/player/local-url";
@@ -150,6 +152,17 @@ export function useEpisodeNavigation(params: {
         return;
       }
       setAdjacent(r);
+      registerLinkedSeriesKeys([
+        src.meta.id,
+        src.episode?.sourceMetaId,
+        animeSeriesFromStreamId(src.episode?.kitsuStreamId),
+        r.prevMeta?.id,
+        r.nextMeta?.id,
+        r.prev?.sourceMetaId,
+        r.next?.sourceMetaId,
+        animeSeriesFromStreamId(r.prev?.kitsuStreamId),
+        animeSeriesFromStreamId(r.next?.kitsuStreamId),
+      ]);
     });
     return () => {
       cancelled = true;
@@ -184,6 +197,14 @@ export function useEpisodeNavigation(params: {
             ? adjacentRef.current.prevMeta
             : src.meta;
       const changesEntry = targetMeta.id !== src.meta.id;
+      registerLinkedSeriesKeys([
+        src.meta.id,
+        src.episode?.sourceMetaId,
+        animeSeriesFromStreamId(src.episode?.kitsuStreamId),
+        targetMeta.id,
+        carried.sourceMetaId,
+        animeSeriesFromStreamId(carried.kitsuStreamId),
+      ]);
       // Split cours may share an IMDb ID while restarting their local numbering.
       const targetLocalKey = localShowKey
         ? changesEntry

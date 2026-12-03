@@ -168,6 +168,29 @@ export function HdrStageBridge({
           aiSubtitlesRef.current?.actions.setCueBreaks(req.cueBreaks);
         }
       });
+      await bind("hdr-stage://ai-set-series-mode", (p) => {
+        const req = p as Partial<{ mode: "inherit" | "always" | "missing" | "never" }>;
+        if (
+          req.mode === "inherit" ||
+          req.mode === "always" ||
+          req.mode === "missing" ||
+          req.mode === "never"
+        ) {
+          aiSubtitlesRef.current?.actions.setSeriesMode(req.mode);
+        }
+      });
+      await bind("hdr-stage://ai-set-session-auto", (p) => {
+        const req = p as Partial<{ enabled: boolean }>;
+        if (typeof req.enabled === "boolean") {
+          aiSubtitlesRef.current?.actions.setSessionAuto(req.enabled);
+        }
+      });
+      await bind("hdr-stage://ai-confirm-long-video", () =>
+        aiSubtitlesRef.current?.actions.confirmLongVideo(),
+      );
+      await bind("hdr-stage://ai-dismiss-long-video", () =>
+        aiSubtitlesRef.current?.actions.dismissLongVideo(),
+      );
       await bind("hdr-stage://ai-open-save-folder", () =>
         aiSubtitlesRef.current?.actions.openSaveFolder(),
       );

@@ -56,6 +56,7 @@ import {
   type AiSubtitlesProgressVisibility,
   type AiSubtitlesProvider,
   type AiSubtitlesResponseFormat,
+  type AiSubtitlesSeriesMode,
   type AiSubtitlesSettings,
 } from "@/lib/ai-subtitles/settings";
 import { fillStyle, SliderReset } from "@/components/slider";
@@ -480,6 +481,21 @@ function AiSubtitlesDesktopPanel() {
     patchCfg({ seriesPreferences: next });
   };
 
+  const updateSeriesPrefMode = (seriesKey: string, mode: AiSubtitlesSeriesMode) => {
+    const existing = cfg.seriesPreferences[seriesKey];
+    if (!existing) return;
+    if (mode === "inherit") {
+      removeSeriesPref(seriesKey);
+      return;
+    }
+    patchCfg({
+      seriesPreferences: {
+        ...cfg.seriesPreferences,
+        [seriesKey]: existing.title ? { mode, title: existing.title } : { mode },
+      },
+    });
+  };
+
   return (
     <div className="hset-form-page flex flex-col gap-10">
       {/* 1. General & Automation */}
@@ -650,18 +666,32 @@ function AiSubtitlesDesktopPanel() {
                     <span className="truncate text-[14.5px] font-medium text-ink">
                       {pref.title || seriesKey}
                     </span>
-                    <span className="text-[13px] text-ink-subtle">
-                      {t("Mode")}: {t(pref.mode)}
+                    <span className="text-[12.5px] text-ink-subtle">
+                      {pref.title ? seriesKey : t("Saved override")}
                     </span>
                   </div>
-                  <SButton
-                    variant="danger"
-                    onClick={() => removeSeriesPref(seriesKey)}
-                    title={t("Remove override")}
-                  >
-                    <Trash2 size={15} />
-                    {t("Remove")}
-                  </SButton>
+                  <div className="flex items-center gap-2">
+                    <select
+                      aria-label={t("Mode for {title}", { title: pref.title || seriesKey })}
+                      value={pref.mode === "inherit" ? "missing" : pref.mode}
+                      onChange={(e) =>
+                        updateSeriesPrefMode(seriesKey, e.target.value as AiSubtitlesSeriesMode)
+                      }
+                      className="h-9 rounded-[8px] border border-edge-soft bg-elevated px-2.5 text-[13.5px] text-ink outline-none transition-colors focus:border-edge focus:bg-raised"
+                    >
+                      <option value="always">{t("Always")}</option>
+                      <option value="missing">{t("When missing")}</option>
+                      <option value="never">{t("Never")}</option>
+                    </select>
+                    <SButton
+                      variant="danger"
+                      onClick={() => removeSeriesPref(seriesKey)}
+                      title={t("Remove override")}
+                    >
+                      <Trash2 size={15} />
+                      {t("Remove")}
+                    </SButton>
+                  </div>
                 </div>
               ))}
             </div>

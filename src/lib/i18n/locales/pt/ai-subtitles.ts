@@ -314,6 +314,29 @@ const aiSubtitles: Record<string, string> = {
   "Prioritize current playback position": "Priorizar posição atual do vídeo",
   "When generating or resuming mid-video, transcribe from your current playback position to the end first, then automatically fill in any earlier missing parts.":
     "Ao gerar ou retomar com o vídeo adiantado, transcreve primeiro da posição atual até o fim e depois preenche automaticamente o começo restante.",
+  Automation: "Automação",
+  "Automation rule for this title": "Regra de automação para este título",
+  "Follow global default": "Seguir padrão global",
+  "Always auto-generate": "Sempre gerar automaticamente",
+  "Auto-generate if missing": "Gerar automaticamente se faltar",
+  "Never auto-generate": "Nunca gerar automaticamente",
+  "Auto-generate for this session": "Gerar automaticamente nesta sessão",
+  "Auto: Always (series rule)": "Auto: Sempre (regra da série)",
+  "Auto: When missing (series rule)": "Auto: Quando faltar (regra da série)",
+  "Auto: Never (series rule)": "Auto: Nunca (regra da série)",
+  "Auto: Always (global)": "Auto: Sempre (global)",
+  "Auto: When missing (global)": "Auto: Quando faltar (global)",
+  "Auto: On for this session": "Auto: Ligado para esta sessão",
+  "Auto-AI skipped (subtitle available)": "Auto-IA pulada (legenda disponível)",
+  "Auto-AI paused (long video)": "Auto-IA pausada (vídeo longo)",
+  "Long video ({minutes} min)": "Vídeo longo ({minutes} min)",
+  "Automatic AI subtitle generation paused to protect your API credits.":
+    "Geração automática por IA pausada para proteger seus créditos da API.",
+  "Generate now": "Gerar agora",
+  "Not now": "Agora não",
+  "Saved override": "Regra salva",
+  "Mode for {title}": "Modo para {title}",
+  Never: "Nunca",
 };
 
 export default aiSubtitles;

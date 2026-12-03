@@ -1,8 +1,20 @@
 import { AlertTriangle, Check, Languages, Loader2, RotateCw, Sparkles, X } from "lucide-react";
+import {
+  formatAutomationBadgeKey,
+  resolveSmartMenuAutomationUi,
+} from "@/lib/ai-subtitles/automation";
+import type { AiSubtitlesSeriesMode } from "@/lib/ai-subtitles/settings";
 import { useT } from "@/lib/i18n";
 import type { TrackInfo } from "@/lib/player/bridge";
 import { trackLanguageName } from "@/lib/subtitles/language";
 import { useAiSubtitlesHandle, type AiSubtitlesMenuTrack } from "./ai-subtitles-store";
+
+const SERIES_MODE_OPTIONS: ReadonlyArray<{ id: AiSubtitlesSeriesMode; label: string }> = [
+  { id: "inherit", label: "Follow global default" },
+  { id: "always", label: "Always auto-generate" },
+  { id: "missing", label: "Auto-generate if missing" },
+  { id: "never", label: "Never auto-generate" },
+];
 
 function shortModelName(model: string): string {
   const last = model.split("/").pop() ?? model;
@@ -81,6 +93,12 @@ export function AiSubtitlesSection({
 
   const activePartial = state.tracks.find((t) => t.isPartial && t.matchesActiveKey);
   const activeComplete = state.tracks.find((t) => !t.isPartial && t.matchesActiveKey);
+  const smartAutoUi = resolveSmartMenuAutomationUi({
+    canUseSession: state.canUseSessionAuto,
+    seriesMode: state.seriesMode,
+    sessionActive: state.sessionAutoActive,
+    globalAutoMode: state.globalAutoMode,
+  });
 
   const blockedReason = state.isLive
     ? tr("Unavailable for live streams")
@@ -212,6 +230,52 @@ export function AiSubtitlesSection({
           >
             <X size={11} />
           </button>
+        </div>
+      )}
+
+      {!state.isLive && state.seriesKey != null && (
+        <div className="mt-2 flex flex-col gap-1.5 border-t border-edge-soft/70 pt-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              aria-label={tr("Automation rule for this title")}
+              value={state.seriesMode}
+              onChange={(e) => actions.setSeriesMode(e.target.value as AiSubtitlesSeriesMode)}
+              className="h-7 min-w-[165px] flex-1 rounded-lg border border-edge-soft bg-elevated px-2 text-[11.5px] text-ink outline-none transition-colors focus:border-accent"
+            >
+              {SERIES_MODE_OPTIONS.map((opt) => (
+                <option key={opt.id} value={opt.id}>
+                  {tr(opt.label)}
+                </option>
+              ))}
+            </select>
+
+            {smartAutoUi.showSessionToggle ? (
+              <button
+                type="button"
+                onClick={() => actions.setSessionAuto(!state.sessionAutoActive)}
+                className={`inline-flex h-7 items-center gap-1.5 rounded-lg px-2.5 text-[11.5px] font-medium transition-colors ${
+                  state.sessionAutoActive
+                    ? "bg-accent/15 text-accent ring-1 ring-accent/35"
+                    : "bg-elevated text-ink-muted ring-1 ring-edge-soft hover:bg-raised hover:text-ink"
+                }`}
+              >
+                <span>{tr("Auto-generate for this session")}</span>
+                <span className="text-[10px] font-bold uppercase">
+                  {state.sessionAutoActive ? tr("On") : tr("Off")}
+                </span>
+              </button>
+            ) : (
+              smartAutoUi.statusBadge && (
+                <span className="rounded-md bg-elevated/90 px-2 py-1 text-[11px] font-medium text-ink-muted ring-1 ring-edge-soft">
+                  {tr(formatAutomationBadgeKey(smartAutoUi.statusBadge))}
+                </span>
+              )
+            )}
+          </div>
+
+          {state.autoStatusText && (
+            <p className="text-[11px] text-ink-subtle">{tr(state.autoStatusText)}</p>
+          )}
         </div>
       )}
 

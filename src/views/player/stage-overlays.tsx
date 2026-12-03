@@ -1,4 +1,5 @@
 import { memo } from "react";
+import { AiSubtitlesLongVideoPrompt } from "@/components/player/ai-subtitles-long-video-prompt";
 import { AiSubtitlesPill } from "@/components/player/ai-subtitles-pill";
 import { Anime4kIndicator } from "@/components/player/anime4k-indicator";
 import { SvpIndicator } from "@/components/player/svp-indicator";
@@ -134,6 +135,7 @@ export const StageOverlays = memo(function StageOverlays({
           controlsVisible={chromeVisible}
         />
       )}
+      {!pipMode && <AiSubtitlesLongVideoPrompt topRightOccupied={topRightOccupied} />}
       {holdSpeedActive && !pipMode && (
         <div className="pointer-events-none absolute left-1/2 top-8 z-30 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-canvas/85 px-3.5 py-1.5 text-[13px] font-semibold text-ink backdrop-blur-md">
           {snap.rate}x<span className="font-normal text-ink-muted">{t("speed")}</span>

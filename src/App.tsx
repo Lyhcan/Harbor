@@ -46,6 +46,14 @@ import { TopDock } from "@/chrome/topdock";
 import { CinematicOverlay } from "@/chrome/cinematic-overlay";
 import { Topbar, TogetherButton } from "@/chrome/topbar";
 import { TabHotkeys } from "@/chrome/tab-hotkeys";
+import { buildSeriesIdentity } from "@/lib/ai-subtitles/series-identity";
+import {
+  reconcileSessionAutoForNavigation,
+  registerLinkedSeriesKeys,
+  useAiSubtitlesSessionAuto,
+} from "@/lib/ai-subtitles/session-auto";
+import { isLivePlaybackSrc } from "@/lib/player/live-src";
+import { franchiseRoot, franchiseRootSync } from "@/lib/providers/anime-franchise-root";
 import { startMaintenance, subscribeMemoryPressure } from "@/lib/maintenance";
 import { MiddleClickScroll } from "@/lib/use-middle-click-scroll";
 import { exitWindowFullscreenOnPlayerClose, toggleWindowFullscreen } from "@/lib/fullscreen-state";
@@ -2405,6 +2413,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
         <SportsReminderLoop />
         <MemoryHud />
         <TabHotkeys />
+        <AiSubtitlesSessionObserver />
         {!player && <OfflineBanner />}
       </div>
     </GameAccessProvider>
@@ -2415,5 +2424,143 @@ export type { Frame };
 
 function NuvioMutationRetryRunner() {
   useEffect(() => startNuvioMutationRetry(), []);
+  return null;
+}
+
+function AiSubtitlesSessionObserver() {
+  const { player, picker, meta } = useView();
+  const session = useAiSubtitlesSessionAuto();
+
+  useEffect(() => {
+    if (!session) return;
+    let cancelled = false;
+
+    const evaluateTarget = async () => {
+      if (player) {
+        const isLive = isLivePlaybackSrc(player) || player.meta.id?.startsWith("iptv:");
+        if (isLive) {
+          reconcileSessionAutoForNavigation({ kind: "player", isLive: true });
+          return;
+        }
+        const initial = buildSeriesIdentity({
+          src: player,
+          resolvedImdbId: player.imdbId ?? null,
+        });
+        if (initial.candidateKeys.length > 1) {
+          registerLinkedSeriesKeys(initial.candidateKeys);
+        }
+        if (initial.animeFranchiseSeedId) {
+          const cachedRoot = franchiseRootSync(initial.animeFranchiseSeedId);
+          const root =
+            cachedRoot ?? (await franchiseRoot(initial.animeFranchiseSeedId).catch(() => null));
+          if (cancelled) return;
+          const resolved = buildSeriesIdentity({
+            src: player,
+            resolvedImdbId: player.imdbId ?? null,
+            franchiseRootId: root,
+          });
+          if (resolved.candidateKeys.length > 1) {
+            registerLinkedSeriesKeys(resolved.candidateKeys);
+          }
+          reconcileSessionAutoForNavigation({
+            kind: "player",
+            candidateKeys: resolved.candidateKeys,
+          });
+          return;
+        }
+        reconcileSessionAutoForNavigation({
+          kind: "player",
+          candidateKeys: initial.candidateKeys,
+        });
+        return;
+      }
+
+      if (picker) {
+        const syntheticSrc = {
+          meta: picker.meta,
+          episode: picker.episode,
+          url: "",
+          title: picker.meta.name,
+        };
+        const isLive = isLivePlaybackSrc(syntheticSrc) || picker.meta.id?.startsWith("iptv:");
+        if (isLive) {
+          reconcileSessionAutoForNavigation({ kind: "picker", isLive: true });
+          return;
+        }
+        const initial = buildSeriesIdentity({ src: syntheticSrc });
+        if (initial.candidateKeys.length > 1) {
+          registerLinkedSeriesKeys(initial.candidateKeys);
+        }
+        if (initial.animeFranchiseSeedId) {
+          const cachedRoot = franchiseRootSync(initial.animeFranchiseSeedId);
+          const root =
+            cachedRoot ?? (await franchiseRoot(initial.animeFranchiseSeedId).catch(() => null));
+          if (cancelled) return;
+          const resolved = buildSeriesIdentity({
+            src: syntheticSrc,
+            franchiseRootId: root,
+          });
+          if (resolved.candidateKeys.length > 1) {
+            registerLinkedSeriesKeys(resolved.candidateKeys);
+          }
+          reconcileSessionAutoForNavigation({
+            kind: "picker",
+            candidateKeys: resolved.candidateKeys,
+          });
+          return;
+        }
+        reconcileSessionAutoForNavigation({
+          kind: "picker",
+          candidateKeys: initial.candidateKeys,
+        });
+        return;
+      }
+
+      if (meta) {
+        const syntheticSrc = {
+          meta,
+          url: "",
+          title: meta.name,
+        };
+        const isLive = isLivePlaybackSrc(syntheticSrc) || meta.id?.startsWith("iptv:");
+        if (isLive) {
+          reconcileSessionAutoForNavigation({ kind: "meta", isLive: true });
+          return;
+        }
+        const initial = buildSeriesIdentity({ src: syntheticSrc });
+        if (initial.animeFranchiseSeedId) {
+          const cachedRoot = franchiseRootSync(initial.animeFranchiseSeedId);
+          const root =
+            cachedRoot ?? (await franchiseRoot(initial.animeFranchiseSeedId).catch(() => null));
+          if (cancelled) return;
+          const resolved = buildSeriesIdentity({
+            src: syntheticSrc,
+            franchiseRootId: root,
+          });
+          if (resolved.candidateKeys.length > 1) {
+            registerLinkedSeriesKeys(resolved.candidateKeys);
+          }
+          reconcileSessionAutoForNavigation({
+            kind: "meta",
+            candidateKeys: resolved.candidateKeys,
+          });
+          return;
+        }
+        reconcileSessionAutoForNavigation({
+          kind: "meta",
+          candidateKeys: initial.candidateKeys,
+        });
+        return;
+      }
+
+      reconcileSessionAutoForNavigation({ kind: "other" });
+    };
+
+    void evaluateTarget();
+    return () => {
+      cancelled = true;
+    };
+  }, [session, player, picker, meta]);
+
   return null;
 }

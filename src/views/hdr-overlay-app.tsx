@@ -15,6 +15,7 @@ import {
 import { PlayerNavigationProvider, type PlayerNavigation, type PlayerSrc } from "@/lib/view";
 import { effectiveBinding } from "@/lib/hotkeys";
 import { PlayerInteractionLockControls } from "@/components/player/player-interaction-lock";
+import { AiSubtitlesLongVideoPrompt } from "@/components/player/ai-subtitles-long-video-prompt";
 import { AiSubtitlesPill } from "@/components/player/ai-subtitles-pill";
 import {
   publishAiSubtitlesHandle,
@@ -224,6 +225,14 @@ function HdrOverlayChrome() {
         },
         setCueBreaks: (cueBreaks) =>
           void hdrOverlayEmitAction("hdr-stage://ai-set-cue-breaks", { cueBreaks }),
+        setSeriesMode: (mode) =>
+          void hdrOverlayEmitAction("hdr-stage://ai-set-series-mode", { mode }),
+        setSessionAuto: (enabled) =>
+          void hdrOverlayEmitAction("hdr-stage://ai-set-session-auto", { enabled }),
+        confirmLongVideo: () =>
+          void hdrOverlayEmitAction("hdr-stage://ai-confirm-long-video", {}),
+        dismissLongVideo: () =>
+          void hdrOverlayEmitAction("hdr-stage://ai-dismiss-long-video", {}),
         openSaveFolder: () => void hdrOverlayEmitAction("hdr-stage://ai-open-save-folder", {}),
         openSettings: () => void hdrOverlayEmitAction("hdr-stage://ai-open-settings", {}),
         dismissReadyBanner: () => void hdrOverlayEmitAction("hdr-stage://ai-dismiss-ready", {}),
@@ -303,6 +312,7 @@ function HdrOverlayChrome() {
         sleep={undefined}
       />
       {!payload.pipMode && <AiSubtitlesPill controlsVisible={payload.visible} />}
+      {!payload.pipMode && <AiSubtitlesLongVideoPrompt />}
       <PlayerInteractionLockControls
         enabled={payload.screenLockEnabled}
         locked={payload.screenLocked}

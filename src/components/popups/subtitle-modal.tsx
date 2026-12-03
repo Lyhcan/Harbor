@@ -98,6 +98,14 @@ export function SubtitleModal({
         },
         toggleOrGenerate: () => "started",
         setCueBreaks: () => {},
+        setSeriesMode: (mode) => {
+          void modalOverlayEmitAction("modal://subtitle/ai-set-series-mode", { mode });
+        },
+        setSessionAuto: (enabled) => {
+          void modalOverlayEmitAction("modal://subtitle/ai-set-session-auto", { enabled });
+        },
+        confirmLongVideo: () => {},
+        dismissLongVideo: () => {},
         openSaveFolder: () => {},
         openSettings: () => {},
         dismissReadyBanner: () => {},

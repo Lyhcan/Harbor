@@ -2039,6 +2039,10 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
       "progress indicator style",
       "progress indicator visibility",
       "progress indicator opacity",
+      "per-series overrides",
+      "series preferences",
+      "start delay",
+      "maximum video length",
     ],
   },
   {

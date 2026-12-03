@@ -50,6 +50,7 @@ import { EntryPicker } from "./entry-picker";
 import { StreamsView } from "./streams-view";
 import { useSeasonBrowser } from "./use-season-browser";
 import { useAnimeEntryBrowser } from "./use-anime-entries";
+import { registerLinkedSeriesKeys } from "@/lib/ai-subtitles/session-auto";
 import { PreDownloadNextEpisode, type PreDownloadToastKind } from "./pre-download-next";
 import "./pre-download-toast.css";
 import {
@@ -127,6 +128,15 @@ export function EpisodePanel({
   const queue = useQueue();
   const debrids = useDebridClients();
   const entryBrowser = useAnimeEntryBrowser(meta, currentEpisode, open);
+  useEffect(() => {
+    if (entryBrowser.entries.length > 1) {
+      registerLinkedSeriesKeys([
+        meta.id,
+        currentEpisode?.sourceMetaId,
+        ...entryBrowser.entries.map((entry) => entry.id),
+      ]);
+    }
+  }, [meta.id, currentEpisode?.sourceMetaId, entryBrowser.entries]);
   const { seasons, season, setSeason, episodes, loading, imdbRatings } = useSeasonBrowser(
     meta,
     currentEpisode,

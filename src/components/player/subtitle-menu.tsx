@@ -162,6 +162,23 @@ export function SubtitleMenu(props: Props) {
         aiSubtitlesRef.current?.actions.dismissError();
       }),
     );
+    offs.push(
+      listen<{ mode?: "inherit" | "always" | "missing" | "never" }>(
+        "modal://subtitle/ai-set-series-mode",
+        (e) => {
+          if (e.payload?.mode) {
+            aiSubtitlesRef.current?.actions.setSeriesMode(e.payload.mode);
+          }
+        },
+      ),
+    );
+    offs.push(
+      listen<{ enabled?: boolean }>("modal://subtitle/ai-set-session-auto", (e) => {
+        if (typeof e.payload?.enabled === "boolean") {
+          aiSubtitlesRef.current?.actions.setSessionAuto(e.payload.enabled);
+        }
+      }),
+    );
     offs.push(listen("modal://closed", () => setOpen(false)));
     return () => {
       offs.forEach((p) => p.then((fn) => fn()).catch(() => {}));

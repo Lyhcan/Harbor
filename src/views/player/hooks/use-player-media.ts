@@ -187,6 +187,8 @@ export function usePlayerMedia(params: {
     bridgeKey,
     resolvedImdbId,
     resolutionSettled,
+    subtitleSearchActive,
+    subtitlePreflightSettled,
     season,
     episode,
     onOpenSettings: onOpenAiSettings,

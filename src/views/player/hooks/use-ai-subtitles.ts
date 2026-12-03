@@ -33,6 +33,25 @@ import {
   selectPreferredCachedTrack,
 } from "@/lib/ai-subtitles/identity";
 import {
+  createPlaybackDelayTracker,
+  evaluateAutomationDecision,
+  hasAvailableDialogueSubtitle,
+  resolveEffectiveAutomation,
+  SUBTITLE_SETTLE_TIMEOUT_MS,
+} from "@/lib/ai-subtitles/automation";
+import {
+  buildSeriesIdentity,
+  lookupSeriesPreference,
+  updateSeriesPreferencesMap,
+} from "@/lib/ai-subtitles/series-identity";
+import {
+  disableSessionAuto,
+  enableSessionAuto,
+  isSessionAutoActiveFor,
+  registerLinkedSeriesKeys,
+  useAiSubtitlesSessionAuto,
+} from "@/lib/ai-subtitles/session-auto";
+import {
   createDeferredSubtitleUpdater,
   evaluateProgressiveReloadPolicy,
   mergeTimeRanges,
@@ -54,6 +73,7 @@ import {
   validateAiSubtitlesPreflight,
   type AiSubtitlesCueBreaks,
   type AiSubtitlesProvider,
+  type AiSubtitlesSeriesMode,
   type AiSubtitlesSettings,
 } from "@/lib/ai-subtitles/settings";
 import {
@@ -68,6 +88,9 @@ import { playerLoadIdentity } from "@/lib/player/load-identity";
 import { isLivePlaybackSrc } from "@/lib/player/live-src";
 import { setSecondarySub } from "@/lib/player/secondary-sub";
 import type { SubtitleSelectionOrigin } from "@/lib/player/subtitle-selection";
+import { trackPreferences } from "@/lib/player/track-preferences";
+import { readPlayerPrefs } from "@/lib/player-prefs";
+import { franchiseRoot, franchiseRootSync } from "@/lib/providers/anime-franchise-root";
 import { useSettings, type Settings } from "@/lib/settings";
 import { trackLanguageName } from "@/lib/subtitles/language";
 import type { SubCue } from "@/lib/subtitles/parser";
@@ -171,6 +194,8 @@ export function useAiSubtitles(params: {
   bridgeKey: string | number;
   resolvedImdbId: string | null;
   resolutionSettled: boolean;
+  subtitleSearchActive?: boolean;
+  subtitlePreflightSettled?: boolean;
   season: number | undefined;
   episode: number | undefined;
   onOpenSettings?: () => void;
@@ -185,6 +210,8 @@ export function useAiSubtitles(params: {
     bridgeKey,
     resolvedImdbId,
     resolutionSettled,
+    subtitleSearchActive = false,
+    subtitlePreflightSettled = true,
     season,
     episode,
     onOpenSettings,
@@ -267,6 +294,18 @@ export function useAiSubtitles(params: {
   const loadedTranscriptsRef = useRef<Map<string, LoadedTranscriptEntry>>(new Map());
   const pendingSecondaryKeyRef = useRef<{ cacheKey: string; excludeId: string | null } | null>(null);
   const autoAppliedScopeAudioRef = useRef<string | null>(null);
+  const suppressedAutoAudioKeysRef = useRef<Set<string>>(new Set());
+  const autoTriggeredAudioKeysRef = useRef<Set<string>>(new Set());
+  const delayTrackerRef = useRef(createPlaybackDelayTracker(cfg.autoDelaySeconds));
+  const [delayElapsed, setDelayElapsed] = useState(cfg.autoDelaySeconds <= 0);
+  const [immediateEvalAudioKey, setImmediateEvalAudioKey] = useState<string | null>(null);
+  const [subtitleSettleTimedOut, setSubtitleSettleTimedOut] = useState(false);
+  const [longVideoPrompt, setLongVideoPrompt] = useState<{
+    durationMinutes: number;
+    limitMinutes: number;
+    canResume: boolean;
+  } | null>(null);
+  const [autoStatusText, setAutoStatusText] = useState<string | null>(null);
   const deferredUpdaterRef = useRef<DeferredSubtitleUpdater<DeferredUpdatePayload> | null>(null);
   const loadedRangesRef = useRef<SubtitleTimeRange[]>([]);
   const pendingProgressiveRef = useRef<{
@@ -335,12 +374,115 @@ export function useAiSubtitles(params: {
   const mediaIdentityRef = useRef(mediaIdentity);
   mediaIdentityRef.current = mediaIdentity;
 
+  const initialSeriesIdentity = useMemo(
+    () => buildSeriesIdentity({ src, resolvedImdbId }),
+    [src, resolvedImdbId],
+  );
+  const animeSeedId = initialSeriesIdentity.animeFranchiseSeedId;
+  const [franchiseRootState, setFranchiseRootState] = useState<{
+    seedId: string | null;
+    rootId: string | null;
+    settled: boolean;
+  }>(() => ({
+    seedId: animeSeedId,
+    rootId: animeSeedId ? franchiseRootSync(animeSeedId) : null,
+    settled: !animeSeedId || franchiseRootSync(animeSeedId) != null,
+  }));
+
+  useEffect(() => {
+    if (!animeSeedId) {
+      setFranchiseRootState({ seedId: null, rootId: null, settled: true });
+      return;
+    }
+    const syncRoot = franchiseRootSync(animeSeedId);
+    if (syncRoot) {
+      setFranchiseRootState({ seedId: animeSeedId, rootId: syncRoot, settled: true });
+      return;
+    }
+    let cancelled = false;
+    setFranchiseRootState({ seedId: animeSeedId, rootId: null, settled: false });
+    void franchiseRoot(animeSeedId)
+      .then((rootId) => {
+        if (!cancelled) {
+          setFranchiseRootState({ seedId: animeSeedId, rootId, settled: true });
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setFranchiseRootState({ seedId: animeSeedId, rootId: null, settled: true });
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [animeSeedId]);
+
+  const resolvedFranchiseRootId =
+    franchiseRootState.seedId === animeSeedId ? franchiseRootState.rootId : null;
+  const franchiseSettled =
+    !animeSeedId || (franchiseRootState.seedId === animeSeedId && franchiseRootState.settled);
+
+  const seriesIdentity = useMemo(
+    () =>
+      buildSeriesIdentity({
+        src,
+        resolvedImdbId,
+        franchiseRootId: resolvedFranchiseRootId,
+      }),
+    [src, resolvedImdbId, resolvedFranchiseRootId],
+  );
+  const seriesIdentityRef = useRef(seriesIdentity);
+  seriesIdentityRef.current = seriesIdentity;
+
+  useEffect(() => {
+    if (seriesIdentity.candidateKeys.length > 1) {
+      registerLinkedSeriesKeys(seriesIdentity.candidateKeys);
+    }
+  }, [seriesIdentity.candidateKeys]);
+
+  const sessionAuto = useAiSubtitlesSessionAuto();
+  const seriesPrefMatch = useMemo(
+    () => lookupSeriesPreference(cfg.seriesPreferences, seriesIdentity.candidateKeys),
+    [cfg.seriesPreferences, seriesIdentity.candidateKeys],
+  );
+  const seriesMode: AiSubtitlesSeriesMode = seriesPrefMatch?.pref.mode ?? "inherit";
+  const sessionAutoActive = useMemo(
+    () =>
+      sessionAuto != null &&
+      seriesIdentity.candidateKeys.length > 0 &&
+      isSessionAutoActiveFor(seriesIdentity.candidateKeys),
+    [sessionAuto, seriesIdentity.candidateKeys],
+  );
+  const canUseSessionAuto =
+    !isLive && seriesIdentity.canonicalKey != null && !seriesIdentity.isStandaloneLocal;
+  const effectiveAutomation = useMemo(
+    () =>
+      resolveEffectiveAutomation({
+        seriesMode,
+        sessionActive: sessionAutoActive,
+        globalAutoMode: cfg.autoMode,
+      }),
+    [seriesMode, sessionAutoActive, cfg.autoMode],
+  );
+  const currentAudioScopeKey = `${scopeKey}|${mediaIdentity.audioTrackKey}`;
+  const currentAudioScopeKeyRef = useRef(currentAudioScopeKey);
+  currentAudioScopeKeyRef.current = currentAudioScopeKey;
+
   // Cancel any in-flight job and clear local state when media/scope changes or unmounts.
   useEffect(() => {
     activeJobIdRef.current = null;
     activeRunRef.current = null;
     pendingSecondaryKeyRef.current = null;
     autoAppliedScopeAudioRef.current = null;
+    suppressedAutoAudioKeysRef.current.clear();
+    autoTriggeredAudioKeysRef.current.clear();
+    delayTrackerRef.current.reset();
+    delayTrackerRef.current.setDelaySeconds(cfgRef.current.autoDelaySeconds);
+    setDelayElapsed(cfgRef.current.autoDelaySeconds <= 0);
+    setImmediateEvalAudioKey(null);
+    setSubtitleSettleTimedOut(false);
+    setLongVideoPrompt(null);
+    setAutoStatusText(null);
     refreshSeqRef.current += 1;
     loadedTranscriptsRef.current.clear();
     loadedRangesRef.current = [];
@@ -1298,6 +1440,9 @@ export function useAiSubtitles(params: {
       if (!desktopMpv || !cfgRef.current.enabled) return;
       if (activeJobIdRef.current) return;
 
+      delayTrackerRef.current.cancel();
+      setLongVideoPrompt(null);
+      setAutoStatusText(null);
       clearReadyBanner();
       clearPendingProgressive();
       loadedRangesRef.current = [];
@@ -1402,6 +1547,7 @@ export function useAiSubtitles(params: {
         } catch (err) {
           if (scopeKeyRef.current !== expectedScope) return;
           const msg = err instanceof Error ? err.message : String(err);
+          suppressedAutoAudioKeysRef.current.add(currentAudioScopeKeyRef.current);
           if (activeJobIdRef.current === jobId) {
             activeJobIdRef.current = null;
           }
@@ -1511,6 +1657,10 @@ export function useAiSubtitles(params: {
 
   const cancel = useCallback(() => {
     const scope = scopeKeyRef.current;
+    suppressedAutoAudioKeysRef.current.add(currentAudioScopeKeyRef.current);
+    delayTrackerRef.current.cancel();
+    setImmediateEvalAudioKey(null);
+    setLongVideoPrompt(null);
     activeJobIdRef.current = null;
     activeRunRef.current = null;
     loadedRangesRef.current = [];
@@ -1643,6 +1793,302 @@ export function useAiSubtitles(params: {
     onOpenSettingsRef.current?.();
   }, []);
 
+  // Sync audio track switches and configured delay seconds with the playback delay tracker.
+  useEffect(() => {
+    delayTrackerRef.current.setDelaySeconds(cfg.autoDelaySeconds);
+    delayTrackerRef.current.onAudioTrackChanged(mediaIdentity.audioTrackKey);
+    setDelayElapsed(delayTrackerRef.current.isDone());
+  }, [cfg.autoDelaySeconds, mediaIdentity.audioTrackKey]);
+
+  useEffect(() => {
+    setLongVideoPrompt(null);
+    setAutoStatusText(null);
+    setImmediateEvalAudioKey(null);
+  }, [mediaIdentity.audioTrackKey]);
+
+  // Safety timeout for When missing so slow or offline subtitle addons cannot stall automation.
+  useEffect(() => {
+    if (
+      !desktopMpv ||
+      !cfg.enabled ||
+      isLive ||
+      !snap.firstFrameReady ||
+      subtitleSettleTimedOut ||
+      (subtitlePreflightSettled && !subtitleSearchActive)
+    ) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setSubtitleSettleTimedOut(true);
+    }, SUBTITLE_SETTLE_TIMEOUT_MS);
+    return () => window.clearTimeout(timer);
+  }, [
+    desktopMpv,
+    cfg.enabled,
+    isLive,
+    snap.firstFrameReady,
+    subtitleSettleTimedOut,
+    subtitlePreflightSettled,
+    subtitleSearchActive,
+    scopeKey,
+  ]);
+
+  // Tick start delay ONLY while video is genuinely playing after first frame (pauses on pause/buffering).
+  const canTickDelay =
+    desktopMpv &&
+    cfg.enabled &&
+    !isLive &&
+    mpvInfo?.isLive !== true &&
+    bridgeReady &&
+    keysLoaded &&
+    resolutionSettled &&
+    franchiseSettled &&
+    !missingKeyProvider &&
+    preflight.ok &&
+    (effectiveAutomation.mode === "always" || effectiveAutomation.mode === "missing") &&
+    !isRunning &&
+    !delayElapsed &&
+    immediateEvalAudioKey !== currentAudioScopeKey &&
+    !suppressedAutoAudioKeysRef.current.has(currentAudioScopeKey) &&
+    !autoTriggeredAudioKeysRef.current.has(currentAudioScopeKey);
+
+  useEffect(() => {
+    if (!canTickDelay) return;
+    const id = window.setInterval(() => {
+      const s = snapRef.current;
+      const done = delayTrackerRef.current.tick(500, {
+        isPlaying: s.status === "playing",
+        firstFrameReady: s.firstFrameReady,
+        buffering: s.buffering,
+        hasValidDuration: (effectiveDurationRef.current ?? 0) > 0,
+      });
+      if (done) {
+        setDelayElapsed(true);
+      }
+    }, 500);
+    return () => window.clearInterval(id);
+  }, [canTickDelay]);
+
+  const setSeriesMode = useCallback(
+    (mode: AiSubtitlesSeriesMode) => {
+      const identity = seriesIdentityRef.current;
+      if (!identity.canonicalKey) return;
+      const nextPrefs = updateSeriesPreferencesMap(cfgRef.current.seriesPreferences, {
+        canonicalKey: identity.canonicalKey,
+        candidateKeys: identity.candidateKeys,
+        mode,
+        title: identity.displayTitle,
+      });
+      update({
+        aiSubtitles: sanitizeAiSubtitlesSettings({
+          ...cfgRef.current,
+          seriesPreferences: nextPrefs,
+        }),
+      });
+      const audioScopeKey = currentAudioScopeKeyRef.current;
+      if (mode === "always" || mode === "missing") {
+        suppressedAutoAudioKeysRef.current.delete(audioScopeKey);
+        autoTriggeredAudioKeysRef.current.delete(audioScopeKey);
+        if (!isRunning) {
+          setImmediateEvalAudioKey(audioScopeKey);
+        }
+      } else if (mode === "never") {
+        delayTrackerRef.current.cancel();
+        setImmediateEvalAudioKey(null);
+        setLongVideoPrompt(null);
+        setAutoStatusText(null);
+      }
+    },
+    [update, isRunning],
+  );
+
+  const setSessionAuto = useCallback(
+    (enabled: boolean) => {
+      const identity = seriesIdentityRef.current;
+      if (!identity.canonicalKey || identity.isStandaloneLocal) return;
+      const audioScopeKey = currentAudioScopeKeyRef.current;
+      if (enabled) {
+        enableSessionAuto({
+          canonicalKey: identity.canonicalKey,
+          candidateKeys: identity.candidateKeys,
+          displayTitle: identity.displayTitle,
+        });
+        suppressedAutoAudioKeysRef.current.delete(audioScopeKey);
+        autoTriggeredAudioKeysRef.current.delete(audioScopeKey);
+        if (!isRunning) {
+          setImmediateEvalAudioKey(audioScopeKey);
+        }
+      } else {
+        disableSessionAuto();
+        setImmediateEvalAudioKey(null);
+        setLongVideoPrompt(null);
+        setAutoStatusText(null);
+      }
+    },
+    [isRunning],
+  );
+
+  const confirmLongVideo = useCallback(() => {
+    setImmediateEvalAudioKey(null);
+    setLongVideoPrompt(null);
+    setAutoStatusText(null);
+    autoTriggeredAudioKeysRef.current.add(currentAudioScopeKeyRef.current);
+    startGeneration(false);
+  }, [startGeneration]);
+
+  const dismissLongVideo = useCallback(() => {
+    setImmediateEvalAudioKey(null);
+    setLongVideoPrompt(null);
+    setAutoStatusText(null);
+    suppressedAutoAudioKeysRef.current.add(currentAudioScopeKeyRef.current);
+    delayTrackerRef.current.cancel();
+  }, []);
+
+  // Evaluate Stage 4 automation hierarchy & credit guards.
+  const listingFreshForAuto =
+    listingMeta != null &&
+    listingMeta.scopeKey === scopeKey &&
+    listingMeta.audioTrackKey === mediaIdentity.audioTrackKey &&
+    listingMeta.hasMpvInfo &&
+    listingMeta.durationSec > 0 &&
+    listingMeta.firstFrameReady &&
+    listingMeta.resolutionSettled;
+
+  const subtitlesSettled = (subtitlePreflightSettled && !subtitleSearchActive) || subtitleSettleTimedOut;
+
+  useEffect(() => {
+    if (!desktopMpv || !bridgeReady || !keysLoaded || !resolutionSettled || !franchiseSettled) {
+      return;
+    }
+    if (!listingFreshForAuto) return;
+
+    const preferredTrack = selectPreferredCachedTrack(listing.tracks, true);
+    const hasExactCompleteCache = preferredTrack != null;
+    const hasResumablePartialCache = listing.tracks.some((t) => t.isPartial && t.matchesActiveKey);
+    const hasValidConfig = !isLive && mpvInfo?.isLive !== true && !missingKeyProvider && preflight.ok;
+    const preferredSubLangs = trackPreferences(
+      src,
+      settings,
+      readPlayerPrefs(src.meta.id),
+    ).subLangs;
+    const hasDialogueSubtitle = hasAvailableDialogueSubtitle(
+      snap.subtitleTracks,
+      preferredSubLangs,
+      listing.tracks,
+    );
+
+    const decision = evaluateAutomationDecision({
+      enabled: cfg.enabled,
+      desktopMpv,
+      isLive: isLive || mpvInfo?.isLive === true,
+      hasValidConfig,
+      durationSec: effectiveDuration,
+      preferCachedOnLoad: cfg.preferCachedOnLoad,
+      hasExactCompleteCache,
+      hasResumablePartialCache,
+      seriesMode,
+      sessionActive: sessionAutoActive,
+      globalAutoMode: cfg.autoMode,
+      isJobRunning: isRunning,
+      suppressedForCurrentPlay:
+        suppressedAutoAudioKeysRef.current.has(currentAudioScopeKey) ||
+        autoTriggeredAudioKeysRef.current.has(currentAudioScopeKey),
+      bypassDelay: immediateEvalAudioKey === currentAudioScopeKey,
+      delayElapsed,
+      subtitlesSettled,
+      hasDialogueSubtitle,
+      autoMaxDurationMinutes: cfg.autoMaxDurationMinutes,
+    });
+
+    if (decision.action === "load-cache") {
+      setLongVideoPrompt(null);
+      setAutoStatusText(null);
+      if (!preferredTrack) return;
+      const scopeAudioKey = `${scopeKey}|${mediaIdentity.audioTrackKey}|${preferredTrack.key}`;
+      const preferredUrl = aiSubtitleOriginalUrl(preferredTrack.key);
+      const alreadyInMpv = snap.subtitleTracks.some(
+        (t) => t.originalUrl === preferredUrl || t.url === preferredUrl,
+      );
+      if (
+        !cfg.preferCachedOnLoad &&
+        !alreadyInMpv &&
+        autoAppliedScopeAudioRef.current !== scopeAudioKey &&
+        bridgeRef.current?.canAutoSelectSubtitle?.() !== false
+      ) {
+        autoAppliedScopeAudioRef.current = scopeAudioKey;
+        selectTrack(preferredTrack.key, false, false);
+      }
+      return;
+    }
+
+    if (decision.action === "skip-subtitle-available") {
+      setLongVideoPrompt(null);
+      setAutoStatusText("Auto-AI skipped (subtitle available)");
+      return;
+    }
+
+    if (decision.action === "confirm-long-video") {
+      setLongVideoPrompt({
+        durationMinutes: decision.durationMinutes,
+        limitMinutes: decision.limitMinutes,
+        canResume: decision.canResume,
+      });
+      setAutoStatusText("Auto-AI paused (long video)");
+      return;
+    }
+
+    if (decision.action === "resume" || decision.action === "generate") {
+      setImmediateEvalAudioKey(null);
+      setLongVideoPrompt(null);
+      setAutoStatusText(null);
+      autoTriggeredAudioKeysRef.current.add(currentAudioScopeKey);
+      startGeneration(false);
+      return;
+    }
+
+    if (decision.action === "wait-delay" || decision.action === "wait-subtitles") {
+      setLongVideoPrompt(null);
+      return;
+    }
+
+    setLongVideoPrompt(null);
+    if (decision.reason !== "job-running" && decision.reason !== "suppressed") {
+      setAutoStatusText(null);
+    }
+  }, [
+    desktopMpv,
+    bridgeReady,
+    bridgeRef,
+    keysLoaded,
+    resolutionSettled,
+    franchiseSettled,
+    listingFreshForAuto,
+    listing.tracks,
+    isLive,
+    mpvInfo?.isLive,
+    missingKeyProvider,
+    preflight.ok,
+    src,
+    settings,
+    snap.subtitleTracks,
+    cfg.enabled,
+    cfg.preferCachedOnLoad,
+    cfg.autoMode,
+    cfg.autoMaxDurationMinutes,
+    effectiveDuration,
+    seriesMode,
+    sessionAutoActive,
+    isRunning,
+    currentAudioScopeKey,
+    immediateEvalAudioKey,
+    delayElapsed,
+    subtitlesSettled,
+    scopeKey,
+    mediaIdentity.audioTrackKey,
+    selectTrack,
+    startGeneration,
+  ]);
+
   const menuState = useMemo<AiSubtitlesMenuState>(() => {
     const tracks: AiSubtitlesMenuTrack[] = listing.tracks.map((t) => ({
       ...t,
@@ -1672,6 +2118,16 @@ export function useAiSubtitles(params: {
       activeAiTrackVisible,
       hasReadyTrack,
       canResumePartial,
+      seriesKey: seriesIdentity.canonicalKey,
+      seriesTitle: seriesIdentity.displayTitle,
+      seriesMode,
+      globalAutoMode: cfg.autoMode,
+      sessionAutoActive,
+      canUseSessionAuto,
+      effectiveAutoMode: effectiveAutomation.mode,
+      effectiveAutoSource: effectiveAutomation.source,
+      autoStatusText,
+      longVideoPrompt,
     };
   }, [
     cfg,
@@ -1690,6 +2146,15 @@ export function useAiSubtitles(params: {
     activeAiTrackVisible,
     hasReadyTrack,
     canResumePartial,
+    seriesIdentity.canonicalKey,
+    seriesIdentity.displayTitle,
+    seriesMode,
+    sessionAutoActive,
+    canUseSessionAuto,
+    effectiveAutomation.mode,
+    effectiveAutomation.source,
+    autoStatusText,
+    longVideoPrompt,
   ]);
 
   const actions = useMemo(
@@ -1701,6 +2166,10 @@ export function useAiSubtitles(params: {
       dismissError,
       toggleOrGenerate,
       setCueBreaks,
+      setSeriesMode,
+      setSessionAuto,
+      confirmLongVideo,
+      dismissLongVideo,
       openSaveFolder,
       openSettings,
       dismissReadyBanner: clearReadyBanner,
@@ -1712,6 +2181,10 @@ export function useAiSubtitles(params: {
       dismissError,
       toggleOrGenerate,
       setCueBreaks,
+      setSeriesMode,
+      setSessionAuto,
+      confirmLongVideo,
+      dismissLongVideo,
       openSaveFolder,
       openSettings,
       clearReadyBanner,

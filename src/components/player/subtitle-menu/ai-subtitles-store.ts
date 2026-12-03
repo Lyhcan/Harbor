@@ -1,10 +1,16 @@
 import { useSyncExternalStore } from "react";
+import type {
+  AiAutomationRuleSource,
+  AiEffectiveAutoMode,
+} from "@/lib/ai-subtitles/automation";
 import type { AiSubtitlesJobProgress, CachedTrackSummary } from "@/lib/ai-subtitles/client";
 import type {
+  AiSubtitlesAutoMode,
   AiSubtitlesCueBreaks,
   AiSubtitlesProgressStyle,
   AiSubtitlesProgressVisibility,
   AiSubtitlesProvider,
+  AiSubtitlesSeriesMode,
 } from "@/lib/ai-subtitles/settings";
 import type { TrackInfo } from "@/lib/player/bridge";
 
@@ -62,6 +68,20 @@ export type AiSubtitlesMenuState = {
   activeAiTrackVisible: boolean;
   hasReadyTrack: boolean;
   canResumePartial: boolean;
+  seriesKey: string | null;
+  seriesTitle: string | null;
+  seriesMode: AiSubtitlesSeriesMode;
+  globalAutoMode: AiSubtitlesAutoMode;
+  sessionAutoActive: boolean;
+  canUseSessionAuto: boolean;
+  effectiveAutoMode: AiEffectiveAutoMode;
+  effectiveAutoSource: AiAutomationRuleSource;
+  autoStatusText: string | null;
+  longVideoPrompt: {
+    durationMinutes: number;
+    limitMinutes: number;
+    canResume: boolean;
+  } | null;
 };
 
 export type AiSubtitlesToggleOutcome = "started" | "toggled-on" | "toggled-off" | "busy" | "blocked";
@@ -74,6 +94,10 @@ export type AiSubtitlesActions = {
   dismissError: () => void;
   toggleOrGenerate: () => AiSubtitlesToggleOutcome;
   setCueBreaks: (mode: AiSubtitlesCueBreaks) => void;
+  setSeriesMode: (mode: AiSubtitlesSeriesMode) => void;
+  setSessionAuto: (enabled: boolean) => void;
+  confirmLongVideo: () => void;
+  dismissLongVideo: () => void;
   openSaveFolder: () => void;
   openSettings: () => void;
   dismissReadyBanner: () => void;
