@@ -50,6 +50,7 @@ import { buildSeriesIdentity } from "@/lib/ai-subtitles/series-identity";
 import {
   reconcileSessionAutoForNavigation,
   registerLinkedSeriesKeys,
+  resolveBigPictureRouteNavigationTarget,
   useAiSubtitlesSessionAuto,
 } from "@/lib/ai-subtitles/session-auto";
 import { isLivePlaybackSrc } from "@/lib/player/live-src";
@@ -2429,6 +2430,7 @@ function NuvioMutationRetryRunner() {
 
 function AiSubtitlesSessionObserver() {
   const { player, picker, meta } = useView();
+  const bp = useBigPicture();
   const session = useAiSubtitlesSessionAuto();
 
   useEffect(() => {
@@ -2516,6 +2518,51 @@ function AiSubtitlesSessionObserver() {
         return;
       }
 
+      if (bp.active) {
+        const bpRoute = bp.stack[bp.stack.length - 1];
+        const target = resolveBigPictureRouteNavigationTarget(bpRoute);
+        if (target.action === "live") {
+          reconcileSessionAutoForNavigation({ kind: "meta", isLive: true });
+          return;
+        }
+        if (target.action === "detail") {
+          const syntheticSrc = {
+            meta: { id: target.metaId, type: "series" as const, name: "" },
+            url: "",
+            title: "",
+          };
+          const initial = buildSeriesIdentity({ src: syntheticSrc });
+          if (initial.candidateKeys.length > 1) {
+            registerLinkedSeriesKeys(initial.candidateKeys);
+          }
+          if (initial.animeFranchiseSeedId) {
+            const cachedRoot = franchiseRootSync(initial.animeFranchiseSeedId);
+            const root =
+              cachedRoot ?? (await franchiseRoot(initial.animeFranchiseSeedId).catch(() => null));
+            if (cancelled) return;
+            const resolved = buildSeriesIdentity({
+              src: syntheticSrc,
+              franchiseRootId: root,
+            });
+            if (resolved.candidateKeys.length > 1) {
+              registerLinkedSeriesKeys(resolved.candidateKeys);
+            }
+            reconcileSessionAutoForNavigation({
+              kind: "meta",
+              candidateKeys: resolved.candidateKeys,
+            });
+            return;
+          }
+          reconcileSessionAutoForNavigation({
+            kind: "meta",
+            candidateKeys: initial.candidateKeys,
+          });
+          return;
+        }
+        reconcileSessionAutoForNavigation({ kind: "other" });
+        return;
+      }
+
       if (meta) {
         const syntheticSrc = {
           meta,
@@ -2560,7 +2607,7 @@ function AiSubtitlesSessionObserver() {
     return () => {
       cancelled = true;
     };
-  }, [session, player, picker, meta]);
+  }, [session, player, picker, meta, bp]);
 
   return null;
 }

@@ -1,3 +1,4 @@
+import aiSubtitles from "./vi/ai-subtitles";
 import forkUpdates from "./vi/fork-updates";
 import seekSteps from "./vi/seek-steps";
 import subtitleLineHotkeys from "./vi/subtitle-line-hotkeys";
@@ -442,27 +443,7 @@ const vi: Record<string, string> = {
   ...wordAudioSources,
   ...dictionaryDownloads,
   ...forkUpdates,
-  Generation: "Tạo phụ đề",
-  "Subtitle generation": "Tạo phụ đề AI",
-  "AI transcription provider": "Nhà cung cấp chuyển giọng nói AI",
-  "Generated subtitle layout": "Bố cục phụ đề đã tạo",
-  "Audio & delivery": "Âm thanh & phân phối",
-  "Save folder & cache": "Thư mục lưu & bộ nhớ đệm",
-  "Maximum time to wait for a single transcription request (10–600 seconds). Timeouts are never retried automatically.":
-    "Thời gian chờ tối đa cho một yêu cầu phiên âm (10–600 giây). Hết thời gian chờ sẽ không bao giờ tự động thử lại.",
-  "Auto-retry on rate limit (HTTP 429)": "Tự động thử lại khi bị giới hạn tốc độ (HTTP 429)",
-  "Automatically wait and retry only when the provider replies with HTTP 429 (rate limit). Never retries auth errors, timeouts, or network failures.":
-    "Chỉ tự động chờ và thử lại khi nhà cung cấp trả về HTTP 429 (giới hạn tốc độ). Không bao giờ thử lại lỗi xác thực, hết thời gian chờ hoặc lỗi mạng.",
-  "Retry delay (seconds)": "Độ trễ thử lại (giây)",
-  "Default wait before retrying after HTTP 429 when the provider does not send a Retry-After time (5–300 seconds). Waits over 5 minutes stop immediately and keep partial progress.":
-    "Thời gian chờ mặc định trước khi thử lại sau HTTP 429 khi nhà cung cấp không gửi thời gian Retry-After (5–300 giây). Thời gian chờ trên 5 phút sẽ dừng ngay và giữ tiến độ một phần.",
-  "Max retries per part": "Số lần thử lại tối đa mỗi phần",
-  "Maximum automatic retries per audio part on HTTP 429 before stopping and saving partial progress (1–10).":
-    "Số lần tự động thử lại tối đa cho mỗi phần âm thanh khi gặp HTTP 429 trước khi dừng và lưu tiến độ một phần (1–10).",
-  "Rate limited — retrying part {current}/{total} in {seconds}s…":
-    "Bị giới hạn tốc độ — thử lại phần {current}/{total} sau {seconds}giây…",
-  "Rate limited — retrying in {seconds}s…":
-    "Bị giới hạn tốc độ — thử lại sau {seconds}giây…",
+  ...aiSubtitles,
 };
 
 export default vi;

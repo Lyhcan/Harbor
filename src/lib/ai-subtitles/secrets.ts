@@ -28,7 +28,11 @@ export function aiSubtitlesSecretKeyFor(provider: AiSubtitlesProvider): string {
 }
 
 export async function loadAiSubtitlesApiKeys(): Promise<AiSubtitlesKeyMap> {
-  await loadSecrets();
+  try {
+    await loadSecrets();
+  } catch {
+    return { ...EMPTY_AI_SUBTITLES_KEYS };
+  }
   if (!isVaultAvailable()) return { ...EMPTY_AI_SUBTITLES_KEYS };
   return {
     openrouter: getVaultSecret(AI_SUBTITLES_SECRET_KEYS.openrouter)?.trim() ?? "",

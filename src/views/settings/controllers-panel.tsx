@@ -127,6 +127,18 @@ export function ControllersPanel() {
           >
             <MapGroup heading={t("Browsing")} rows={BROWSE_MAP} />
             <MapGroup heading={t("In the player")} rows={PLAYER_MAP} />
+            <div className="flex items-start gap-2.5 rounded-[10px] bg-elevated px-4 py-3">
+              <Gamepad2
+                size={18}
+                strokeWidth={1.9}
+                className="mt-[3px] shrink-0 text-ink-subtle"
+              />
+              <p className={`max-w-[66ch] ${ROW_DESC}`}>
+                {t(
+                  "You can bind extra player actions (such as Generate / toggle AI subtitles and Regenerate AI subtitles) or button combinations under Hotkeys.",
+                )}
+              </p>
+            </div>
           </Section>
 
           <Section

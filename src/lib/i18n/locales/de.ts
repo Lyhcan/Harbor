@@ -1,3 +1,4 @@
+import aiSubtitles from "./de/ai-subtitles";
 import forkUpdates from "./de/fork-updates";
 import seekSteps from "./de/seek-steps";
 import subtitleLineHotkeys from "./de/subtitle-line-hotkeys";
@@ -447,27 +448,7 @@ const de: Record<string, string> = {
   ...wordAudioSources,
   ...dictionaryDownloads,
   ...forkUpdates,
-  Generation: "Erzeugung",
-  "Subtitle generation": "Untertitelerzeugung",
-  "AI transcription provider": "KI-Transkriptionsanbieter",
-  "Generated subtitle layout": "Layout erzeugter Untertitel",
-  "Audio & delivery": "Audio & Auslieferung",
-  "Save folder & cache": "Speicherordner & Cache",
-  "Maximum time to wait for a single transcription request (10–600 seconds). Timeouts are never retried automatically.":
-    "Maximale Wartezeit für eine einzelne Transkriptionsanfrage (10–600 Sekunden). Timeouts werden niemals automatisch wiederholt.",
-  "Auto-retry on rate limit (HTTP 429)": "Automatisch wiederholen bei Rate-Limit (HTTP 429)",
-  "Automatically wait and retry only when the provider replies with HTTP 429 (rate limit). Never retries auth errors, timeouts, or network failures.":
-    "Wartet und wiederholt automatisch nur, wenn der Anbieter mit HTTP 429 (Rate-Limit) antwortet. Wiederholt niemals Authentifizierungsfehler, Timeouts oder Netzwerkfehler.",
-  "Retry delay (seconds)": "Wartezeit vor Wiederholung (Sekunden)",
-  "Default wait before retrying after HTTP 429 when the provider does not send a Retry-After time (5–300 seconds). Waits over 5 minutes stop immediately and keep partial progress.":
-    "Standardwartezeit vor der Wiederholung nach HTTP 429, wenn der Anbieter keine Retry-After-Zeit angibt (5–300 Sekunden). Wartezeiten über 5 Minuten stoppen sofort und behalten den Teilfortschritt.",
-  "Max retries per part": "Maximale Wiederholungen pro Teil",
-  "Maximum automatic retries per audio part on HTTP 429 before stopping and saving partial progress (1–10).":
-    "Maximale automatische Wiederholungen pro Audioteil bei HTTP 429, bevor gestoppt und der Teilfortschritt gespeichert wird (1–10).",
-  "Rate limited — retrying part {current}/{total} in {seconds}s…":
-    "Rate-Limit erreicht — neuer Versuch für Teil {current}/{total} in {seconds}s…",
-  "Rate limited — retrying in {seconds}s…":
-    "Rate-Limit erreicht — neuer Versuch in {seconds}s…",
+  ...aiSubtitles,
 };
 
 export default de;

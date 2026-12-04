@@ -1,4 +1,6 @@
 import { useCallback, useState } from "react";
+import { getAiSubtitlesConfig } from "@/lib/ai-subtitles/client";
+import { sanitizeAiSubtitlesSettings, type AiSubtitlesAutoMode } from "@/lib/ai-subtitles/settings";
 import { setUiLanguage, type UiLanguage } from "@/lib/i18n";
 import { useSettings, type StreamingService } from "@/lib/settings";
 import { declineSportsConsent, resetSportsConsent } from "@/lib/sports/consent";
@@ -65,6 +67,23 @@ export function useBpSettingsWriter(): BpSettingsWriter {
         });
         return;
       }
+      if (id === "aiSubtitlesEnabled") {
+        const current = getAiSubtitlesConfig(settings);
+        update({
+          aiSubtitles: sanitizeAiSubtitlesSettings({ ...current, enabled: on }),
+        });
+        return;
+      }
+      if (id === "aiAutoMode") {
+        const current = getAiSubtitlesConfig(settings);
+        update({
+          aiSubtitles: sanitizeAiSubtitlesSettings({
+            ...current,
+            autoMode: value as AiSubtitlesAutoMode,
+          }),
+        });
+        return;
+      }
       if (id === "engine") {
         update({ playerEngine: value as Settings["playerEngine"] });
         return;
@@ -122,7 +141,7 @@ export function useBpSettingsWriter(): BpSettingsWriter {
       }
       if (id === "autoStart") update({ bigPictureAutoStart: on });
     },
-    [settings.preferredSubLangs, toggleStreaming, update],
+    [settings, toggleStreaming, update],
   );
 
   const auditionSound = useCallback((value: string) => {

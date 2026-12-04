@@ -242,7 +242,8 @@ export async function clearAiSubtitlesCache(
   });
 }
 
-export async function getAiSubtitlesActiveMediaInfo(): Promise<ActiveMpvMediaInfo> {
+export async function getAiSubtitlesActiveMediaInfo(): Promise<ActiveMpvMediaInfo | null> {
+  if (!aiSubtitlesAvailable()) return null;
   return invoke<ActiveMpvMediaInfo>("ai_subtitles_active_media_info");
 }
 
@@ -250,6 +251,9 @@ export async function listAiSubtitlesForMedia(
   config: AiSubtitlesSettings,
   identity: AiSubtitlesMediaIdentityInput,
 ): Promise<AiSubtitlesMediaCacheListing> {
+  if (!aiSubtitlesAvailable()) {
+    return { activeCacheKey: null, tracks: [] };
+  }
   return invoke<AiSubtitlesMediaCacheListing>("ai_subtitles_list_for_media", {
     config: sanitizeAiSubtitlesSettings(config),
     identity,
@@ -317,12 +321,14 @@ export async function startAiSubtitlesJob(params: {
 }
 
 export async function cancelAiSubtitlesJob(scopeKey?: string): Promise<void> {
+  if (!aiSubtitlesAvailable()) return;
   await invoke("ai_subtitles_cancel_job", {
     scopeKey: scopeKey ?? null,
   }).catch(() => {});
 }
 
 export async function openAiSubtitlesSaveFolder(config: AiSubtitlesSettings): Promise<void> {
+  if (!aiSubtitlesAvailable()) return;
   await invoke("ai_subtitles_open_save_folder", {
     config: sanitizeAiSubtitlesSettings(config),
   });
@@ -331,6 +337,9 @@ export async function openAiSubtitlesSaveFolder(config: AiSubtitlesSettings): Pr
 export function listenAiSubtitlesProgress(
   handler: (progress: AiSubtitlesJobProgress) => void,
 ): Promise<UnlistenFn> {
+  if (!aiSubtitlesAvailable()) {
+    return Promise.resolve(() => {});
+  }
   return listen<AiSubtitlesJobProgress>("ai-subtitles://progress", (event) => {
     handler(event.payload);
   });
@@ -339,6 +348,9 @@ export function listenAiSubtitlesProgress(
 export function listenAiSubtitlesPartialReady(
   handler: (event: AiSubtitlesPartialReadyEvent) => void,
 ): Promise<UnlistenFn> {
+  if (!aiSubtitlesAvailable()) {
+    return Promise.resolve(() => {});
+  }
   return listen<AiSubtitlesPartialReadyEvent>("ai-subtitles://partial-ready", (event) => {
     handler(event.payload);
   });

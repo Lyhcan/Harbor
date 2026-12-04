@@ -19,7 +19,9 @@ export function AiSubtitlesLongVideoPrompt({
     if (!visible || !actions) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        e.preventDefault();
         e.stopPropagation();
+        e.stopImmediatePropagation();
         actions.dismissLongVideo();
       }
     };
@@ -33,6 +35,7 @@ export function AiSubtitlesLongVideoPrompt({
 
   return (
     <div
+      data-ai-long-video-prompt="true"
       className={`pointer-events-none absolute end-5 z-30 transition-[top] duration-200 ${
         topRightOccupied ? "top-28" : "top-16"
       }`}
@@ -71,6 +74,9 @@ export function AiSubtitlesLongVideoPrompt({
         <div className="mt-2.5 flex flex-wrap items-center gap-2">
           <button
             type="button"
+            onKeyDown={(e) => {
+              if (e.key === " ") e.preventDefault();
+            }}
             onClick={(e) => {
               e.currentTarget.blur();
               e.stopPropagation();
@@ -83,6 +89,9 @@ export function AiSubtitlesLongVideoPrompt({
           </button>
           <button
             type="button"
+            onKeyDown={(e) => {
+              if (e.key === " ") e.preventDefault();
+            }}
             onClick={(e) => {
               e.currentTarget.blur();
               e.stopPropagation();

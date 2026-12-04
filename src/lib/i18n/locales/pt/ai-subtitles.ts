@@ -337,6 +337,12 @@ const aiSubtitles: Record<string, string> = {
   "Saved override": "Regra salva",
   "Mode for {title}": "Modo para {title}",
   Never: "Nunca",
+  "Auto-generate": "Geração automática",
+  "Auto-generate AI subtitles": "Gerar legendas por IA automaticamente",
+  "Automatic modes spend API credits. Manage API keys in desktop Settings.":
+    "Modos automáticos consomem créditos de API. Gerencie as chaves de API nas Configurações do desktop.",
+  "You can bind extra player actions (such as Generate / toggle AI subtitles and Regenerate AI subtitles) or button combinations under Hotkeys.":
+    "Você pode vincular ações extras do player (como Gerar / alternar legendas por IA e Regenerar legendas por IA) ou combinações de botões em Hotkeys.",
 };
 
 export default aiSubtitles;

@@ -1,3 +1,4 @@
+import aiSubtitles from "./ar/ai-subtitles";
 import forkUpdates from "./ar/fork-updates";
 import seekSteps from "./ar/seek-steps";
 import subtitleLineHotkeys from "./ar/subtitle-line-hotkeys";
@@ -446,27 +447,7 @@ const ar: Record<string, string> = {
   ...wordAudioSources,
   ...dictionaryDownloads,
   ...forkUpdates,
-  Generation: "التوليد",
-  "Subtitle generation": "توليد الترجمة",
-  "AI transcription provider": "مزود النسخ بالذكاء الاصطناعي",
-  "Generated subtitle layout": "تخطيط الترجمة المولدة",
-  "Audio & delivery": "الصوت والتسليم",
-  "Save folder & cache": "مجلد الحفظ والذاكرة المؤقتة",
-  "Maximum time to wait for a single transcription request (10–600 seconds). Timeouts are never retried automatically.":
-    "الحد الأقصى للانتظار لطلب نسخ واحد (10–600 ثانية). لا تتم إعادة محاولة انتهاء المهلة تلقائياً أبداً.",
-  "Auto-retry on rate limit (HTTP 429)": "إعادة المحاولة تلقائياً عند حد المعدل (HTTP 429)",
-  "Automatically wait and retry only when the provider replies with HTTP 429 (rate limit). Never retries auth errors, timeouts, or network failures.":
-    "الانتظار وإعادة المحاولة تلقائياً فقط عندما يرد المزود برمز HTTP 429 (حد المعدل). لا يعيد أبداً محاولة أخطاء المصادقة أو انتهاء المهلة أو فشل الشبكة.",
-  "Retry delay (seconds)": "مهلة إعادة المحاولة (بالثواني)",
-  "Default wait before retrying after HTTP 429 when the provider does not send a Retry-After time (5–300 seconds). Waits over 5 minutes stop immediately and keep partial progress.":
-    "الانتظار الافتراضي قبل إعادة المحاولة بعد HTTP 429 عندما لا يرسل المزود وقت Retry-After (5–300 ثانية). تتوقف فترات الانتظار التي تتجاوز 5 دقائق فوراً مع حفظ التقدم الجزئي.",
-  "Max retries per part": "الحد الأقصى لإعادة المحاولة لكل جزء",
-  "Maximum automatic retries per audio part on HTTP 429 before stopping and saving partial progress (1–10).":
-    "الحد الأقصى لإعادات المحاولة التلقائية لكل جزء صوتي عند HTTP 429 قبل التوقف وحفظ التقدم الجزئي (1–10).",
-  "Rate limited — retrying part {current}/{total} in {seconds}s…":
-    "تم الوصول لحد المعدل — إعادة محاولة الجزء {current}/{total} خلال {seconds}ث…",
-  "Rate limited — retrying in {seconds}s…":
-    "تم الوصول لحد المعدل — إعادة المحاولة خلال {seconds}ث…",
+  ...aiSubtitles,
 };
 
 export default ar;

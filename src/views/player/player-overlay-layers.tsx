@@ -257,6 +257,7 @@ export const PlayerOverlayLayers = memo(function PlayerOverlayLayers(p: PlayerOv
         snap={p.snap}
         engine={p.engine}
         pipMode={p.pipMode}
+        tenFoot={p.tenFoot}
         subShowInPip={p.subShowInPip}
         subAssNative={p.subAssNative}
         showStats={p.showStats}

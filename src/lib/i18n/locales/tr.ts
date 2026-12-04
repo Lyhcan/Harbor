@@ -1,3 +1,4 @@
+import aiSubtitles from "./tr/ai-subtitles";
 import forkUpdates from "./tr/fork-updates";
 import seekSteps from "./tr/seek-steps";
 import subtitleLineHotkeys from "./tr/subtitle-line-hotkeys";
@@ -402,27 +403,7 @@ const tr: Record<string, string> = {
   ...wordAudioSources,
   ...dictionaryDownloads,
   ...forkUpdates,
-  Generation: "Oluşturma",
-  "Subtitle generation": "Altyazı oluşturma",
-  "AI transcription provider": "Yapay zekâ transkripsiyon sağlayıcısı",
-  "Generated subtitle layout": "Oluşturulan altyazı düzeni",
-  "Audio & delivery": "Ses ve aktarım",
-  "Save folder & cache": "Kayıt klasörü ve önbellek",
-  "Maximum time to wait for a single transcription request (10–600 seconds). Timeouts are never retried automatically.":
-    "Tek bir deşifre isteği için azami bekleme süresi (10–600 saniye). Zaman aşımları hiçbir zaman otomatik olarak yinelenmez.",
-  "Auto-retry on rate limit (HTTP 429)": "Hız sınırında otomatik yeniden dene (HTTP 429)",
-  "Automatically wait and retry only when the provider replies with HTTP 429 (rate limit). Never retries auth errors, timeouts, or network failures.":
-    "Yalnızca sağlayıcı HTTP 429 (hız sınırı) yanıtı verdiğinde otomatik olarak bekler ve yeniden dener. Kimlik doğrulama hatalarını, zaman aşımlarını veya ağ hatalarını asla yinelemez.",
-  "Retry delay (seconds)": "Yeniden deneme gecikmesi (saniye)",
-  "Default wait before retrying after HTTP 429 when the provider does not send a Retry-After time (5–300 seconds). Waits over 5 minutes stop immediately and keep partial progress.":
-    "Sağlayıcı Retry-After süresi göndermediğinde HTTP 429 sonrası yeniden denemeden önce varsayılan bekleme süresi (5–300 saniye). 5 dakikayı aşan beklemeler hemen durur ve kısmi ilerlemeyi korur.",
-  "Max retries per part": "Parça başına azami deneme",
-  "Maximum automatic retries per audio part on HTTP 429 before stopping and saving partial progress (1–10).":
-    "Durdurup kısmi ilerlemeyi kaydetmeden önce HTTP 429 durumunda ses parçası başına azami otomatik yeniden deneme sayısı (1–10).",
-  "Rate limited — retrying part {current}/{total} in {seconds}s…":
-    "Hız sınırına ulaşıldı — {current}/{total} parçası {seconds}sn içinde yeniden deneniyor…",
-  "Rate limited — retrying in {seconds}s…":
-    "Hız sınırına ulaşıldı — {seconds}sn içinde yeniden deneniyor…",
+  ...aiSubtitles,
 };
 
 export default tr;

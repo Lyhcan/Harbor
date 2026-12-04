@@ -1,4 +1,5 @@
 import { LANGUAGES } from "@/lib/i18n";
+import { aiSubtitlesAvailable, getAiSubtitlesConfig } from "@/lib/ai-subtitles/client";
 import { SERVICES } from "@/lib/providers/streaming";
 import type { StreamingService } from "@/lib/settings";
 import type { Settings } from "@/lib/settings/types";
@@ -200,6 +201,7 @@ export function bpSettingsControls(
   }
 
   if (id === "subtitles") {
+    const aiCfg = getAiSubtitlesConfig(s);
     return [
       {
         kind: "multi",
@@ -216,6 +218,32 @@ export function bpSettingsControls(
         letter: true,
         options: SUB_SIZES.map((v) => ({ value: v, label: `${v}px` })),
       },
+      ...(aiSubtitlesAvailable()
+        ? ([
+            {
+              kind: "options",
+              id: "aiSubtitlesEnabled",
+              label: t("AI subtitles"),
+              value: boolValue(aiCfg.enabled),
+              options: onOff(t),
+            },
+            ...(aiCfg.enabled
+              ? ([
+                  {
+                    kind: "options",
+                    id: "aiAutoMode",
+                    label: t("Auto-generate AI subtitles"),
+                    value: aiCfg.autoMode,
+                    options: [
+                      { value: "off", label: t("Off") },
+                      { value: "missing", label: t("When missing") },
+                      { value: "always", label: t("Always") },
+                    ],
+                  },
+                ] satisfies BpControl[])
+              : []),
+          ] satisfies BpControl[])
+        : []),
     ];
   }
 

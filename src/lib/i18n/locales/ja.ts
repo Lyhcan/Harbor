@@ -1,3 +1,4 @@
+import aiSubtitles from "./ja/ai-subtitles";
 import forkUpdates from "./ja/fork-updates";
 import seekSteps from "./ja/seek-steps";
 import subtitleLineHotkeys from "./ja/subtitle-line-hotkeys";
@@ -442,27 +443,7 @@ const ja: Record<string, string> = {
   ...wordAudioSources,
   ...dictionaryDownloads,
   ...forkUpdates,
-  Generation: "生成",
-  "Subtitle generation": "字幕生成",
-  "AI transcription provider": "AI文字起こしプロバイダー",
-  "Generated subtitle layout": "生成字幕のレイアウト",
-  "Audio & delivery": "音声と配信",
-  "Save folder & cache": "保存先フォルダーとキャッシュ",
-  "Maximum time to wait for a single transcription request (10–600 seconds). Timeouts are never retried automatically.":
-    "1回の文字起こしリクエストの最大待機時間（10〜600秒）。タイムアウト時は自動的に再試行されません。",
-  "Auto-retry on rate limit (HTTP 429)": "レート制限時に自動再試行 (HTTP 429)",
-  "Automatically wait and retry only when the provider replies with HTTP 429 (rate limit). Never retries auth errors, timeouts, or network failures.":
-    "プロバイダーが HTTP 429（レート制限）を返した場合のみ自動的に待機して再試行します。認証エラー、タイムアウト、ネットワーク障害では再試行しません。",
-  "Retry delay (seconds)": "再試行までの待機時間（秒）",
-  "Default wait before retrying after HTTP 429 when the provider does not send a Retry-After time (5–300 seconds). Waits over 5 minutes stop immediately and keep partial progress.":
-    "プロバイダーが Retry-After を返さない場合の HTTP 429 後の既定待機時間（5〜300秒）。5分を超える待機は即座に停止し、途中経過を保持します。",
-  "Max retries per part": "パートごとの最大再試行回数",
-  "Maximum automatic retries per audio part on HTTP 429 before stopping and saving partial progress (1–10).":
-    "HTTP 429 時に停止して途中経過を保存するまでの、音声パートごとの最大自動再試行回数（1〜10）。",
-  "Rate limited — retrying part {current}/{total} in {seconds}s…":
-    "レート制限中 — パート {current}/{total} を {seconds}秒後に再試行…",
-  "Rate limited — retrying in {seconds}s…":
-    "レート制限中 — {seconds}秒後に再試行…",
+  ...aiSubtitles,
 };
 
 export default ja;

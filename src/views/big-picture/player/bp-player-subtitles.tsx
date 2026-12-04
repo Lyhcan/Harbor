@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { Flag } from "@/components/flag";
 import { isAppliedAutoSync, useAutoSyncHandle } from "@/components/player/autosync/autosync-store";
+import { isAiSubtitleTrack } from "@/components/player/subtitle-menu/ai-subtitles-store";
 import { pickBestMatch } from "@/components/player/subtitle-menu/best-match";
 import { useSubtitleContext } from "@/components/player/subtitle-menu/subtitle-context-store";
 import { useSubtitleSearch } from "@/components/player/subtitle-menu/subtitle-search-store";
@@ -26,6 +27,7 @@ import { filterTracksByPreferredLanguage } from "@/lib/subtitles/language";
 import { subtitleTrackLanguageLabel } from "@/lib/subtitles/track-label";
 import { setBpFocus } from "../bp-focus-core";
 import { useBpT } from "../bp-i18n";
+import { BpSubtitleAiSection } from "./bp-subtitle-ai";
 import { BpSubtitleFind, type BpSubtitleTarget } from "./bp-subtitle-find";
 import {
   Chip,
@@ -80,7 +82,11 @@ export function BpPlayerSubtitles(props: BpPlayerSubtitlesProps) {
   const langTracks = useMemo(() => {
     const keep = new Set(filterTracksByPreferredLanguage(tracks, preferred));
     for (const track of tracks) {
-      if (hasImportedSubTitle(track.title) || importedTitles.has(track.title ?? ""))
+      if (
+        hasImportedSubTitle(track.title) ||
+        importedTitles.has(track.title ?? "") ||
+        isAiSubtitleTrack(track)
+      )
         keep.add(track);
       if (track.id === selectedId || track.secondary) keep.add(track);
     }
@@ -211,6 +217,11 @@ export function BpPlayerSubtitles(props: BpPlayerSubtitlesProps) {
                   )}
                 </p>
               )}
+              <BpSubtitleAiSection
+                tracks={tracks}
+                selectedId={selectedId}
+                secondaryId={secondary?.id ?? null}
+              />
               <Row>
                 <span className={LABEL}>{t("Languages")}</span>
                 <Chip

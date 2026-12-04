@@ -1,3 +1,4 @@
+import aiSubtitles from "./ko/ai-subtitles";
 import forkUpdates from "./ko/fork-updates";
 import seekSteps from "./ko/seek-steps";
 import subtitleLineHotkeys from "./ko/subtitle-line-hotkeys";
@@ -401,27 +402,7 @@ const ko: Record<string, string> = {
   ...wordAudioSources,
   ...dictionaryDownloads,
   ...forkUpdates,
-  Generation: "생성",
-  "Subtitle generation": "자막 생성",
-  "AI transcription provider": "AI 전사 제공업체",
-  "Generated subtitle layout": "생성된 자막 레이아웃",
-  "Audio & delivery": "오디오 및 전달",
-  "Save folder & cache": "저장 폴더 및 캐시",
-  "Maximum time to wait for a single transcription request (10–600 seconds). Timeouts are never retried automatically.":
-    "단일 전사 요청의 최대 대기 시간입니다(10–600초). 시간 초과는 자동으로 다시 시도하지 않습니다.",
-  "Auto-retry on rate limit (HTTP 429)": "속도 제한 시 자동 재시도 (HTTP 429)",
-  "Automatically wait and retry only when the provider replies with HTTP 429 (rate limit). Never retries auth errors, timeouts, or network failures.":
-    "공급자가 HTTP 429(속도 제한)를 반환할 때만 자동으로 대기 후 다시 시도합니다. 인증 오류, 시간 초과 또는 네트워크 오류는 절대 재시도하지 않습니다.",
-  "Retry delay (seconds)": "재시도 대기 시간 (초)",
-  "Default wait before retrying after HTTP 429 when the provider does not send a Retry-After time (5–300 seconds). Waits over 5 minutes stop immediately and keep partial progress.":
-    "공급자가 Retry-After 시간을 보내지 않을 때 HTTP 429 후 다시 시도하기 전 기본 대기 시간입니다(5–300초). 5분을 초과하는 대기는 즉시 중단하고 부분 진행 상황을 유지합니다.",
-  "Max retries per part": "파트별 최대 재시도 횟수",
-  "Maximum automatic retries per audio part on HTTP 429 before stopping and saving partial progress (1–10).":
-    "중단하고 부분 진행 상황을 저장하기 전 HTTP 429 시 오디오 파트당 최대 자동 재시도 횟수입니다(1–10).",
-  "Rate limited — retrying part {current}/{total} in {seconds}s…":
-    "요청 제한됨 — {seconds}초 후 파트 {current}/{total} 재시도…",
-  "Rate limited — retrying in {seconds}s…":
-    "요청 제한됨 — {seconds}초 후 재시도…",
+  ...aiSubtitles,
 };
 
 export default ko;

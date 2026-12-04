@@ -1,3 +1,4 @@
+import aiSubtitles from "./ru/ai-subtitles";
 import forkUpdates from "./ru/fork-updates";
 import seekSteps from "./ru/seek-steps";
 import subtitleLineHotkeys from "./ru/subtitle-line-hotkeys";
@@ -456,27 +457,7 @@ const ru: Record<string, string> = {
   ...wordAudioSources,
   ...dictionaryDownloads,
   ...forkUpdates,
-  Generation: "Генерация",
-  "Subtitle generation": "Генерация субтитров",
-  "AI transcription provider": "Провайдер ИИ-транскрибации",
-  "Generated subtitle layout": "Оформление сгенерированных субтитров",
-  "Audio & delivery": "Аудио и доставка",
-  "Save folder & cache": "Папка сохранения и кэш",
-  "Maximum time to wait for a single transcription request (10–600 seconds). Timeouts are never retried automatically.":
-    "Максимальное время ожидания одного запроса расшифровки (10–600 секунд). Истечения времени ожидания никогда не повторяются автоматически.",
-  "Auto-retry on rate limit (HTTP 429)": "Автоповтор при ограничении частоты (HTTP 429)",
-  "Automatically wait and retry only when the provider replies with HTTP 429 (rate limit). Never retries auth errors, timeouts, or network failures.":
-    "Автоматически ждёт и повторяет запрос только при ответе HTTP 429 (ограничение частоты). Никогда не повторяет ошибки авторизации, таймауты или сбои сети.",
-  "Retry delay (seconds)": "Задержка повтора (секунды)",
-  "Default wait before retrying after HTTP 429 when the provider does not send a Retry-After time (5–300 seconds). Waits over 5 minutes stop immediately and keep partial progress.":
-    "Ожидание по умолчанию перед повтором после HTTP 429, если провайдер не указал Retry-After (5–300 секунд). Ожидание дольше 5 минут немедленно останавливается с сохранением частичного прогресса.",
-  "Max retries per part": "Макс. повторов на часть",
-  "Maximum automatic retries per audio part on HTTP 429 before stopping and saving partial progress (1–10).":
-    "Максимум автоматических повторов для одной части аудио при HTTP 429 до остановки и сохранения частичного прогресса (1–10).",
-  "Rate limited — retrying part {current}/{total} in {seconds}s…":
-    "Ограничение запросов — повтор части {current}/{total} через {seconds}с…",
-  "Rate limited — retrying in {seconds}s…":
-    "Ограничение запросов — повтор через {seconds}с…",
+  ...aiSubtitles,
 };
 
 export default ru;

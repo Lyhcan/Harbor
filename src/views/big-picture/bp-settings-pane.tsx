@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { flagSrc } from "@/components/flag";
 import { ServiceLogo } from "@/components/service-logo";
+import { aiSubtitlesAvailable, getAiSubtitlesConfig } from "@/lib/ai-subtitles/client";
 import { LANGUAGES } from "@/lib/i18n";
 import type { StreamingService } from "@/lib/settings";
 import type { Settings } from "@/lib/settings/types";
@@ -95,6 +96,8 @@ function PicturePreview({ overscan, t }: { overscan: number; t: BpT }) {
 
 function SubtitlePreview({ s, t }: { s: Settings; t: BpT }) {
   const marks = s.preferredSubLangs.map(flagSrc).filter((v): v is string => v !== null);
+  const aiAvailable = aiSubtitlesAvailable();
+  const aiCfg = aiAvailable ? getAiSubtitlesConfig(s) : null;
   return (
     <>
       <Screen>
@@ -141,6 +144,32 @@ function SubtitlePreview({ s, t }: { s: Settings; t: BpT }) {
               )}
             </span>
           ))}
+        </div>
+      )}
+      {aiCfg && (
+        <div className="flex flex-col gap-[clamp(6px,0.8vh,12px)] pt-[clamp(4px,0.6vh,8px)]">
+          <Lines
+            rows={[
+              [t("AI subtitles"), t(aiCfg.enabled ? "On" : "Off")],
+              ...(aiCfg.enabled
+                ? ([
+                    [
+                      t("Auto-generate AI subtitles"),
+                      t(
+                        aiCfg.autoMode === "always"
+                          ? "Always"
+                          : aiCfg.autoMode === "missing"
+                            ? "When missing"
+                            : "Off",
+                      ),
+                    ],
+                  ] as Array<[string, string]>)
+                : []),
+            ]}
+          />
+          <p className="text-[clamp(11.5px,1.5vh,16px)] font-medium leading-snug text-ink-subtle">
+            {t("Automatic modes spend API credits. Manage API keys in desktop Settings.")}
+          </p>
         </div>
       )}
     </>

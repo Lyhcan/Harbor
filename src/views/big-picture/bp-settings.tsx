@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { getAiSubtitlesConfig } from "@/lib/ai-subtitles/client";
 import { exitBigPicture, goBigPictureTab } from "@/lib/big-picture";
 import { usePlaylists } from "@/lib/iptv/playlists-store";
 import {
@@ -11,6 +12,7 @@ import { SFX } from "@/lib/sfx";
 import { useBpT } from "./bp-i18n";
 import { pushBpBack } from "./bp-back";
 import { setBpFocus } from "./use-bp-focus";
+import { BpConfirm } from "./bp-confirm";
 import { BpConnect } from "./bp-connect";
 import { BpLiveSetup } from "./bp-live-setup";
 import { useBpOnboardFacts } from "./onboarding/use-bp-onboard-facts";
@@ -52,6 +54,7 @@ export function BpSettings() {
   const [pane, setPane] = useState<Pane>("root");
   const [depth, setDepth] = useState(1);
   const [active, setActive] = useState(0);
+  const [pendingAiAutoMode, setPendingAiAutoMode] = useState<"missing" | "always" | null>(null);
   const colRef = useRef<HTMLDivElement | null>(null);
   const activeRef = useRef(0);
   activeRef.current = active;
@@ -168,7 +171,17 @@ export function BpSettings() {
                     letter={control.letter}
                     columns={control.columns}
                     autofocus={i === 0}
-                    onPick={(v) => commit(control.id, v)}
+                    onPick={(v) => {
+                      if (
+                        control.id === "aiAutoMode" &&
+                        (v === "missing" || v === "always") &&
+                        v !== getAiSubtitlesConfig(settings).autoMode
+                      ) {
+                        setPendingAiAutoMode(v);
+                        return;
+                      }
+                      commit(control.id, v);
+                    }}
                     onCellFocus={control.id === "sound" ? auditionSound : undefined}
                   />
                 );
@@ -227,6 +240,29 @@ export function BpSettings() {
         overscan={overscan}
         connected={connected}
       />
+
+      {pendingAiAutoMode !== null && (
+        <BpConfirm
+          title={t("Enable automatic AI subtitle generation?")}
+          body={
+            pendingAiAutoMode === "always"
+              ? t(
+                  "In Always mode, Harbor will request AI transcription even when subtitles already exist, which consumes API credits on every eligible video.",
+                )
+              : t(
+                  "In When missing mode, Harbor will request AI transcription whenever no matching subtitle is found, which consumes API credits automatically.",
+                )
+          }
+          cancelLabel={t("Cancel")}
+          confirmLabel={t("Enable automatic mode")}
+          onCancel={() => setPendingAiAutoMode(null)}
+          onConfirm={() => {
+            const next = pendingAiAutoMode;
+            setPendingAiAutoMode(null);
+            if (next) commit("aiAutoMode", next);
+          }}
+        />
+      )}
     </div>
   );
 }

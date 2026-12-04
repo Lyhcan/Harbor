@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import type { BigPictureRoute } from "@/lib/big-picture";
 
 export type AiSubtitlesSessionAutoState = {
   primaryKey: string;
@@ -152,6 +153,22 @@ export function useAiSubtitlesSessionAuto(): AiSubtitlesSessionAutoState | null 
     () => cachedSnapshot,
     () => null,
   );
+}
+
+export function resolveBigPictureRouteNavigationTarget(
+  route: BigPictureRoute | undefined,
+): { action: "live" } | { action: "detail"; metaId: string } | { action: "other" } {
+  if (!route) return { action: "other" };
+  if (route.kind === "live" || route.kind === "sports" || route.kind === "sports-event") {
+    return { action: "live" };
+  }
+  if (route.kind === "detail") {
+    if (route.metaId.startsWith("iptv:")) {
+      return { action: "live" };
+    }
+    return { action: "detail", metaId: route.metaId };
+  }
+  return { action: "other" };
 }
 
 export function resetSessionAutoForTests(): void {

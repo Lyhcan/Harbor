@@ -15,6 +15,10 @@ import { MEDIA_SERVER_QUALITIES } from "@/lib/media-server/quality";
 import { switchMediaServerQuality } from "@/lib/media-server/playback";
 import type { MediaServerQuality } from "@/lib/media-server/types";
 import { useBpT } from "@/views/big-picture/bp-i18n";
+import {
+  BpAiSubtitlesLongVideoPrompt,
+  BpAiSubtitlesPill,
+} from "@/views/big-picture/player/bp-ai-subtitles-overlays";
 import { BpConnecting } from "@/views/big-picture/player/bp-connecting";
 import { pushBpBack } from "@/views/big-picture/bp-back";
 import { BpLeaveConfirm } from "@/views/big-picture/player/bp-leave-confirm";
@@ -162,6 +166,7 @@ function BpTenFoot(props: BpTenFootProps) {
           than sitting beside panels the viewer could still drive behind it. */}
       <BpPlayerShell src={src} forcePanel={resuming ? RESUME_PANEL : null}>
         <BpPlayerSlot area="stage">
+          <BpAiSubtitlesPill />
           <SkipPillContainer
             tenFoot
             engine={engine}
@@ -274,6 +279,7 @@ function BpTenFoot(props: BpTenFootProps) {
         onShowingChange={props.onLoaderShowingChange}
       />
       <BpLeaveConfirm />
+      <BpAiSubtitlesLongVideoPrompt />
     </>
   );
 }

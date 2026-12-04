@@ -23,6 +23,7 @@ import {
 } from "./bindings";
 import { runPadAction } from "./dispatch";
 import { POINTER_YIELD_EVENT, pointerOnLookup, pointerShown } from "./pointer-target";
+import { readPlayerPadContext, resolvePlayerPadModalRouting } from "./routing";
 import { isGamepadCaptured } from "./capture";
 import { publishGamepads } from "./store";
 import { resetLiveGamepad, setLiveAxis, setLiveButton } from "./live";
@@ -213,11 +214,35 @@ export function useGamepad(): void {
         // While the pointer is on screen A is its click, as the mouse button
         // (gamepad-runner); the left stick hides it to hand A back.
         if (plain && button === "south" && !lookupMode() && pointerShown()) return;
+        const id = padAction(pad, "normal", chord);
+        const isDefault = plain && isDefaultPadBinding(pad, "normal", chord);
+        const modalDecision = resolvePlayerPadModalRouting({
+          button,
+          plain,
+          isDefault,
+          context: readPlayerPadContext(isBigPictureActive() && !desktopUiRef.current),
+        });
+        if (modalDecision.kind === "bp-dialog-arrow") {
+          window.dispatchEvent(new Event(CONTROLLER_ACTIVITY));
+          synthKey(NAV_ARROW[modalDecision.dir]);
+          return;
+        }
+        if (modalDecision.kind === "bp-dialog-select") {
+          window.dispatchEvent(new Event(CONTROLLER_ACTIVITY));
+          synthKey({ key: "Enter", code: "Enter" });
+          return;
+        }
+        if (modalDecision.kind === "bp-dialog-back") {
+          window.dispatchEvent(new Event(CONTROLLER_ACTIVITY));
+          synthKey({ key: "Escape", code: "Escape" });
+          return;
+        }
+        if (modalDecision.kind === "block") {
+          return;
+        }
         // The on-screen keyboard still takes the D-pad.
         const dir = NAV_BUTTON[button];
         if (plain && DPAD.has(button) && dir && keyboardNav(dir)) return;
-        const id = padAction(pad, "normal", chord);
-        const isDefault = plain && isDefaultPadBinding(pad, "normal", chord);
         // A button the user bound acts like a keyboard hotkey: it does its
         // job without bringing up the controls. So does the D-pad always, as
         // the arrow keys do.
@@ -227,7 +252,14 @@ export function useGamepad(): void {
         // With the controls up, A presses the focused control unless it was
         // rebound. The D-pad never moves around them; the left stick does.
         const navigates = button === "south" && (!id || isDefault);
-        if (!(plain && !lookupMode() && controlsUp() && navigates)) {
+        if (
+          !(
+            plain &&
+            !lookupMode() &&
+            (controlsUp() || modalDecision.allowPromptSelect) &&
+            navigates
+          )
+        ) {
           if (!id || HOTKEY_MAP[id].scope === "Word lookup") return;
           // Untouched defaults still press the key they always pressed, so
           // menus that listen for Escape or Space behave exactly as before.
