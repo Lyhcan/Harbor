@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { withTimeout } from "@/lib/progressive-rows";
+import { readCatalogPlaylistTracks } from "./catalog-playlist";
 import {
   invalidateMusicHealth,
   lanePool,
@@ -32,6 +33,11 @@ export function browseConnector(connector: string): Promise<MusicCatalogRow[]> {
   return invoke<MusicCatalogRow[]>("music_browse_connector", { connector });
 }
 
+/** Grouped rows for a source's own library surface (for example YouTube Music's saved items). */
+export function loadConnectorLibrary(connector: string): Promise<MusicCatalogRow[]> {
+  return invoke<MusicCatalogRow[]>("music_library_rows", { connector });
+}
+
 export function albumTracks(album: MusicAlbumRef): Promise<MusicTrack[]> {
   return invoke<MusicTrack[]>("music_album_tracks", { album });
 }
@@ -53,8 +59,25 @@ export function artistCatalog(
   return invoke<MusicCatalogPage>("music_artist_catalog", { artist, kind, cursor: cursor ?? null });
 }
 
-export function catalogPlaylistTracks(playlist: MusicPlaylistRef): Promise<MusicTrack[]> {
-  return invoke<MusicTrack[]>("music_catalog_playlist_tracks", { playlist });
+export function catalogPlaylistTracks(
+  playlist: MusicPlaylistRef,
+  isCurrent?: () => boolean,
+): Promise<MusicTrack[]> {
+  return readCatalogPlaylistTracks(
+    (cursor) => withTimeout(catalogPlaylistPage(playlist, cursor), 25_000),
+    isCurrent,
+  );
+}
+
+/** One page of a catalog playlist; pass the last page's `nextCursor` to continue. */
+export function catalogPlaylistPage(
+  playlist: MusicPlaylistRef,
+  cursor?: string | null,
+): Promise<MusicCatalogPage> {
+  return invoke<MusicCatalogPage>("music_catalog_playlist_page", {
+    playlist,
+    cursor: cursor ?? null,
+  });
 }
 
 export function stationTracks(station: MusicStationRef): Promise<MusicTrack[]> {

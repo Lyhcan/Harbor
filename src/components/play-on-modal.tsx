@@ -33,6 +33,7 @@ import {
 } from "./play-on-lan";
 import { PlayOnPairHost, openPairFlow, usePairFlowTarget } from "./play-on-pair";
 import { PlayOnReceiver } from "./play-on-receiver";
+import { PlayOnHostPairDialog } from "./play-on-host-pair";
 import { failureText, needsPairing, sendToInstance, type PlayOnAction } from "./play-on-send";
 import { closePlayOn, usePlayOnRequest, type PlayOnRequest } from "./play-on-trigger";
 
@@ -59,6 +60,7 @@ export function PlayOnModal() {
       <PlayOnReceiver />
       {request ? <PlayOnPanel request={request} themeId={themeId} /> : null}
       <PlayOnPairHost />
+      {isTauri ? <PlayOnHostPairDialog /> : null}
     </>
   );
 }
@@ -269,7 +271,13 @@ function PlayOnPanel({ request, themeId }: { request: PlayOnRequest; themeId: st
             state="self"
             onActivate={playHere}
             activateLabel={t("Play here")}
-            actions={<QueueButton onClick={queueHere} disabled={false} label={t("Add to queue")} />}
+            actions={
+              <QueueButton
+                onClick={queueHere}
+                disabled={false}
+                label={t("Add to watching queue")}
+              />
+            }
           />
 
           {roster.map((entry) => {
@@ -302,7 +310,7 @@ function PlayOnPanel({ request, themeId }: { request: PlayOnRequest; themeId: st
                     <QueueButton
                       onClick={() => void runRemote(peer, "queueMeta")}
                       disabled={locked}
-                      label={t("Add to queue")}
+                      label={t("Add to watching queue")}
                     />
                   ) : (
                     <TrustAction

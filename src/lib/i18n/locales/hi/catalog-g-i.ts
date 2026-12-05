@@ -150,6 +150,9 @@ const catalogGI: Record<string, string> = {
   "Guest Stars": "अतिथि कलाकार",
   "Guest Stars · {n}": "अतिथि कलाकार · {n}",
   "Guests pick their own source": "अतिथि अपना स्रोत खुद चुनते हैं",
+  "Chat history": "चैट इतिहास",
+  "Keep chat history open": "चैट इतिहास खुला रखें",
+  "Shows earlier messages over the video": "वीडियो के ऊपर पिछले संदेश दिखाता है",
   Guide: "गाइड",
   "Guide address": "गाइड का पता",
   "Guide data only": "केवल गाइड डेटा",
@@ -232,8 +235,6 @@ const catalogGI: Record<string, string> = {
   "Harbor checks automatically every few hours.": "Harbor हर कुछ घंटों में अपने आप जाँच करता है।",
   "Harbor checks harborcommunity.site for new versions and installs them in place.":
     "Harbor नए वर्ज़न के लिए harborcommunity.site की जाँच करता है और उन्हें सीधे इंस्टॉल कर देता है।",
-  "Harbor checks harborcommunity.site for new versions and installs them in place. Nothing installs until you choose to, and a dismissed update never nags you again.":
-    "Harbor नए वर्ज़न के लिए harborcommunity.site की जाँच करता है और उन्हें सीधे इंस्टॉल कर देता है। आपके चुने बिना कुछ भी इंस्टॉल नहीं होता और खारिज किया गया अपडेट आपको फिर कभी परेशान नहीं करता।",
   "Harbor could not find these": "Harbor इन्हें नहीं ढूँढ पाया",
   "Harbor could not open its web server. Try again, or set this up on the TV.":
     "Harbor अपना वेब सर्वर नहीं खोल पाया। फिर से कोशिश करें या इसे TV पर सेट अप करें।",

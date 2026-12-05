@@ -38,6 +38,10 @@ function fixture(initialNuvioActive = true, nuvioSignedIn = true) {
   const timers = new Map<object, { callback: () => void; delay: number }>();
   const listeners: Record<string, (e?: unknown) => void> = {};
   let nuvioItems: LibraryItem[] = [];
+  const reply = (items: LibraryItem[]): { items: LibraryItem[]; fresh: boolean } => ({
+    items,
+    fresh: true,
+  });
   const providers = {
     simkl: async (): Promise<LibraryItem[]> => [],
     trakt: async (): Promise<LibraryItem[]> => [],
@@ -54,22 +58,29 @@ function fixture(initialNuvioActive = true, nuvioSignedIn = true) {
 
   const mocks: Record<string, unknown> = {
     react: {},
+    "@/lib/watched-threshold": { watchedThresholdForId: () => 85 },
     "@/lib/simkl/playback": {
-      fetchSimklPlaybackItems: () => providers.simkl(),
+      fetchSimklPlaybackItems: async () => reply(await providers.simkl()),
       readCachedSimklPlaybackItems: () => simklCache,
       writeCachedSimklPlaybackItems: (_items: LibraryItem[]) => {
         simklCache = _items;
       },
+      clearCachedSimklPlaybackItems: () => {
+        simklCache = [];
+      },
     },
     "@/lib/trakt/playback": {
-      fetchTraktPlaybackItems: () => providers.trakt(),
+      fetchTraktPlaybackItems: async () => reply(await providers.trakt()),
       readCachedTraktPlaybackItems: () => traktCache,
       writeCachedTraktPlaybackItems: (_items: LibraryItem[]) => {
         traktCache = _items;
       },
+      clearCachedTraktPlaybackItems: () => {
+        traktCache = [];
+      },
     },
     "@/lib/publicmetadb/playback": {
-      fetchPublicMetaDbPlaybackItems: () => providers.publicmetadb(),
+      fetchPublicMetaDbPlaybackItems: async () => reply(await providers.publicmetadb()),
     },
     "@/lib/publicmetadb/session": {
       getSession: () => (connected.publicmetadb ? sessions.publicmetadb : null),
@@ -89,6 +100,10 @@ function fixture(initialNuvioActive = true, nuvioSignedIn = true) {
         listeners.trakt = fn;
       },
     },
+    "@/lib/tracker-progress-events": {
+      TRACKER_PROGRESS_EVENT: "harbor:tracker-progress-updated",
+      notifyTrackerProgress: () => {},
+    },
     "@/lib/stremio": {
       episodeFromVideoId: (vid?: string) => {
         if (!vid) return null;
@@ -103,8 +118,9 @@ function fixture(initialNuvioActive = true, nuvioSignedIn = true) {
       detectAnimeForCw: async () => {},
     },
     "@/lib/render-cause": { noteNotify: () => {} },
+    "@/lib/startup-trace": { startupEvent: () => {} },
     "@/lib/nuvio/nuvio-playback": {
-      fetchNuvioPlaybackItems: async () => providers.nuvio(),
+      fetchNuvioPlaybackItems: async () => reply(await providers.nuvio()),
       readCachedNuvioPlaybackItems: () => nuvioItems,
       writeCachedNuvioPlaybackItems: (_slot: number, items: LibraryItem[]) => {
         nuvioItems = items;
@@ -112,6 +128,7 @@ function fixture(initialNuvioActive = true, nuvioSignedIn = true) {
     },
     "@/lib/nuvio/nuvio-client": {
       isNuvioSignedIn: () => isSignedIn,
+      getNuvioAccountId: () => (isSignedIn ? "fixture-nuvio-account" : null),
     },
     "@/lib/nuvio/nuvio-sync": {
       isNuvioProviderActive: () => isNuvioActive,
@@ -285,7 +302,7 @@ test("Toggling Trakt progress OFF immediately drops cards synchronously", () => 
   assert.equal(cw[0]._id, "tt0903747", "Nuvio card must be preserved");
 });
 
-test("Simkl and Trakt in Nuvio mode exclude finished items while supporting in-progress and next up", async () => {
+test("Simkl and Trakt in Nuvio mode keep finished series as advance inputs while excluding unstarted items", async () => {
   const h = fixture(true, true);
   // Stale unstarted Simkl show without upNext (timeOffset: 0, upNext: false)
   const unstartedSimkl = {
@@ -324,8 +341,26 @@ test("Simkl and Trakt in Nuvio mode exclude finished items while supporting in-p
     ...makeItem("nuvio", "tt004", "Nuvio Next Up", 1, 2, "2026-10-22T12:00:00Z", 0, 1000),
     upNext: true,
   };
+  // A finished movie is movie-completion evidence, not an episode advance input.
+  const finishedMovie: LibraryItem = {
+    ...makeItem("simkl", "tt006", "Finished Movie", 1, 1, "2026-10-22T12:00:00Z", 950, 1000),
+    type: "movie",
+    state: {
+      ...makeItem("simkl", "tt006", "Finished Movie", 1, 1, "2026-10-22T12:00:00Z", 950, 1000)
+        .state!,
+      season: undefined,
+      episode: undefined,
+      video_id: undefined,
+    },
+  };
 
-  h.providers.simkl = async () => [unstartedSimkl, finishedSimkl, inProgressSimkl, simklNextUp];
+  h.providers.simkl = async () => [
+    unstartedSimkl,
+    finishedSimkl,
+    inProgressSimkl,
+    simklNextUp,
+    finishedMovie,
+  ];
   h.setNuvioItems([nuvioNextUp]);
 
   h.api.setExternalCwSources({ trakt: false, simkl: true, nuvio: true });
@@ -337,5 +372,12 @@ test("Simkl and Trakt in Nuvio mode exclude finished items while supporting in-p
   assert.ok(ids.has("tt003"), "In-progress Simkl card must be present");
   assert.ok(ids.has("tt005"), "Simkl next up card must be present");
   assert.ok(!ids.has("tt001"), "Unstarted non-upNext Simkl item must NOT enter Continue Watching");
-  assert.ok(!ids.has("tt002"), "Finished Simkl item must NOT enter Continue Watching");
+  assert.ok(
+    ids.has("tt002"),
+    "A finished series checkpoint must stay in the pool so the advancer can resolve its successor",
+  );
+  assert.ok(
+    ids.has("tt006"),
+    "A finished movie stays in the source pool as completion evidence; display eligibility drops it",
+  );
 });

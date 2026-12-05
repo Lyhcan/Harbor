@@ -1,7 +1,13 @@
+import { NextTrackWarmup } from "../src/lib/music/next-track-warmup.ts";
+import { RecommendationContinuation } from "../src/lib/music/recommendation-continuation.ts";
+import { fillSingleSongQueue } from "../src/lib/music/single-song-queue.ts";
+import { youtubeRestrictionDelay } from "../src/lib/music/youtube-restriction.ts";
+import { withTimeout } from "../src/lib/progressive-rows.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import ts from "typescript";
+import { selectSourceCandidate } from "../src/lib/music/source-selection.ts";
 import { queueTrackKey } from "../src/lib/music/queue-order.ts";
 import { dedupeMusicTracks, sameMusicTrack } from "../src/lib/music/track-identity.ts";
 import type { MusicTrack } from "../src/lib/music/types.ts";
@@ -63,6 +69,7 @@ function player() {
       likedIdsFor: (t: any) => (t ? [t.id] : []),
       withoutLiked: (ids: readonly string[], t: any) => ids.filter((id: string) => id !== t.id),
     },
+    "./source-selection": { selectSourceCandidate },
     "./source-version": {
       compatibleVocalVersion: () => true,
       shouldResolvePreferredSource: () => false,
@@ -102,11 +109,18 @@ function player() {
       pinSourceFor: () => {},
       unpinSourceFor: () => {},
     },
+    "./next-track-warmup": { NextTrackWarmup },
+    "./recommendation-continuation": { RecommendationContinuation },
+    "./single-song-queue": { fillSingleSongQueue, singleSongRecommendations: async () => [] },
+    "./youtube-restriction": { youtubeRestrictionDelay },
+    "@/lib/progressive-rows": { withTimeout },
     "./transport": {
       getMusicTransport: () => ({ shuffle: false, repeat: "off" }),
       musicAdvance: () => null,
       musicPrevious: () => null,
-      musicWarmTargets: () => [],
+      musicUpcoming: () => [],
+      musicPriorityNext: () => null,
+      subscribeTransport: () => () => {},
       resetMusicOrder: () => {},
       setMusicPriorityNext: () => {},
     },

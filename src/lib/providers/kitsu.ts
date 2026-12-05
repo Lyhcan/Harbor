@@ -22,6 +22,7 @@ type KitsuAnimeAttrs = {
   slug?: string;
   canonicalTitle?: string;
   titles?: { en?: string; en_jp?: string; ja_jp?: string };
+  abbreviatedTitles?: string[];
   synopsis?: string;
   description?: string;
   posterImage?: Img | null;
@@ -110,8 +111,23 @@ function rememberSource(url: string, value: unknown, freshUntil: number): void {
   );
 }
 
-async function get<T>(path: string, maxAge?: number, identity = false): Promise<T | null> {
-  if (addonOnlyMetadata() && !identity) return null;
+/** A strict caller cannot read a Kitsu outage as "no mapping". */
+export class KitsuUnavailableError extends Error {
+  constructor() {
+    super("kitsu unavailable");
+    this.name = "KitsuUnavailableError";
+  }
+}
+
+async function get<T>(
+  path: string,
+  maxAge?: number,
+  identity = false,
+  strict = false,
+): Promise<T | null> {
+  // An identity-only check must still run with addon-only metadata enabled:
+  // refusing to ask is not the same answer as "no such anime".
+  if (addonOnlyMetadata() && !identity && !strict) return null;
   const url = `${KITSU}${path}`;
   const now = Date.now();
   const hit = lruGet(cache, url);
@@ -123,6 +139,36 @@ async function get<T>(path: string, maxAge?: number, identity = false): Promise<
   )
     return hit.v as T;
   const generation = mediaCacheGeneration();
+  if (strict) {
+    // Bypass the negative-caching loader: this caller must be able to tell a 404
+    // from a failure, and a failure must not be remembered as a miss.
+    const value = await requests.schedule(url, async () => {
+      let response: Response;
+      try {
+        response = await safeFetch(url, {
+          headers: { Accept: "application/vnd.api+json" },
+          signal: AbortSignal.timeout(15000),
+        });
+      } catch {
+        throw new KitsuUnavailableError();
+      }
+      if (response.status === 429) requests.pauseFor(1000);
+      if (response.status === 404) return null;
+      if (!response.ok) throw new KitsuUnavailableError();
+      try {
+        return (await response.json()) as T;
+      } catch {
+        throw new KitsuUnavailableError();
+      }
+    });
+    if (value && generation === mediaCacheGeneration()) {
+      const t = Date.now();
+      const freshUntil = t + metadataCacheTtl(value, t);
+      rememberSource(url, value, freshUntil);
+      lruSet(cache, url, { v: value, t, freshUntil, loadedAt: Date.now() }, CACHE_MAX);
+    }
+    return value;
+  }
   return loadMedia<T>(
     "kitsu-resource",
     [url],
@@ -153,6 +199,11 @@ async function get<T>(path: string, maxAge?: number, identity = false): Promise<
 }
 
 export { get as kitsuMappingRequest };
+
+/** Strict counterpart: throws on a provider failure, returns null only on a real 404. */
+export function kitsuMappingRequestStrict<T>(path: string, maxAge?: number): Promise<T | null> {
+  return get<T>(path, maxAge, false, true);
+}
 
 export type KitsuEpisode = {
   id: number;
@@ -303,9 +354,7 @@ export async function kitsuAnime(
     id: Number(j.data.id),
     slug: a.slug ?? "",
     title: a.titles?.en || a.canonicalTitle || a.titles?.en_jp || "Unknown",
-    altTitles: [a.titles?.en, a.titles?.en_jp, a.titles?.ja_jp, a.canonicalTitle].filter(
-      (t): t is string => !!t,
-    ),
+    altTitles: kitsuTitles(a),
     synopsis: a.synopsis || a.description || "",
     poster: pickPoster(a.posterImage),
     backdrop: pickImg(a.coverImage),
@@ -328,11 +377,22 @@ export async function kitsuAnime(
   };
 }
 
+function kitsuTitles(a: KitsuAnimeAttrs): string[] {
+  return [
+    ...new Set(
+      [a.canonicalTitle, ...Object.values(a.titles ?? {}), ...(a.abbreviatedTitles ?? [])].filter(
+        (title): title is string => typeof title === "string" && !!title.trim(),
+      ),
+    ),
+  ];
+}
+
 function attrsToMeta(id: string, a: KitsuAnimeAttrs): Meta {
   return {
     id: `kitsu:${id}`,
     type: a.subtype === "movie" ? "movie" : "series",
     name: a.titles?.en || a.canonicalTitle || a.titles?.en_jp || "Unknown",
+    alternateTitles: kitsuTitles(a),
     poster: pickPoster(a.posterImage),
     background: pickImg(a.coverImage),
     description: a.synopsis || a.description || "",
@@ -575,16 +635,7 @@ export async function kitsuRelated(id: number, identity = false): Promise<KitsuR
     const at = a.attributes;
     out.push({
       role: rel.attributes.role || "related",
-      meta: {
-        id: `kitsu:${a.id}`,
-        type: at.subtype === "movie" ? "movie" : "series",
-        name: at.titles?.en || at.canonicalTitle || at.titles?.en_jp || "Unknown",
-        poster: pickPoster(at.posterImage),
-        background: pickImg(at.coverImage),
-        description: at.synopsis || at.description || "",
-        releaseInfo: at.startDate ? at.startDate.slice(0, 4) : undefined,
-        imdbRating: ratingToTen(at.averageRating),
-      },
+      meta: attrsToMeta(a.id, at),
     });
   }
   return out;

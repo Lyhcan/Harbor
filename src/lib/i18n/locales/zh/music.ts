@@ -230,7 +230,7 @@ const music: Record<string, string> = {
   ...musicNowPlaying,
   ...musicVideos,
   ...musicSpotifyLibrary,
-  "music.card.addToQueue": "添加到待播列表",
+  "music.card.addToQueue": "添加到收听队列",
   "music.card.addToPlaylist": "添加到歌单",
   "music.artwork.save": "保存封面",
   "music.watch.back": "返回音乐",
@@ -286,6 +286,7 @@ const music: Record<string, string> = {
   "music.tab.forYou": "为你推荐",
   "music.tab.explore": "探索",
   "music.tab.library": "音乐库",
+  "music.tab.sources": "来源",
   "music.search.scopeAll": "所有来源",
   "music.hero.startCta": "管理来源",
   "music.footer.sourceCount": "已连接 {connected}/{total}",
@@ -473,6 +474,7 @@ const music: Record<string, string> = {
   "Lyrics earlier": "歌词提前",
   "Lyrics later": "歌词延后",
   "Finding lyrics": "正在查找歌词",
+  "Unsynced lyrics": "未同步歌词",
   "No lyrics for this track": "此曲目暂无歌词",
   Karaoke: "卡拉OK",
   Fullscreen: "全屏",
@@ -590,6 +592,9 @@ const music: Record<string, string> = {
   "music.search.recent": "最近搜索",
   "music.search.historyEmpty": "最近的搜索将显示在这里。",
   "music.search.removeRecent": "从最近搜索中移除{title}",
+  "music.audio.videoQuality": "Default video quality",
+  "music.audio.videoQualityHint":
+    "Used for music videos. A quality you pick while watching lasts until the next song.",
 };
 
 export default music;

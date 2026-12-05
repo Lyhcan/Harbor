@@ -12,6 +12,7 @@ import { useT } from "@/lib/i18n";
 import type { MusicTrack } from "@/lib/music/types";
 import { useMusicPlayer } from "@/lib/music/player";
 import { musicVideoSurfaces } from "@/lib/music/video-session";
+import { useMusicVideoQuality } from "@/lib/music/video-quality";
 import { musicVideoStream, musicVideoStreamKey, type MusicVideoStream } from "@/lib/music/video";
 import {
   adoptMusicVideoHost,
@@ -27,6 +28,7 @@ import {
   toggleMusicVideoFullscreen,
 } from "@/lib/music/video-fullscreen";
 import { loadTrackLyrics, type LyricLine } from "@/lib/music/lyrics";
+import { useNeteaseLyricsEnabled } from "@/lib/music/use-lyrics-provider-settings";
 import { applyLyricSync } from "@/lib/music/lyric-sync";
 import { useLyricSync } from "@/lib/music/use-lyric-sync";
 import { MusicVideoControls } from "./music-video-controls";
@@ -98,6 +100,7 @@ export function MusicVideoSurface({
   onRetry?: () => void;
 }) {
   const t = useT();
+  const neteaseLyrics = useNeteaseLyricsEnabled();
   const owner = useRef(Symbol("music video surface")).current;
   const shell = useRef<HTMLDivElement>(null);
   const nodes = musicVideoHost();
@@ -297,12 +300,14 @@ export function MusicVideoSurface({
     setLyricsMissing(false);
     if (!lyricsOn || !ready) return;
     let live = true;
+    const controller = new AbortController();
     setLyricsBusy(true);
-    void loadTrackLyrics(track)
+    void loadTrackLyrics(track, controller.signal)
       .then((lines) => {
         if (!live) return;
-        setLyrics(lines && lines.length > 0 ? lines : null);
-        setLyricsMissing(!lines || lines.length === 0);
+        const timed = lines && lines.length > 0 && !lines[0].unsynced;
+        setLyrics(timed ? lines : null);
+        setLyricsMissing(!timed);
       })
       .catch(() => {
         if (live) setLyricsMissing(true);
@@ -312,8 +317,9 @@ export function MusicVideoSurface({
       });
     return () => {
       live = false;
+      controller.abort();
     };
-  }, [lyricsOn, ready, key]);
+  }, [lyricsOn, ready, key, neteaseLyrics]);
   useEffect(() => {
     setWaited(0);
     if (!active || preempted || settled) return;
@@ -332,6 +338,23 @@ export function MusicVideoSurface({
     setAttempt((count) => count + 1);
     retryMusicVideo(track);
   }, [onRetry, track.id, track.connectorId]);
+  // A new quality is a new stream: resolve again and keep the same position.
+  const quality = useMusicVideoQuality();
+  const qualityRef = useRef(quality);
+  useEffect(() => {
+    if (qualityRef.current === quality) return;
+    qualityRef.current = quality;
+    setAttempt((count) => count + 1);
+    retryMusicVideo(track);
+  }, [quality, track]);
+  // A restored paused track, or one whose resolve ran before the audio was primed, has no
+  // picture yet. Once playback actually starts, try it again instead of leaving the error up.
+  useEffect(() => {
+    if (!active || attempt > 0 || player.phase !== "playing") return;
+    if (state.status !== "unavailable" || state.owner !== owner) return;
+    setAttempt(1);
+    retryMusicVideo(track);
+  }, [active, attempt, player.phase, state.status, state.owner, owner, track]);
   // Fullscreen is a lean-back surface: the chrome rests on its own the way a film player does.
   useEffect(() => {
     if (!fullscreen) {
@@ -400,6 +423,7 @@ export function MusicVideoSurface({
           fullscreen={fullscreen}
           onToggleFullscreen={toggleMusicVideoFullscreen}
           expanded={expanded}
+          availableHeights={stream?.availableHeights ?? []}
         />
       )}
       {interrupted && !mini && (

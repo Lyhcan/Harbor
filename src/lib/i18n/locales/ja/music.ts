@@ -235,7 +235,7 @@ const music: Record<string, string> = {
   ...musicNowPlaying,
   ...musicVideos,
   ...musicSpotifyLibrary,
-  "music.card.addToQueue": "キューに追加",
+  "music.card.addToQueue": "音楽キューに追加",
   "music.card.addToPlaylist": "プレイリストに追加",
   "music.artwork.save": "アートワークを保存",
   "music.watch.back": "ミュージックに戻る",
@@ -292,6 +292,7 @@ const music: Record<string, string> = {
   "music.tab.forYou": "おすすめ",
   "music.tab.explore": "見つける",
   "music.tab.library": "ライブラリ",
+  "music.tab.sources": "ソース",
   "music.search.scopeAll": "すべてのソース",
   "music.hero.startCta": "ソースを管理",
   "music.footer.sourceCount": "{total}件中{connected}件が接続済み",
@@ -488,6 +489,7 @@ const music: Record<string, string> = {
   "Lyrics earlier": "歌詞を早める",
   "Lyrics later": "歌詞を遅らせる",
   "Finding lyrics": "歌詞を検索中",
+  "Unsynced lyrics": "同期されていない歌詞",
   "No lyrics for this track": "この曲の歌詞はありません",
   Karaoke: "カラオケ",
   Fullscreen: "全画面表示",
@@ -608,6 +610,9 @@ const music: Record<string, string> = {
   "music.search.recent": "最近の検索",
   "music.search.historyEmpty": "最近の検索がここに表示されます。",
   "music.search.removeRecent": "最近の検索から{title}を削除",
+  "music.audio.videoQuality": "Default video quality",
+  "music.audio.videoQualityHint":
+    "Used for music videos. A quality you pick while watching lasts until the next song.",
 };
 
 export default music;

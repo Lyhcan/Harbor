@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, type RefObject } from "react";
 import type { CastDeviceInfo } from "@/lib/cast";
-import type { PlayerBridge, PlayerSnapshot } from "@/lib/player/bridge";
+import type { PlayerBridge, PlayerSnapshot, TrackInfo } from "@/lib/player/bridge";
 import { getPlaybackPosition } from "@/lib/player/playback-clock";
 import { writePlayerPrefs } from "@/lib/player-prefs";
 import {
@@ -13,7 +13,7 @@ import {
 import { hasImportedSubTitle } from "@/lib/player/imported-subs";
 import { setSecondarySub } from "@/lib/player/secondary-sub";
 import { isSubsHidden, setSubsHidden } from "@/lib/player/subs-hidden";
-import type { RoomCommand } from "@/lib/together/protocol";
+import type { PlaybackAction, RoomCommand } from "@/lib/together/protocol";
 import { cacheSelectedSubtitle } from "@/lib/subtitles/selected-subtitle-cache";
 import { notifyMediaSeeked } from "@/lib/media-session";
 import {
@@ -47,6 +47,11 @@ export function usePlaybackControls(params: {
   togglePlayCast: () => Promise<void>;
   seekCast: (sec: number) => Promise<void>;
   sendCommand: (command: RoomCommand) => void;
+  /** The host locked playback: a guest's play, pause and seek do nothing. */
+  controlLocked?: boolean;
+  onControlLocked?: () => void;
+  /** The host played, paused or seeked in a started room. */
+  onRoomAction?: (action: PlaybackAction) => void;
 }) {
   const {
     bridgeRef,
@@ -63,7 +68,12 @@ export function usePlaybackControls(params: {
     togglePlayCast,
     seekCast,
     sendCommand,
+    controlLocked = false,
+    onControlLocked,
+    onRoomAction,
   } = params;
+  const guestLocked = inRoom && !isHost && controlLocked;
+  const hostActs = inRoom && isHost && hasStarted;
 
   const pendingSubtitleCacheRef = useRef<(() => void) | null>(null);
   const subtitleCacheContextRef = useRef({
@@ -184,24 +194,22 @@ export function usePlaybackControls(params: {
     [bridgeRef, metaId, mediaKey, subtitleStreamKey],
   );
 
-  const cycleSubtitles = () => {
+  // Returns the track now selected, null for off, or undefined when there was nothing to cycle.
+  const cycleSubtitles = (direction: 1 | -1 = 1): TrackInfo | null | undefined => {
     const subs = snapRef.current.subtitleTracks;
+    if (subs.length === 0) return undefined;
+    // Off is the stop after the last track, so -1 stands for it and both directions wrap through it.
     const idx = subs.findIndex((t) => t.selected);
-    const off = idx === -1;
-    if (subs.length === 0) return;
-    if (off) {
-      bridgeRef.current?.setSubtitleTrack(subs[0].id);
-      rememberSubChoice(subs[0]);
-      return;
-    }
-    const next = idx + 1;
-    if (next >= subs.length) {
+    const stops = subs.length + 1;
+    const next = ((idx + 1 + direction + stops) % stops) - 1;
+    if (next === -1) {
       bridgeRef.current?.setSubtitleTrack(null);
       rememberSubChoice(null);
-    } else {
-      bridgeRef.current?.setSubtitleTrack(subs[next].id);
-      rememberSubChoice(subs[next]);
+      return null;
     }
+    bridgeRef.current?.setSubtitleTrack(subs[next].id);
+    rememberSubChoice(subs[next]);
+    return subs[next];
   };
 
   // Off hides everything, primary and secondary, so nothing is left on screen,
@@ -239,13 +247,19 @@ export function usePlaybackControls(params: {
       return;
     }
     if (!canControl) return;
+    if (guestLocked) {
+      onControlLocked?.();
+      return;
+    }
     if (inRoom && !isHost) {
       sendCommand(snapRef.current.status === "playing" ? { action: "pause" } : { action: "play" });
       return;
     }
     const b = bridgeRef.current;
     if (!b) return;
-    if (snapRef.current.status === "playing") b.pause("toggle");
+    const pausing = snapRef.current.status === "playing";
+    if (hostActs) onRoomAction?.(pausing ? "pause" : "play");
+    if (pausing) b.pause("toggle");
     else b.play({ reason: "toggle" }).catch(() => {});
   };
 
@@ -274,7 +288,12 @@ export function usePlaybackControls(params: {
       return;
     }
     if (!canControl) return;
+    if (guestLocked) {
+      onControlLocked?.();
+      return;
+    }
     seekAccumRef.current = { target, at: now, clock: observed };
+    if (hostActs) onRoomAction?.("seek");
     if (inRoom && !isHost) {
       sendCommand({ action: "seek", positionSeconds: target });
       return;
@@ -294,7 +313,12 @@ export function usePlaybackControls(params: {
         return;
       }
       if (!canControl) return;
+      if (guestLocked) {
+        onControlLocked?.();
+        return;
+      }
       seekAccumRef.current = { target, at: performance.now(), clock: getPlaybackPosition() };
+      if (hostActs) onRoomAction?.("seek");
       if (inRoom && !isHost) {
         sendCommand({ action: "seek", positionSeconds: target });
         return;
@@ -302,7 +326,19 @@ export function usePlaybackControls(params: {
       bridgeRef.current?.seek(target, "keyframes");
       notifyMediaSeeked(target);
     },
-    [castDevice, canControl, inRoom, isHost, sendCommand, seekCast, bridgeRef],
+    [
+      castDevice,
+      canControl,
+      guestLocked,
+      hostActs,
+      onControlLocked,
+      onRoomAction,
+      inRoom,
+      isHost,
+      sendCommand,
+      seekCast,
+      bridgeRef,
+    ],
   );
 
   return { rememberSubChoice, cycleSubtitles, toggleSubtitles, playPauseToggle, seekStep, seekTo };

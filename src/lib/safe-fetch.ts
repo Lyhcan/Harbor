@@ -10,6 +10,7 @@ import {
   noteDirectFailure,
 } from "./direct-host-policy";
 import { hasSensitiveRequestHeaders, shouldFallbackToPluginHttp } from "./fetch-fallback-policy";
+import { isLocalNetworkUrl } from "./local-network";
 import {
   isSafeProviderSubtitleUrl,
   SUBTITLE_PUBLIC_NETWORK_HEADER,
@@ -76,6 +77,8 @@ const PROXY_HOSTS = new Set([
   "openlibrary.org",
   "covers.openlibrary.org",
   "graphql.anilist.co",
+  "graphql.imdb.com",
+  "api.graphql.imdb.com",
   "www.googleapis.com",
   "www.wikidata.org",
   "api.deepseek.com",
@@ -113,6 +116,8 @@ const DEV_PROXY_HOSTS = new Set([
   "partner.steamgames.com",
   "help.steampowered.com",
   "graphql.anilist.co",
+  "graphql.imdb.com",
+  "api.graphql.imdb.com",
   "openlibrary.org",
   "covers.openlibrary.org",
   "www.googleapis.com",
@@ -168,8 +173,14 @@ function rewriteForWeb(url: string, init?: RequestInit): { url: string; init?: R
     PROXY_HOSTS.has(parsed.hostname) || PROXY_SUFFIXES.some((s) => parsed.hostname.endsWith(s));
   if (!proxiable) return { url, init };
   const localDev = /^(?:localhost|127\.0\.0\.1)$/i.test(window.location.hostname);
-  if (!webProxyAvailable() && !(localDev && DEV_PROXY_HOSTS.has(parsed.hostname)))
-    return { url, init };
+  const isHarborStremio = /(^|\.)harborstremio\.com$/i.test(window.location.hostname);
+  const isImdbGraphql =
+    parsed.hostname === "api.graphql.imdb.com" || parsed.hostname === "graphql.imdb.com";
+  const proxyAllowed =
+    webProxyAvailable() ||
+    (localDev && DEV_PROXY_HOSTS.has(parsed.hostname)) ||
+    (isHarborStremio && isImdbGraphql);
+  if (!proxyAllowed) return { url, init };
 
   const proxied = `/api-proxy/${parsed.hostname}${parsed.pathname}${parsed.search}`;
   if (!init?.headers) return { url: proxied, init };
@@ -221,6 +232,7 @@ async function invokeHarborFetch(
   timeoutMs = 30000,
   maxResponseBytes?: number,
   allowLocalNetwork = false,
+  allowImageChallenge = false,
 ): Promise<HarborFetchResponse> {
   countCrossing("harborFetch", input);
   const headers: Record<string, string> = {};
@@ -282,6 +294,7 @@ async function invokeHarborFetch(
       credentialHandle,
       publicNetworkOnly,
       allowLocalNetwork,
+      allowImageChallenge,
       followRedirects:
         init?.redirect === "manual" || init?.redirect === "error" ? false : undefined,
     },
@@ -305,6 +318,7 @@ async function tauriHarborFetch(
   timeoutMs = 30000,
   maxResponseBytes?: number,
   allowLocalNetwork = false,
+  allowImageChallenge = false,
 ): Promise<Response> {
   const resp = await invokeHarborFetch(
     input,
@@ -313,6 +327,7 @@ async function tauriHarborFetch(
     timeoutMs,
     maxResponseBytes,
     allowLocalNetwork,
+    allowImageChallenge,
   );
   const responseHeaders = new Headers(
     resp.headers ?? (resp.contentType ? { "content-type": resp.contentType } : {}),
@@ -506,6 +521,7 @@ function directAttempt(host: string, input: string, init?: RequestInit): Promise
 }
 
 function tauriStringFetch(input: string, init?: RequestInit, timeoutMs = 30000): Promise<Response> {
+  if (init?.signal?.aborted) return Promise.reject(new DOMException("Aborted", "AbortError"));
   const deadlineMs = timeoutMs + 5_000;
   const directHost = hasSensitiveRequestHeaders(init?.headers) ? null : directHostFor(input);
   if (directHost) {
@@ -514,7 +530,7 @@ function tauriStringFetch(input: string, init?: RequestInit, timeoutMs = 30000):
   }
   const exec = isIdempotent(init?.method)
     ? tauriHarborFetch(input, init, undefined, timeoutMs).catch((e: unknown) => {
-        if (isCancellation(e)) throw e;
+        if (init?.signal?.aborted || isCancellation(e)) throw e;
         if (!shouldFallbackToPluginHttp(e, init)) throw e;
         return pluginHttpFetch(input, init);
       })
@@ -581,13 +597,15 @@ export function safeFetchLocal(
     return Promise.reject(new TrackerBlockedError(host));
   }
   if (isTauri) {
+    // Only a request that itself targets the local network may reach it; a public host can't redirect inside.
+    const local = isLocalNetworkUrl(target);
     const fetchPart =
       typeof input === "string"
-        ? tauriHarborFetch(input, init, undefined, timeoutMs, undefined, true)
+        ? tauriHarborFetch(input, init, undefined, timeoutMs, undefined, local)
         : input instanceof URL
-          ? tauriHarborFetch(input.href, init, undefined, timeoutMs, undefined, true)
+          ? tauriHarborFetch(input.href, init, undefined, timeoutMs, undefined, local)
           : materializeRequest(input, init).then((request) =>
-              tauriHarborFetch(request.url, request.init, undefined, timeoutMs, undefined, true),
+              tauriHarborFetch(request.url, request.init, undefined, timeoutMs, undefined, local),
             );
     return withDeadline(fetchPart, init?.signal, timeoutMs + 5_000);
   }
@@ -604,7 +622,37 @@ export const safeFetchStream: typeof fetch = (input, init) => {
     noteBlocked();
     return Promise.reject(new TrackerBlockedError(new URL(target).hostname));
   }
-  if (isTauri) return pluginHttpFetch(input, init);
+  if (isTauri) {
+    const url = urlOf(input);
+    const credentialed =
+      hasSensitiveRequestHeaders(init?.headers) ||
+      (input instanceof Request && hasSensitiveRequestHeaders(input.headers));
+    if (credentialed && !/^https:/i.test(url)) {
+      return Promise.reject(new TypeError("credentialed stream requests must use HTTPS"));
+    }
+    // harbor_fetch cannot stream, so credentials ride plugin-http with redirects off and never over plain HTTP.
+    const controller = new AbortController();
+    const caller = init?.signal;
+    const relay = () => controller.abort();
+    if (caller?.aborted) controller.abort();
+    else caller?.addEventListener("abort", relay, { once: true });
+    const pluginInit = {
+      ...init,
+      signal: controller.signal,
+      ...(credentialed ? { maxRedirections: 0 } : {}),
+    };
+    return withDeadline(pluginHttpFetch(input, pluginInit), caller).then(
+      (res) => {
+        caller?.removeEventListener("abort", relay);
+        return res;
+      },
+      (error: unknown) => {
+        caller?.removeEventListener("abort", relay);
+        controller.abort();
+        throw error;
+      },
+    );
+  }
   if (typeof input === "string") {
     const rewritten = rewriteForWeb(input, init);
     return fetch(rewritten.url, rewritten.init);
@@ -618,6 +666,7 @@ export function safeFetchBytes(
   timeoutMs = 30000,
   maxResponseBytes?: number,
   allowLocalNetwork = false,
+  allowImageChallenge = false,
 ): Promise<Response> {
   const target = typeof input === "string" ? input : input instanceof URL ? input.href : null;
   const policyHeaders = new Headers(init?.headers as HeadersInit | undefined);
@@ -647,8 +696,16 @@ export function safeFetchBytes(
     return Promise.reject(new TrackerBlockedError(new URL(target).hostname));
   }
   return withDeadline(
-    tauriHarborFetch(target, init, "base64", timeoutMs, maxResponseBytes, allowLocalNetwork),
+    tauriHarborFetch(
+      target,
+      cleanInit,
+      "base64",
+      timeoutMs,
+      maxResponseBytes,
+      allowLocalNetwork,
+      allowImageChallenge,
+    ),
     init?.signal,
-    timeoutMs + 5_000,
+    timeoutMs + (allowImageChallenge ? 110_000 : 5_000),
   );
 }

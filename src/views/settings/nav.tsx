@@ -11,7 +11,6 @@ import {
 import { settingsAnchor, type SectionId } from "./shared";
 import { TOP_GROUPS } from "./groups";
 import { markSectionSeen, useSettingsNew } from "./settings-new";
-import { useExperimentalAccess } from "@/lib/updater/experimental-access";
 import { useStreamPluginCount } from "@/lib/plugins";
 import { useInstallFeatures } from "@/lib/features/install";
 import { quickLibraryAvailable } from "@/lib/features/quick-library";
@@ -395,6 +394,15 @@ function IconWebhooks(p: IconProps) {
       <path d="M10.4 8.4 7.2 15.4" />
       <path d="M13.6 8.4 16.8 15.4" />
       <path d="M8.4 17.5h7.2" />
+    </IconBase>
+  );
+}
+
+function IconMessages(p: IconProps) {
+  return (
+    <IconBase {...p}>
+      <path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l1.8-3A7.5 7.5 0 1 1 20 11.5Z" />
+      <path d="M8.5 11.5h7M8.5 14.5h4.5" />
     </IconBase>
   );
 }
@@ -1030,6 +1038,12 @@ const NAV_GROUPS: Array<{ heading: string | null; items: NavItem[] }> = [
   {
     heading: "Notifications",
     items: [
+      {
+        id: "dmNotifications",
+        label: "Direct messages",
+        Icon: IconMessages,
+        keywords: ["dm", "dms", "message", "messages", "toast", "sound", "alert", "preview"],
+      },
       {
         id: "webhooks",
         label: "Webhooks",
@@ -2563,19 +2577,6 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
     ],
   },
   {
-    label: "Remember last stream",
-    section: "player",
-    tab: "play",
-    anchorTitle: "Playback",
-    keywords: [
-      "remember last stream",
-      "resume stream",
-      "last source",
-      "addon memory",
-      "source memory",
-    ],
-  },
-  {
     label: "Custom CSS / JS / HTML code",
     section: "advanced",
     tab: "code",
@@ -3305,12 +3306,6 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
   },
 
   {
-    label: "Experimental builds",
-    section: "updates",
-    anchorTitle: "Experimental builds",
-    keywords: ["experimental", "developer builds", "test builds", "preview", "early fixes"],
-  },
-  {
     label: "Updates & rollback",
     section: "updates",
     anchorTitle: "Updates",
@@ -3520,6 +3515,32 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
       "disconnect",
       "top 250",
       "popular",
+    ],
+  },
+  {
+    label: "Message preview toast",
+    section: "dmNotifications",
+    anchorTitle: "Direct message alerts",
+    keywords: [
+      "dm preview toast",
+      "direct message preview",
+      "message popup",
+      "sender message snippet",
+      "chat notification preview",
+      "معاينة الرسائل",
+    ],
+  },
+  {
+    label: "Message sound alert",
+    section: "dmNotifications",
+    anchorTitle: "Direct message alerts",
+    keywords: [
+      "dm sound",
+      "direct message sound",
+      "chat notification sound",
+      "message alert audio",
+      "dm chime",
+      "صوت الرسائل",
     ],
   },
   {
@@ -4333,14 +4354,14 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
       "card hover",
       "poster hover",
       "peek",
+      "default",
+      "custom",
       "marquee",
       "trailer card",
       "elegantfin",
       "frosted glass",
       "cinema",
       "spotlight",
-      "minimal",
-      "glare",
       "overview",
       "preview style",
     ],
@@ -5299,6 +5320,13 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
     ],
   },
   {
+    label: "Local subtitles",
+    section: "subtitles",
+    tab: "languages",
+    anchorTitle: "Local subtitles",
+    keywords: ["subtitle folder", "local captions", "automatic local subtitles", "subtitle files"],
+  },
+  {
     label: "Start with subtitles off",
     section: "subtitles",
     tab: "languages",
@@ -5706,17 +5734,18 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
     ],
   },
   {
-    label: "Keep same source on next episode",
+    label: "Anime watched threshold",
     section: "player",
     tab: "play",
-    anchorTitle: "Streams",
-    keywords: [
-      "same release",
-      "next episode source",
-      "binge same source",
-      "keep addon",
-      "sticky source",
-    ],
+    anchorTitle: "Watched status",
+    keywords: ["anime completion percent", "anime mark watched", "anime tracker sync"],
+  },
+  {
+    label: "Movies and series watched threshold",
+    section: "player",
+    tab: "play",
+    anchorTitle: "Watched status",
+    keywords: ["completion percent", "mark watched", "tracker sync", "watched percentage"],
   },
   {
     label: "Stay in fullscreen after closing the player",
@@ -5760,6 +5789,28 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
       "hud placement",
       "overlay position",
     ],
+  },
+  {
+    label: "Speed pop-up while watching",
+    section: "player",
+    tab: "onscreen",
+    anchorTitle: "Speed pop-up",
+    keywords: [
+      "speed hud",
+      "speed overlay",
+      "speed popup",
+      "playback speed indicator",
+      "on screen speed",
+      "speed osd",
+      "rate indicator",
+    ],
+  },
+  {
+    label: "Speed pop-up position",
+    section: "player",
+    tab: "onscreen",
+    anchorTitle: "Speed pop-up",
+    keywords: ["speed position", "speed hud placement", "speed overlay position"],
   },
   {
     label: "Auto",
@@ -6342,6 +6393,21 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
     ],
   },
   {
+    label: "Cache streams on disk",
+    section: "mpv",
+    tab: "network",
+    anchorTitle: "Disk cache",
+    keywords: [
+      "disk cache",
+      "cache on disk",
+      "playback cache folder",
+      "low memory",
+      "save ram",
+      "mpv cache",
+      "cache location",
+    ],
+  },
+  {
     label: "Audio downmix",
     section: "player",
     tab: "audio",
@@ -6810,6 +6876,69 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
     keywords: ["settings shortcut", "settings hotkey", "ctrl s", "preferences"],
   },
   {
+    label: "Open search",
+    section: "hotkeys",
+    tab: "keys",
+    anchorTitle: "Global",
+    keywords: ["search overlay", "ctrl k", "quick open", "command palette"],
+  },
+  {
+    label: "Next room",
+    section: "hotkeys",
+    tab: "keys",
+    anchorTitle: "Global",
+    keywords: ["ctrl tab", "next tab", "switch room", "next section"],
+  },
+  {
+    label: "Previous room",
+    section: "hotkeys",
+    tab: "keys",
+    anchorTitle: "Global",
+    keywords: ["ctrl shift tab", "previous tab", "switch room back", "previous section"],
+  },
+  {
+    label: "Go to room 1-9",
+    section: "hotkeys",
+    tab: "keys",
+    anchorTitle: "Global",
+    keywords: ["ctrl number", "room number keys", "jump to tab", "sidebar shortcut"],
+  },
+  {
+    label: "Toggle window fullscreen",
+    section: "hotkeys",
+    tab: "keys",
+    anchorTitle: "Global",
+    keywords: ["f11", "window fullscreen", "full screen app", "maximize window"],
+  },
+  {
+    label: "Toggle memory monitor",
+    section: "hotkeys",
+    tab: "keys",
+    anchorTitle: "Global",
+    keywords: ["memory hud", "ctrl shift m", "cache monitor", "developer"],
+  },
+  {
+    label: "Show test error page",
+    section: "hotkeys",
+    tab: "keys",
+    anchorTitle: "Global",
+    keywords: ["error page", "ctrl shift e", "test error", "developer"],
+  },
+  {
+    label: "Write a chat message",
+    section: "hotkeys",
+    tab: "keys",
+    anchorTitle: "Player",
+    keywords: ["chat key", "t key", "watch party chat", "together chat"],
+  },
+  {
+    label: "Jump through video 0-9",
+    section: "hotkeys",
+    tab: "keys",
+    anchorTitle: "Player",
+    keywords: ["number keys", "jump to percent", "digit seek", "0-9"],
+  },
+  {
     label: "Increase interface scale",
     section: "hotkeys",
     tab: "keys",
@@ -6922,6 +7051,13 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
     keywords: ["clip last 30 seconds", "save clip", "video capture", "c key", "clip with audio"],
   },
   {
+    label: "Clip length",
+    section: "hotkeys",
+    tab: "behaviour",
+    anchorTitle: "Behavior",
+    keywords: ["clip length", "clip seconds", "longer clip", "save video clip", "clip duration"],
+  },
+  {
     label: "Toggle Anime4K",
     section: "hotkeys",
     tab: "keys",
@@ -7013,6 +7149,27 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
     keywords: ["end key", "skip to end", "finish", "last seconds"],
   },
   {
+    label: "Set loop start (A)",
+    section: "hotkeys",
+    tab: "keys",
+    anchorTitle: "Player",
+    keywords: ["ab loop start", "loop point a", "repeat section", "shift i"],
+  },
+  {
+    label: "Set loop end (B)",
+    section: "hotkeys",
+    tab: "keys",
+    anchorTitle: "Player",
+    keywords: ["ab loop end", "loop point b", "repeat section", "shift o"],
+  },
+  {
+    label: "Clear A-B loop",
+    section: "hotkeys",
+    tab: "keys",
+    anchorTitle: "Player",
+    keywords: ["stop ab loop", "clear loop", "end repeat", "shift l"],
+  },
+  {
     label: "Volume up",
     section: "hotkeys",
     tab: "keys",
@@ -7046,6 +7203,13 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
     tab: "keys",
     anchorTitle: "Player",
     keywords: ["alternate subtitle key", "c key", "muscle memory", "second binding"],
+  },
+  {
+    label: "Cycle subtitles backward",
+    section: "hotkeys",
+    tab: "keys",
+    anchorTitle: "Player",
+    keywords: ["previous subtitle", "reverse subtitle cycle", "shift s", "subtitles back"],
   },
   {
     label: "Subtitle delay −0.1s",
@@ -7936,23 +8100,6 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
     ],
   },
   {
-    label: "Get beta updates",
-    section: "updates",
-    anchorTitle: "Updates",
-    keywords: [
-      "join beta",
-      "join the beta",
-      "beta program",
-      "early access",
-      "beta channel",
-      "early builds",
-      "prerelease",
-      "beta opt in",
-      "nightly",
-      "back to stable",
-    ],
-  },
-  {
     label: "Roll back to an earlier build",
     section: "updates",
     anchorTitle: "Updates",
@@ -8454,6 +8601,21 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
     ],
   },
   {
+    label: "Jump to the next unwatched episode",
+    section: "library",
+    tab: "detail",
+    anchorTitle: "Episode cards",
+    keywords: [
+      "scroll to episode",
+      "first unwatched",
+      "next up",
+      "auto scroll",
+      "jump to episode",
+      "where i left off",
+      "season change scroll",
+    ],
+  },
+  {
     label: "Hide and skip episodes",
     section: "library",
     tab: "detail",
@@ -8466,6 +8628,21 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
       "up next skip",
       "show hidden",
       "episode hiding",
+    ],
+  },
+  {
+    label: "Friends’ ratings on posters",
+    section: "library",
+    tab: "cards",
+    anchorTitle: "Hover preview",
+    keywords: [
+      "friends ratings on posters",
+      "friends rated titles",
+      "friend avatars",
+      "pfps on posters",
+      "friend profile pictures",
+      "poster friends",
+      "تقييمات الأصدقاء على الملصقات",
     ],
   },
   {
@@ -9471,6 +9648,19 @@ const SETTINGS_OPTIONS: SettingsOption[] = [
     tab: "behaviour",
     anchorTitle: "Behavior",
     keywords: ["speed step", "playback rate step", "speed increment", "0.25x", "bracket keys"],
+  },
+  {
+    label: "Scroll over the speed button to change speed",
+    section: "hotkeys",
+    tab: "behaviour",
+    anchorTitle: "Behavior",
+    keywords: [
+      "scroll wheel speed",
+      "mouse wheel playback speed",
+      "wheel rate",
+      "speed button scroll",
+      "faster slower wheel",
+    ],
   },
   {
     label: "Toggle subtitles on/off",
@@ -11435,7 +11625,6 @@ setSettingsSearchVocabulary([
 
 export function useNavSearch(trimmed: string) {
   const t = useT();
-  const experimentalAccess = useExperimentalAccess();
   const features = useInstallFeatures();
   const gamesEnabled = features.games;
   const libraryEnabled = quickLibraryAvailable(features.games, features.music);
@@ -11462,7 +11651,6 @@ export function useNavSearch(trimmed: string) {
       (o) =>
         (o.feature !== "games" || gamesEnabled) &&
         (o.feature !== "library" || libraryEnabled) &&
-        (o.label !== "Experimental builds" || experimentalAccess) &&
         matchesSettingsSearch(
           trimmed,
           o.anchorTitle ? [o.label, o.anchorTitle] : [o.label],
@@ -11474,7 +11662,7 @@ export function useNavSearch(trimmed: string) {
         rankSettingsSearch(trimmed, a.label, a.keywords ?? []) -
         rankSettingsSearch(trimmed, b.label, b.keywords ?? []),
     );
-  }, [experimentalAccess, gamesEnabled, libraryEnabled, t, trimmed]);
+  }, [gamesEnabled, libraryEnabled, t, trimmed]);
   return { matches, optionMatches };
 }
 
@@ -11792,6 +11980,7 @@ export function SettingsNav({
         : "•",
     badges: null,
     awardIcons: null,
+    dmNotifications: null,
     webhooks: webhookActive ? "live" : null,
     hotkeys: null,
     bug: null,

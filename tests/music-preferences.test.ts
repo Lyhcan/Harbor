@@ -1,7 +1,13 @@
+import { NextTrackWarmup } from "../src/lib/music/next-track-warmup.ts";
+import { RecommendationContinuation } from "../src/lib/music/recommendation-continuation.ts";
+import { fillSingleSongQueue } from "../src/lib/music/single-song-queue.ts";
+import { youtubeRestrictionDelay } from "../src/lib/music/youtube-restriction.ts";
+import { withTimeout } from "../src/lib/progressive-rows.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import ts from "typescript";
+import { selectSourceCandidate } from "../src/lib/music/source-selection.ts";
 import { readMusicPreference, writeMusicPreference } from "../src/lib/music/preferences.ts";
 import { MusicQueueOrder, queueTrackKey } from "../src/lib/music/queue-order.ts";
 import { dedupeMusicTracks, sameMusicTrack } from "../src/lib/music/track-identity.ts";
@@ -90,6 +96,7 @@ function player(localStorage: unknown) {
       "@tauri-apps/api/event": { listen: async () => () => {} },
       react: {},
       "./catalog": {},
+      "./source-selection": { selectSourceCandidate },
       "./source-version": {
         compatibleVocalVersion: () => true,
         shouldResolvePreferredSource: () => false,
@@ -123,10 +130,18 @@ function player(localStorage: unknown) {
         explicitnessOf: () => 0,
         rankByExplicitness: (list: unknown[]) => list,
       },
+      "./next-track-warmup": { NextTrackWarmup },
+      "./recommendation-continuation": { RecommendationContinuation },
+      "./single-song-queue": { fillSingleSongQueue, singleSongRecommendations: async () => [] },
+      "./youtube-restriction": { youtubeRestrictionDelay },
+      "@/lib/progressive-rows": { withTimeout },
       "./transport": {
         musicAdvance: () => null,
         musicPrevious: () => null,
-        musicWarmTargets: () => [],
+        getMusicTransport: () => ({ shuffle: false, repeat: "off" }),
+        musicUpcoming: () => [],
+        musicPriorityNext: () => null,
+        subscribeTransport: () => () => {},
         resetMusicOrder: () => {},
       },
       "./recent-context": {

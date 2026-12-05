@@ -110,6 +110,7 @@ export type SubtitleLoadMetadata = {
   prepared?: boolean;
   cues?: SubCue[];
   autoSelectionEligible?: boolean;
+  imported?: boolean;
   originalUrl?: string;
   /**
    * The source advertises that the same URL can later serve a richer/updated file

@@ -18,6 +18,7 @@ import { clearAllLocalCw } from "./local-cw";
 import { clearAllResumeForProfile } from "./resume";
 import { clearCwCache } from "./continue-watching";
 import { clearWatchlistCache } from "./watchlist";
+import { stremioSessionKey, writeStremioSession } from "./stremio-session";
 
 type Session = { authKey: string; user: User };
 type AuthValue = {
@@ -28,15 +29,9 @@ type AuthValue = {
   signOut: () => void;
 };
 
-const PROFILE_KEY_PREFIX = "harbor.auth.";
-
-function profileAuthKey(id: string): string {
-  return PROFILE_KEY_PREFIX + id;
-}
-
 function readProfileSession(id: string): Session | null {
   try {
-    const raw = localStorage.getItem(profileAuthKey(id));
+    const raw = localStorage.getItem(stremioSessionKey(id));
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Session;
     if (!parsed?.authKey || !parsed?.user) return null;
@@ -48,8 +43,7 @@ function readProfileSession(id: string): Session | null {
 
 function writeProfileSession(id: string, session: Session | null): void {
   try {
-    if (session) localStorage.setItem(profileAuthKey(id), JSON.stringify(session));
-    else localStorage.removeItem(profileAuthKey(id));
+    writeStremioSession(id, session ? JSON.stringify(session) : null);
   } catch {
     return;
   }
@@ -155,6 +149,8 @@ export function purgeStremioAccountData(profileId?: string): void {
       "harbor.watchlist.v1",
       `harbor.watchlist.aggregate.v1.${pid}`,
       "harbor.watchlist.aggregate.v1",
+      `harbor.watchlistSeriesFinished.v1.${pid}`,
+      "harbor.watchlistSeriesFinished.v1",
       `harbor.newEpisodes.dismissed.${pid}`,
     ];
     for (const k of keys) localStorage.removeItem(k);
@@ -220,6 +216,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     setSession(sourceId ? readProfileSession(sourceId) : null);
   }, [sourceId]);
+
+  // commitSession/signOut can change the Stremio account without a profile
+  // event. The owner key reads the session for this exact source profile, so the
+  // stored write must land before subscribers recompute it.
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent("harbor:stremio-account-changed"));
+  }, [session, sourceId]);
 
   const commitSession = useCallback(
     (fresh: Session) => {

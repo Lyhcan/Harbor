@@ -218,6 +218,30 @@ async function getAnimeEpisodes(id: string): Promise<PlayEpisode[] | null> {
       if (img) ep.still = img;
     }
   }
+  // Provider air dates can lag AniList for a currently airing cour. When the
+  // list still contains a future episode, replace the dates from the same
+  // schedule the detail page banner uses. Completed lists are left alone so a
+  // single-seasons heuristic cannot rewrite old anime with irregular breaks.
+  if (
+    eps.some((episode) => {
+      const at = episode.airDate ? Date.parse(episode.airDate) : NaN;
+      return Number.isFinite(at) && at > Date.now();
+    })
+  ) {
+    try {
+      const [{ anilistIdForCwItem }, { fetchAnilistAiringSchedule, applyAiringSchedule }] =
+        await Promise.all([
+          import("@/lib/anilist/cw-next-airing"),
+          import("@/lib/anilist/next-airing"),
+        ]);
+      const anilistId = await anilistIdForCwItem(id);
+      if (anilistId != null) {
+        applyAiringSchedule(eps, await fetchAnilistAiringSchedule(anilistId));
+      }
+    } catch {
+      // AniList unavailable/rate-limited: keep provider dates.
+    }
+  }
   eps.sort((a, b) => a.season - b.season || a.episode - b.episode);
   if (generation === mediaCacheGeneration()) lruSet(addonEpsCache, cacheKey, eps, SEASON_CACHE_MAX);
   return eps;
@@ -293,7 +317,35 @@ type EpisodeSourceOptions = {
   episodeSources?: string[];
   tvdbKey?: string;
   tvdbSeasonType?: string;
+  signal?: AbortSignal;
+  /**
+   * Callers that decide whether a card is finished (CW advancement) must know
+   * when a provider could not answer. With this set, an unavailable or
+   * incomplete list throws instead of arriving as [].
+   */
+  requireComplete?: boolean;
 };
+
+export class EpisodeListUnavailableError extends Error {
+  constructor() {
+    super("episode list unavailable");
+    this.name = "EpisodeListUnavailableError";
+  }
+}
+
+// Episode sources coerce a failed lookup to null. Playback can live with an
+// empty list; advancement cannot, because it removes finished cards.
+// Known limit: a provider that answers with a *nonempty but incomplete* season
+// list still looks complete here. That is source-data quality, not a signal we
+// can recover without a per-provider completeness contract.
+function completeList(eps: PlayEpisode[] | null, required: boolean | undefined): PlayEpisode[] {
+  if (required && (eps == null || eps.length === 0)) throw new EpisodeListUnavailableError();
+  return eps ?? [];
+}
+
+function throwIfAborted(signal?: AbortSignal): void {
+  if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
+}
 
 type ConfiguredEpisodeSource =
   | { kind: "addon"; episodes: PlayEpisode[] }
@@ -480,12 +532,36 @@ export async function fetchAdjacentEpisodes(
     tvdbKey?: string;
     tvdbSeasonType?: string;
     kitsuStreamId?: string;
+    sourceMetaId?: string;
     imdbSeason?: number;
     imdbEpisode?: number;
     episodeEndOffset?: number;
+    signal?: AbortSignal;
     skip?: (season: number, episode: number, metaId?: string) => boolean;
   },
 ): Promise<Adjacent> {
+  // Native anime playback uses entry-relative coordinates, which may not match
+  // the configured generic episode provider's franchise-wide numbering.
+  const animeSeries =
+    animeSeriesFromStreamId(opts.kitsuStreamId) ??
+    (opts.sourceMetaId && isAnimeId(opts.sourceMetaId) ? opts.sourceMetaId : null) ??
+    (isAnimeId(meta.id) ? meta.id : null);
+  if (animeSeries) {
+    const eps = await getAnimeEpisodes(animeSeries);
+    const start = {
+      season: current.season,
+      episode: current.episode - (opts.episodeEndOffset ?? 0),
+    };
+    if (eps && animeCurrentIndex(eps, start, opts) >= 0) {
+      return animeAdjacent(animeSeries, eps, current, opts);
+    }
+    if (meta.id === animeSeries && meta.videos?.length) {
+      const embedded = addonVideos(meta.videos);
+      if (animeCurrentIndex(embedded, start, opts) >= 0) {
+        return animeAdjacent(animeSeries, embedded, current, opts);
+      }
+    }
+  }
   const configured = await configuredEpisodeSource(meta, opts);
   if (configured) {
     if (configured.kind === "addon") {
@@ -499,12 +575,6 @@ export async function fetchAdjacentEpisodes(
   if (addonOnlyMetadata() || preferCustomMeta())
     return computeAdjacent((await getAddonEpisodes(meta.id)) ?? [], current, opts.skip);
   const generation = mediaCacheGeneration();
-  const animeSeries = animeSeriesFromStreamId(opts.kitsuStreamId);
-  if (animeSeries) {
-    const eps = await getAnimeEpisodes(animeSeries);
-    if (eps) return animeAdjacent(animeSeries, eps, current, opts);
-  }
-
   if (meta.type !== "series" && !isAnimeId(meta.id)) return { prev: null, next: null };
 
   if (meta.id.startsWith("tt")) {
@@ -518,7 +588,7 @@ export async function fetchAdjacentEpisodes(
       preferCustomMeta(),
     ]);
     if (!opts.skip && ttCache.has(key)) return ttCache.get(key)!;
-    const eps = await loadCinemetaEpisodes(meta.id, opts.tmdbKey);
+    const eps = await loadCinemetaEpisodes(meta.id, opts.tmdbKey, opts.signal);
     if (!eps) return { prev: null, next: null };
     const result = computeAdjacent(eps, current, opts.skip);
     if (!opts.skip && generation === mediaCacheGeneration())
@@ -565,7 +635,7 @@ export async function fetchUpcomingEpisodes(
   }
   if ((meta.type !== "series" && !isAnimeId(meta.id)) || count <= 0) return [];
   if (meta.id.startsWith("tt")) {
-    const eps = await loadCinemetaEpisodes(meta.id, opts.tmdbKey);
+    const eps = await loadCinemetaEpisodes(meta.id, opts.tmdbKey, opts.signal);
     if (!eps) return [];
     const idx = eps.findIndex((v) => v.season === current.season && v.episode === current.episode);
     if (idx === -1) return eps.slice(0, count);
@@ -648,7 +718,12 @@ async function overlayTmdbEpisodeNames(
   return eps.map((e) => patched.get(e) ?? e);
 }
 
-async function loadCinemetaEpisodes(id: string, tmdbKey?: string): Promise<PlayEpisode[] | null> {
+async function loadCinemetaEpisodes(
+  id: string,
+  tmdbKey?: string,
+  signal?: AbortSignal,
+): Promise<PlayEpisode[] | null> {
+  throwIfAborted(signal);
   const cleanId = id.replace(/^(series|movie):/, "");
   if (!cleanId.startsWith("tt")) return null;
   const generation = mediaCacheGeneration();
@@ -661,9 +736,11 @@ async function loadCinemetaEpisodes(id: string, tmdbKey?: string): Promise<PlayE
     readAuthKey(),
   ]);
   if (cinemetaListCache.has(cacheKey)) return cinemetaListCache.get(cacheKey)!;
-  const res = await fetch(`https://v3-cinemeta.strem.io/meta/series/${cleanId}.json`);
+  const res = await fetch(`https://v3-cinemeta.strem.io/meta/series/${cleanId}.json`, { signal });
+  throwIfAborted(signal);
   if (!res.ok) return null;
   const json = await res.json();
+  throwIfAborted(signal);
   const raw = (json?.meta?.videos ?? []) as Array<{
     season?: number;
     episode?: number;
@@ -691,6 +768,30 @@ async function loadCinemetaEpisodes(id: string, tmdbKey?: string): Promise<PlayE
       overview: v.overview || v.description,
       airDate: v.released || v.firstAired,
     });
+  }
+  // Provider air dates can lag AniList for a currently airing cour. When the
+  // list still contains a future episode, replace the dates from the same
+  // schedule the detail page banner uses. Completed lists are left alone so a
+  // single-seasons heuristic cannot rewrite old anime with irregular breaks.
+  if (
+    eps.some((episode) => {
+      const at = episode.airDate ? Date.parse(episode.airDate) : NaN;
+      return Number.isFinite(at) && at > Date.now();
+    })
+  ) {
+    try {
+      const [{ anilistIdForCwItem }, { fetchAnilistAiringSchedule, applyAiringSchedule }] =
+        await Promise.all([
+          import("@/lib/anilist/cw-next-airing"),
+          import("@/lib/anilist/next-airing"),
+        ]);
+      const anilistId = await anilistIdForCwItem(id);
+      if (anilistId != null) {
+        applyAiringSchedule(eps, await fetchAnilistAiringSchedule(anilistId));
+      }
+    } catch {
+      // AniList unavailable/rate-limited: keep provider dates.
+    }
   }
   eps.sort((a, b) => a.season - b.season || a.episode - b.episode);
   if (prefer) await overlayPreferredEpisodes(id, eps);
@@ -723,7 +824,9 @@ function uniqueAnimeSeasons(eps: PlayEpisode[] | null): number[] {
 }
 
 export async function fetchSeasonList(meta: Meta, opts: EpisodeSourceOptions): Promise<number[]> {
+  throwIfAborted(opts.signal);
   const configured = await configuredEpisodeSource(meta, opts);
+  throwIfAborted(opts.signal);
   if (configured) {
     if (configured.kind === "addon") return uniqueSeasons(configured.episodes);
     if (configured.kind === "tmdb") return configured.seasons;
@@ -736,7 +839,7 @@ export async function fetchSeasonList(meta: Meta, opts: EpisodeSourceOptions): P
     return uniqueSeasons(await getAddonEpisodes(meta.id));
   if (meta.type !== "series" && !isAnimeId(meta.id)) return [];
   if (meta.id.startsWith("tt")) {
-    const nums = uniqueSeasons(await loadCinemetaEpisodes(meta.id, opts.tmdbKey));
+    const nums = uniqueSeasons(await loadCinemetaEpisodes(meta.id, opts.tmdbKey, opts.signal));
     return filterForeignAnimeSeasons(meta.id, meta.id, nums);
   }
   if (parseTmdbTvId(meta.id) != null && opts.tmdbKey) {
@@ -748,12 +851,41 @@ export async function fetchSeasonList(meta: Meta, opts: EpisodeSourceOptions): P
   return uniqueAnimeSeasons(await getNonStandardEpisodes(meta));
 }
 
+function countBySeason(eps: PlayEpisode[] | null): Array<[number, number]> {
+  const counts = new Map<number, number>();
+  for (const e of eps ?? []) counts.set(e.season, (counts.get(e.season) ?? 0) + 1);
+  return [...counts];
+}
+
+// Regular-season episode counts, used to derive absolute numbers for providers that don't send them.
+export async function fetchSeasonEpisodeCounts(
+  meta: Meta,
+  opts: EpisodeSourceOptions,
+): Promise<Array<[number, number]>> {
+  if (meta.type !== "series" || isAnimeId(meta.id)) return [];
+  const configured = await configuredEpisodeSource(meta, opts);
+  if (configured?.kind === "addon") return countBySeason(configured.episodes);
+  if (configured?.kind === "tvdb")
+    return configured.order.seasons.map((s) => [s.seasonNumber, s.episodeCount]);
+  if (!configured && (addonOnlyMetadata() || preferCustomMeta()))
+    return countBySeason(await getAddonEpisodes(meta.id));
+  if (!configured && meta.id.startsWith("tt"))
+    return countBySeason(await loadCinemetaEpisodes(meta.id, opts.tmdbKey, opts.signal));
+  if (configured?.kind === "tmdb" || (parseTmdbTvId(meta.id) != null && opts.tmdbKey)) {
+    const detail = await tmdbDetails(opts.tmdbKey, meta).catch(() => null);
+    return (detail?.seasons ?? []).map((s) => [s.seasonNumber, s.episodeCount]);
+  }
+  return [];
+}
+
 export async function fetchSeasonEpisodes(
   meta: Meta,
   season: number,
   opts: EpisodeSourceOptions,
 ): Promise<PlayEpisode[]> {
+  throwIfAborted(opts.signal);
   const configured = await configuredEpisodeSource(meta, opts);
+  throwIfAborted(opts.signal);
   if (configured) {
     if (configured.kind === "addon") {
       return configured.episodes.filter((episode) => episode.season === season);
@@ -770,7 +902,7 @@ export async function fetchSeasonEpisodes(
   // player's season browser until that path is modelled.
   if (season === 0 && !isAnimeId(meta.id)) return [];
   if (meta.id.startsWith("tt")) {
-    const eps = await loadCinemetaEpisodes(meta.id, opts.tmdbKey);
+    const eps = await loadCinemetaEpisodes(meta.id, opts.tmdbKey, opts.signal);
     return (eps ?? []).filter((e) => e.season === season);
   }
   const seasonTmdbTvId = parseTmdbTvId(meta.id);
@@ -785,22 +917,61 @@ export async function fetchEpisodeList(
   meta: Meta,
   opts: EpisodeSourceOptions,
 ): Promise<PlayEpisode[]> {
+  throwIfAborted(opts.signal);
   const configured = await configuredEpisodeSource(meta, opts);
+  throwIfAborted(opts.signal);
   if (configured) {
-    if (configured.kind === "addon") return configured.episodes;
-    if (configured.kind === "tvdb") return tvdbEpisodes(configured.order);
-    return tmdbSourceEpisodes(configured.id, configured.seasons, opts.tmdbKey);
+    if (configured.kind === "addon") return completeList(configured.episodes, opts.requireComplete);
+    if (configured.kind === "tvdb")
+      return completeList(tvdbEpisodes(configured.order), opts.requireComplete);
+    return tmdbSourceEpisodes(
+      configured.id,
+      configured.seasons,
+      opts.tmdbKey,
+      opts.requireComplete,
+    );
   }
-  if (addonOnlyMetadata() || preferCustomMeta()) return (await getAddonEpisodes(meta.id)) ?? [];
+  if (addonOnlyMetadata() || preferCustomMeta())
+    return completeList(await getAddonEpisodes(meta.id), opts.requireComplete);
   if (meta.type !== "series" && !isAnimeId(meta.id)) return [];
-  if (meta.id.startsWith("tt")) return (await loadCinemetaEpisodes(meta.id, opts.tmdbKey)) ?? [];
+  if (meta.id.startsWith("tt"))
+    return completeList(
+      await loadCinemetaEpisodes(meta.id, opts.tmdbKey, opts.signal),
+      opts.requireComplete,
+    );
   if (parseTmdbTvId(meta.id) != null && opts.tmdbKey) {
     const seasons = await fetchSeasonList(meta, opts);
     const all: PlayEpisode[] = [];
-    for (const s of seasons) all.push(...(await fetchSeasonEpisodes(meta, s, opts)));
+    let incomplete = seasons.length === 0;
+    for (const s of seasons) {
+      throwIfAborted(opts.signal);
+      const eps = await fetchSeasonEpisodes(meta, s, opts);
+      // A season the provider could not answer leaves a hole in the list that
+      // looks like "no next episode" to the caller.
+      if (eps.length === 0) incomplete = true;
+      all.push(...eps);
+    }
+    if (opts.requireComplete && (incomplete || all.length === 0))
+      throw new EpisodeListUnavailableError();
     return all;
   }
-  return (await getNonStandardEpisodes(meta)) ?? [];
+  return completeList(await getNonStandardEpisodes(meta), opts.requireComplete);
+}
+
+/** The first listed episode strictly after `from`, crossing seasons even when `from` is not listed; null at the finale. */
+export function nextEpisodeAfter(
+  eps: PlayEpisode[],
+  from: { season: number; episode: number },
+): PlayEpisode | null {
+  let best: PlayEpisode | null = null;
+  for (const e of eps) {
+    if (e.season < 1) continue;
+    const after = e.season > from.season || (e.season === from.season && e.episode > from.episode);
+    if (!after) continue;
+    if (!best || e.season < best.season || (e.season === best.season && e.episode < best.episode))
+      best = e;
+  }
+  return best;
 }
 
 export function nextUnwatchedAfter(
@@ -944,9 +1115,16 @@ async function tmdbSourceEpisodes(
   id: number,
   seasons: number[],
   key: string,
+  requireComplete = false,
 ): Promise<PlayEpisode[]> {
   const out: PlayEpisode[] = [];
-  for (const season of seasons) out.push(...(await tmdbSeason(key, id, season)));
+  let incomplete = seasons.length === 0;
+  for (const season of seasons) {
+    const eps = await tmdbSeason(key, id, season);
+    if (eps.length === 0) incomplete = true;
+    out.push(...eps);
+  }
+  if (requireComplete && (incomplete || out.length === 0)) throw new EpisodeListUnavailableError();
   return out.sort((a, b) => a.season - b.season || a.episode - b.episode);
 }
 

@@ -7,10 +7,13 @@ import {
   savePlayback,
   streamMatchesEntry,
 } from "@/lib/playback-history";
-import type { PlayerBridge } from "@/lib/player/bridge";
+import type { PlayerBridge, PlayerSnapshot } from "@/lib/player/bridge";
 import { getPlaybackPosition } from "@/lib/player/playback-clock";
+import { isPlaybackFinished } from "@/lib/player/playback-end";
 import { saveResumeMs } from "@/lib/resume";
 import { useProfiles } from "@/lib/profiles";
+import { useSettings } from "@/lib/settings";
+import { isAnimePlayback, watchedThreshold } from "@/lib/watched-threshold";
 import { exitWindowFullscreenOnPlayerClose } from "@/lib/fullscreen-state";
 import type { PartialSyncState } from "@/lib/together/provider";
 import { useView, type PlayerSrc, type PlayerStreamRef } from "@/lib/view";
@@ -22,6 +25,7 @@ export function usePlayerExit(params: {
   src: PlayerSrc;
   season: number | undefined;
   episode: number | undefined;
+  snap: PlayerSnapshot;
   bridgeRef: RefObject<PlayerBridge | null>;
   liveUrl: string;
   liveStreamRef: PlayerStreamRef | undefined;
@@ -32,6 +36,8 @@ export function usePlayerExit(params: {
   exitPip: () => Promise<void>;
   castActiveRef: RefObject<boolean>;
   stopCast: () => Promise<void>;
+  /** True while the host closes the player to move the room to another title. */
+  stayInRoomRef?: RefObject<boolean>;
   publishState: (state: PartialSyncState) => void;
   notifyHostLeaving: () => void;
   clearInvite: () => void;
@@ -42,6 +48,7 @@ export function usePlayerExit(params: {
     src,
     season,
     episode,
+    snap,
     bridgeRef,
     liveUrl,
     liveStreamRef,
@@ -60,21 +67,29 @@ export function usePlayerExit(params: {
   } = params;
 
   const { activeProfile } = useProfiles();
+  const { settings } = useSettings();
+  const finishRatio = watchedThreshold(settings, isAnimePlayback(src), 85) / 100;
 
   const closePlayer = useCallback(async () => {
     await captureExitSnapshot();
     const pos = getPlaybackPosition();
     if (Number.isFinite(pos) && pos > 0) {
-      saveResumeMs(
-        src.meta.id,
-        pos * 1000,
-        season,
-        episode,
-        undefined,
-        undefined,
-        undefined,
-        activeProfile?.id,
-      );
+      // The autosave clears resume on completion; writing it again here would
+      // resurrect a finished episode as resumable (and could beat newer
+      // progress in ordering). Resume ownership stays with the autosave on a
+      // finished close, and only in-progress closes preserve the position.
+      if (!isPlaybackFinished(snap, pos, finishRatio)) {
+        saveResumeMs(
+          src.meta.id,
+          pos * 1000,
+          season,
+          episode,
+          undefined,
+          undefined,
+          undefined,
+          activeProfile?.id,
+        );
+      }
       if (liveStreamRef && pos >= REMEMBER_MIN_SEC) {
         const rememberedUrl = (src.historyUrl ?? liveUrl) || src.url;
         savePlayback(
@@ -88,7 +103,7 @@ export function usePlayerExit(params: {
     await exitPip();
     if (castActiveRef.current) await stopCast().catch(() => {});
     await exitWindowFullscreenOnPlayerClose();
-    if (inRoom && isHost) {
+    if (inRoom && isHost && !params.stayInRoomRef?.current) {
       publishState({
         mediaId: null,
         mediaTitle: null,
@@ -106,6 +121,7 @@ export function usePlayerExit(params: {
     }
   }, [
     captureExitSnapshot,
+    finishRatio,
     exitPlayback,
     src.meta.id,
     src.meta.name,
@@ -123,6 +139,8 @@ export function usePlayerExit(params: {
     src.url,
     stopCast,
     castActiveRef,
+    snap.status,
+    snap.durationSec,
     activeProfile?.id,
   ]);
 

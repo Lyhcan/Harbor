@@ -18,13 +18,15 @@ import {
   type SearchResults,
 } from "@/lib/search";
 import {
+  createAddonSearchCatalogReader,
   searchAddonCatalogs,
   searchAddonGroups,
   mergeMetas,
   type AddonQuery,
 } from "@/lib/search-addons";
 import { searchAddonIndex } from "@/lib/search-addon-index";
-import { createSearchRequestGuard } from "@/lib/search-request-guard";
+import { getSearchDisplayState } from "@/lib/search-display-state";
+import { settleSearchSource } from "@/lib/search-request-guard";
 import { normalizeSearchQuery } from "@/lib/search-query";
 import { orderedMetadataAddons } from "@/lib/metadata-addons";
 import { addonKeyFromSource } from "@/lib/metadata-sources";
@@ -46,6 +48,8 @@ import { anilistCharacterSearch, type CharacterHit } from "@/lib/anilist/charact
 import { gatherCatalogAddons, type Addon } from "@/lib/addons";
 import { useAuth } from "@/lib/auth";
 import { useSettings } from "@/lib/settings";
+import { effectiveBinding, eventToBinding } from "@/lib/hotkeys";
+import { useInstallFeatures, useInstallFeaturesReady } from "@/lib/features/install";
 import { usePlaylists } from "@/lib/iptv/playlists-store";
 import { isMagnetInput, isDirectVideoUrl } from "@/lib/torrent/magnet";
 import { useView, type Frame } from "@/lib/view";
@@ -80,6 +84,7 @@ function cachedSearch<T>(
   cache: SearchCache<T>,
   key: string,
   ttlMs: number,
+  signal: AbortSignal,
   load: () => Promise<T>,
 ): Promise<T> {
   const now = Date.now();
@@ -89,6 +94,7 @@ function cachedSearch<T>(
   const cached = cache.get(key);
   if (cached) return Promise.resolve(cached.result);
   return load().then((result) => {
+    signal.throwIfAborted();
     if (cache.size >= MAX_CACHE_ENTRIES) {
       const oldest = cache.keys().next().value;
       if (oldest) cache.delete(oldest);
@@ -186,6 +192,13 @@ function saveRecent(items: string[]): void {
 
 export function SearchProvider({ children }: { children: ReactNode }) {
   const { settings } = useSettings();
+  const installFeatures = useInstallFeatures();
+  // Until the native answer is here the store reports every component as installed. An optional
+  // source is not asked before that, so no query is sent for a component that was left out.
+  const installFeaturesReady = useInstallFeaturesReady();
+  const mangaAllowed = settings.mangaEnabled && installFeaturesReady && installFeatures.manga;
+  const musicAllowed = installFeaturesReady && installFeatures.music;
+  const ebookAllowed = installFeaturesReady && installFeatures.ebook;
   const playlists = usePlaylists();
   const { authKey } = useAuth();
   const { hiddenTabs } = useParental();
@@ -197,8 +210,6 @@ export function SearchProvider({ children }: { children: ReactNode }) {
   const [aiHold, setAiHold] = useState(false);
   const [retryNonce, setRetryNonce] = useState(0);
   const [recent, setRecent] = useState<string[]>(() => loadRecent());
-  const debounceRef = useRef<number | null>(null);
-  const requestGuardRef = useRef(createSearchRequestGuard());
   const tmdbCacheRef = useRef<SearchCache<SearchResults | null>>(new Map());
   const animeCacheRef = useRef<SearchCache<Awaited<ReturnType<typeof searchAnime>>>>(new Map());
   const cinemetaCacheRef = useRef<SearchCache<Awaited<ReturnType<typeof searchCinemeta>>>>(
@@ -228,9 +239,7 @@ export function SearchProvider({ children }: { children: ReactNode }) {
   }, [hiddenTabs.anime]);
 
   useEffect(() => {
-    const id = requestGuardRef.current.begin();
     const trimmed = query.trim();
-    if (debounceRef.current) window.clearTimeout(debounceRef.current);
     if (!trimmed) {
       setResults(null);
       setAddonQueries([]);
@@ -247,20 +256,16 @@ export function SearchProvider({ children }: { children: ReactNode }) {
     setAddonQueries([]);
     setStatus("typing");
     const animeAllowed = !hiddenTabs.anime && !settings.hideContent.anime;
-    const mangaAllowed = settings.mangaEnabled;
     const franchiseAllowed = animeAllowed || mangaAllowed;
     const liveTvAllowed = !hiddenTabs.liveTv && playlists.length > 0;
-    debounceRef.current = window.setTimeout(() => {
-      if (!requestGuardRef.current.isCurrent(id)) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const debounce = window.setTimeout(() => {
+      if (signal.aborted) return;
       setStatus("loading");
       const liveTv = liveTvAllowed ? searchLiveTvChannels(trimmed, playlists) : [];
       const guard = <T,>(p: Promise<T>, fallback: T): Promise<T> =>
-        Promise.race([
-          p.catch(() => fallback),
-          new Promise<T>((resolve) => {
-            window.setTimeout(() => resolve(fallback), SOURCE_TIMEOUT_MS);
-          }),
-        ]);
+        settleSearchSource(p, fallback, SOURCE_TIMEOUT_MS, signal);
       const normalizedQuery = normalizeSearchQuery(trimmed);
       const tmdbCacheKey = [
         settings.tmdbKey,
@@ -287,6 +292,7 @@ export function SearchProvider({ children }: { children: ReactNode }) {
         : ["__default_search_addons__", "tmdb"];
       let searchAddons: Addon[] = [];
       const addonsP = ensureAddons().then((addons) => {
+        signal.throwIfAborted();
         const metadata = orderedMetadataAddons(addons, metadataOrder);
         const keys = new Set(metadata.map((addon) => addon.transportUrl));
         searchAddons = [...metadata, ...addons.filter((addon) => !keys.has(addon.transportUrl))];
@@ -296,10 +302,11 @@ export function SearchProvider({ children }: { children: ReactNode }) {
         settings.addonOnlyMetadata && !settings.searchTmdbTopMatch
           ? Promise.resolve(null)
           : guard<SearchResults | null>(
-              cachedSearch(tmdbCacheRef.current, tmdbCacheKey, TMDB_CACHE_TTL_MS, () =>
+              cachedSearch(tmdbCacheRef.current, tmdbCacheKey, TMDB_CACHE_TTL_MS, signal, () =>
                 searchAll(settings.tmdbKey, trimmed, {
                   excludeGenres,
                   topMatchOnly: settings.addonOnlyMetadata,
+                  signal,
                 }),
               ),
               null,
@@ -307,8 +314,12 @@ export function SearchProvider({ children }: { children: ReactNode }) {
       const animePromise =
         animeAllowed && !settings.addonOnlyMetadata
           ? guard(
-              cachedSearch(animeCacheRef.current, normalizedQuery, SECONDARY_CACHE_TTL_MS, () =>
-                searchAnime(trimmed),
+              cachedSearch(
+                animeCacheRef.current,
+                normalizedQuery,
+                SECONDARY_CACHE_TTL_MS,
+                signal,
+                () => searchAnime(trimmed, undefined, signal),
               ),
               [],
             )
@@ -316,17 +327,22 @@ export function SearchProvider({ children }: { children: ReactNode }) {
       const mangaPromise: Promise<MangaSummary[]> = mangaAllowed
         ? guard(searchManga(trimmed), [])
         : Promise.resolve([]);
-      const musicPromise: Promise<MusicSearchHit[]> = guard(
-        searchTyped(trimmed, 10).then(toMusicHits),
+      const musicPromise: Promise<MusicSearchHit[]> = musicAllowed
+        ? guard(searchTyped(trimmed, 10).then(toMusicHits), [])
+        : Promise.resolve([]);
+      const ebookPromise: Promise<EBook[]> = ebookAllowed
+        ? guard(searchEBooks(trimmed), [])
+        : Promise.resolve([]);
+      const sportsPromise: Promise<SportsEventHit[]> = guard(
+        searchSportsEvents(trimmed, signal),
         [],
       );
-      const ebookPromise: Promise<EBook[]> = guard(searchEBooks(trimmed), []);
-      const sportsPromise: Promise<SportsEventHit[]> = guard(searchSportsEvents(trimmed), []);
       const charactersPromise: Promise<CharacterHit[]> = franchiseAllowed
-        ? guard(anilistCharacterSearch(trimmed), [])
+        ? guard(anilistCharacterSearch(trimmed, signal), [])
         : Promise.resolve([]);
+      const readAddonCatalog = createAddonSearchCatalogReader(signal);
       const addonPromise = guard(
-        addonsP.then((a) => searchAddonCatalogs(a, trimmed)),
+        addonsP.then((a) => searchAddonCatalogs(a, trimmed, readAddonCatalog)),
         { movies: [], series: [] },
       );
       const addonGroupsPromise = guard(
@@ -335,6 +351,7 @@ export function SearchProvider({ children }: { children: ReactNode }) {
             a,
             trimmed,
             (g) => {
+              if (signal.aborted) return;
               acc.groups = [...acc.groups.filter((x) => x.id !== g.id), g];
               publish();
             },
@@ -342,17 +359,18 @@ export function SearchProvider({ children }: { children: ReactNode }) {
             // the 8s outer guard resolves [] and would wipe visible groups; addon slots
             // arrive only through this stream, so there is nothing for it to wipe.
             //
-            // Its own setState, never publish(). publish() writes `results`, and the
-            // pending burst fires before any source has answered, so routing this
-            // through it turned `results` non-null with nothing in it and killed the
-            // desktop overlay's loading skeleton.
+            // Its own setState, never publish(). The pending burst fires before any source
+            // has answered, and publish() leaves `results` null until there is something to
+            // show, for the sake of the desktop overlay's loading skeleton.
             (q) => {
-              if (!requestGuardRef.current.isCurrent(id)) return;
+              if (signal.aborted) return;
               const metas = settings.hideContent.anime
                 ? q.metas.filter((m) => !metaLooksAnime(m))
                 : q.metas;
               setAddonQueries((prev) => upsertAddonQuery(prev, { ...q, metas }));
             },
+            readAddonCatalog,
+            signal,
           ),
         ),
         [],
@@ -360,8 +378,12 @@ export function SearchProvider({ children }: { children: ReactNode }) {
       const cinemetaPromise = settings.addonOnlyMetadata
         ? Promise.resolve({ movies: [], series: [] })
         : guard(
-            cachedSearch(cinemetaCacheRef.current, normalizedQuery, SECONDARY_CACHE_TTL_MS, () =>
-              searchCinemeta(trimmed),
+            cachedSearch(
+              cinemetaCacheRef.current,
+              normalizedQuery,
+              SECONDARY_CACHE_TTL_MS,
+              signal,
+              () => searchCinemeta(trimmed, signal),
             ),
             { movies: [], series: [] },
           );
@@ -377,8 +399,9 @@ export function SearchProvider({ children }: { children: ReactNode }) {
         cine: { movies: [], series: [] } as Awaited<typeof cinemetaPromise>,
         groups: [] as Awaited<typeof addonGroupsPromise>,
       };
+      let settled = false;
       const publish = () => {
-        if (!requestGuardRef.current.isCurrent(id)) return;
+        if (signal.aborted) return;
         const base: SearchResults = tmdbResult ?? {
           query: trimmed,
           topMatch: null,
@@ -461,7 +484,7 @@ export function SearchProvider({ children }: { children: ReactNode }) {
           exactAnimeTop && !sameSearchTitle(configuredTop?.meta.name, trimmed)
             ? exactAnimeTop
             : configuredTop;
-        setResults({
+        const next: SearchResults = {
           ...base,
           topMatch:
             settings.hideContent.anime && topMatch && metaLooksAnime(topMatch.meta)
@@ -478,7 +501,12 @@ export function SearchProvider({ children }: { children: ReactNode }) {
           characters: acc.characters,
           addonGroups: dedupedGroups,
           addons: searchAddonIndex(trimmed),
-        });
+        };
+        // The first result takes the loading rows off the screen, so while lookups are pending it
+        // has to have something to show. A source that is not queried answers before all others.
+        const { hasResults, tmdbUnavailable } = getSearchDisplayState(next, trimmed, "loading");
+        if (!settled && !hasResults && !tmdbUnavailable && !next.intent) return;
+        setResults(next);
       };
       void tmdbPromise.then((r) => {
         tmdbResult = r;
@@ -538,17 +566,16 @@ export function SearchProvider({ children }: { children: ReactNode }) {
         cinemetaPromise,
         addonGroupsPromise,
       ]).then(() => {
-        if (!requestGuardRef.current.isCurrent(id)) return;
+        if (signal.aborted) return;
+        settled = true;
         publish();
         setStatus("done");
       });
     }, 180);
 
     return () => {
-      if (debounceRef.current) {
-        window.clearTimeout(debounceRef.current);
-        debounceRef.current = null;
-      }
+      window.clearTimeout(debounce);
+      controller.abort();
     };
   }, [
     query,
@@ -566,14 +593,16 @@ export function SearchProvider({ children }: { children: ReactNode }) {
     hiddenTabs.anime,
     settings.hideContent.anime,
     hiddenTabs.liveTv,
-    settings.mangaEnabled,
+    mangaAllowed,
+    musicAllowed,
+    ebookAllowed,
     authKey,
   ]);
 
+  const overlayKey = effectiveBinding("globalSearchOverlay", settings.hotkeys ?? {});
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const k = (e.key ?? "").toLowerCase();
-      if ((e.metaKey || e.ctrlKey) && k === "k") {
+      if (overlayKey && eventToBinding(e) === overlayKey) {
         e.preventDefault();
         setOpen((o) => !o);
         return;
@@ -585,7 +614,7 @@ export function SearchProvider({ children }: { children: ReactNode }) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open]);
+  }, [open, overlayKey]);
 
   const setQuery = useCallback((q: string) => setQueryState(q), []);
 

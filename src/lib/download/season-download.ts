@@ -102,7 +102,7 @@ function packFileForEpisode(files: EngineFile[], ep: PlayEpisode): number {
   const vids = files.filter((f) => isVideoFile(f.name));
   const pool = vids.length > 0 ? vids : files;
   const mi = matchEpisodeFileIndex(
-    pool.map((f) => f.name),
+    pool.map((f) => f.path),
     { season: ep.imdbSeason ?? ep.season ?? null, episode: ep.imdbEpisode ?? ep.episode ?? null },
   );
   return mi >= 0 ? pool[mi].idx : -1;
@@ -122,7 +122,12 @@ async function downloadPackViaEngine(
 ): Promise<SeasonDownloadResult | null> {
   const hash = stream.infoHash;
   if (!hash) return null;
-  const added = await torrentEngineAdd(magnetFromHash(hash), trackersFromSources(stream.sources));
+  const added = await torrentEngineAdd(
+    magnetFromHash(hash),
+    trackersFromSources(stream.sources),
+    undefined,
+    "download",
+  );
   if (!added || added.files.length === 0 || signal.aborted) return null;
 
   const result: SeasonDownloadResult = { total: targets.length, queued: 0, failed: 0 };

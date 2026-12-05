@@ -83,6 +83,7 @@ export function BpPlayerSubtitles(props: BpPlayerSubtitlesProps) {
     const keep = new Set(filterTracksByPreferredLanguage(tracks, preferred));
     for (const track of tracks) {
       if (
+        track.imported ||
         hasImportedSubTitle(track.title) ||
         importedTitles.has(track.title ?? "") ||
         isAiSubtitleTrack(track)
@@ -306,7 +307,9 @@ export function BpPlayerSubtitles(props: BpPlayerSubtitlesProps) {
               />
               {visible.map((track) => {
                 const imported =
-                  hasImportedSubTitle(track.title) || importedTitles.has(track.title ?? "");
+                  track.imported ||
+                  hasImportedSubTitle(track.title) ||
+                  importedTitles.has(track.title ?? "");
                 const badges = tagsOf(track, t);
                 if (imported) badges.unshift(t("Yours"));
                 if (best?.track.id === track.id) badges.unshift(t("Best match"));

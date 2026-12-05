@@ -7,7 +7,8 @@ function harness() {
   const loads: any[] = [];
   let plays = 0,
     pauses = 0,
-    resolves = 0;
+    resolves = 0,
+    prefetches = 0;
   let resolve = async () => ({ ms: 600000, finished: false });
   const settings = { resumePrompt: false, resumePlayback: true };
   const bridge = {
@@ -36,9 +37,18 @@ function harness() {
   };
   const h = hookHarness("src/views/player/hooks/use-bridge-load.ts", "useBridgeLoad", {
     "@/lib/settings": { useSettings: () => ({ settings }) },
+    "@/lib/watched-threshold": {
+      isAnimePlayback: (src: any) => src.meta.type === "anime" || !!src.episode?.kitsuStreamId,
+      watchedThreshold: (value: any, anime: boolean) =>
+        (anime ? value.animeWatchedThreshold : value.nonAnimeWatchedThreshold) ?? 85,
+    },
     "@/lib/stremio": { cloudWriteId: (id: string) => id },
     "./use-stremio-sync": { videoIdFor: () => "tt100:1:1" },
+    "@/lib/perf/playback-trace": { markPlaybackTrace() {} },
     "@/lib/player/resume-start": {
+      prefetchResumeStart: () => {
+        prefetches++;
+      },
       resolveStartMs: () => {
         resolves++;
         return resolve();
@@ -62,6 +72,9 @@ function harness() {
     get pauses() {
       return pauses;
     },
+    get prefetches() {
+      return prefetches;
+    },
     get resolves() {
       return resolves;
     },
@@ -83,6 +96,19 @@ test("resume is passed into the initial load and auto-skip stays gated until con
   state.clearPendingSeek();
   assert.equal(h.render().resumeReady, true);
   assert.equal(h.loads.length, 1);
+});
+
+test("80% of the runtime still resumes; 85% and past is treated as finished and starts over", async () => {
+  for (const [ms, expected] of [
+    [2_880_000, 2880],
+    [3_060_000, undefined],
+  ] as const) {
+    const h = harness();
+    h.resolver(async () => ({ ms, finished: false }));
+    h.render();
+    await flushPromises();
+    assert.equal(h.loads[0].startAtSec, expected, `${ms / 36_000}% of a 60 min episode`);
+  }
 });
 
 test("cancelled resume lookup cannot skip the replacement load, even for the same URL", async () => {
@@ -183,4 +209,32 @@ test("unmount before resume resolution prevents any playback side effects", asyn
   await flushPromises();
   assert.equal(h.loads.length, 0);
   assert.equal(h.plays, 0);
+});
+
+test("resume lookup starts before the bridge is ready without loading early", async () => {
+  const h = harness();
+  h.args.bridgeReady = false;
+  h.render();
+  await flushPromises();
+  assert.equal(h.prefetches, 1);
+  assert.equal(h.resolves, 0);
+  assert.equal(h.loads.length, 0);
+  h.args.bridgeReady = true;
+  h.render();
+  await flushPromises();
+  assert.equal(h.prefetches, 1);
+  assert.equal(h.loads[0].startAtSec, 600);
+});
+
+test("explicit starts, live streams and disabled resume do not prefetch cloud progress", () => {
+  for (const mode of ["explicit", "live", "restart", "disabled"]) {
+    const h = harness();
+    h.args.bridgeReady = false;
+    if (mode === "explicit") h.args.src.startPositionMs = 1000;
+    if (mode === "live") h.args.src.live = true;
+    if (mode === "restart") h.args.src.startFromZero = true;
+    if (mode === "disabled") h.settings.resumePlayback = false;
+    h.render();
+    assert.equal(h.prefetches, 0, mode);
+  }
 });

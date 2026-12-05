@@ -9,6 +9,7 @@ import {
 import type { LibraryItem } from "@/lib/stremio";
 import { noteNotify } from "@/lib/render-cause";
 import { persistCritical } from "@/lib/storage-recovery";
+import { durableSetItem, syncDurableStore } from "@/lib/durable-store";
 
 const PREFIXES = {
   watched: "harbor.manualwatched.v1.",
@@ -73,6 +74,7 @@ function migrateLegacy(): void {
       const perKey = PREFIXES[kind] + pid;
       if (!localStorage.getItem(perKey)) localStorage.setItem(perKey, legacy);
       localStorage.removeItem(LEGACY_KEYS[kind]);
+      syncDurableStore();
     }
   } catch {
     /* noop */
@@ -178,7 +180,7 @@ function undismiss(metaId: string): void {
   next.delete(metaId);
   dismissedCache = next;
   try {
-    localStorage.setItem(storeKey("dismissed"), JSON.stringify([...next]));
+    durableSetItem(storeKey("dismissed"), JSON.stringify([...next]));
   } catch {
     return;
   }
@@ -201,7 +203,7 @@ export function dismissManualWatched(
   const next = new Set(set);
   next.add(metaId);
   try {
-    localStorage.setItem(storeKey("dismissed"), JSON.stringify([...next]));
+    durableSetItem(storeKey("dismissed"), JSON.stringify([...next]));
   } catch (error) {
     if (options.acknowledged)
       throw new Error("Could not save the change. Check available storage and try again.", {
@@ -268,6 +270,24 @@ export function manualWatchedState(
   return stateInSets(watchedSet(), unwatchedSet(), metaId, season, episode, altIds);
 }
 
+/** An episode missing from Nuvio's snapshot is not an explicit cross-provider unwatch. */
+export function manualWatchedStateForIndependentHistory(
+  metaId: string,
+  season: number,
+  episode: number,
+  altIds?: Array<string | null | undefined>,
+): boolean | undefined {
+  return stateInSets(
+    watchedSet(),
+    unwatchedSet(),
+    metaId,
+    season,
+    episode,
+    altIds,
+    isNuvioProviderActive() ? unwatchedAtMap() : undefined,
+  );
+}
+
 /** Capture only for a synchronous scan; create a new reader after state changes. */
 export function createManualWatchedReader(): typeof manualWatchedState {
   const watched = new Set(watchedSet());
@@ -285,6 +305,7 @@ function stateInSets(
   season: number,
   episode: number,
   altIds?: Array<string | null | undefined>,
+  explicitUnwatchedAt?: Record<string, number>,
 ): boolean | undefined {
   const cleanId = metaId.replace(/^(series|movie|tmdb):/, "");
   const allCandidateIds = new Set<string>([
@@ -307,7 +328,7 @@ function stateInSets(
   for (const id of allCandidateIds) {
     const k = key(id, season, episode);
     if (watched.has(k)) return true;
-    if (unwatched.has(k)) return false;
+    if (unwatched.has(k) && (!explicitUnwatchedAt || explicitUnwatchedAt[k] > 0)) return false;
   }
   return undefined;
 }
@@ -606,8 +627,8 @@ export function setManualWatchedManyAcknowledged(
   try {
     ensureScope();
     persistCritical(storeKey("watchedAt"), JSON.stringify(wat));
-    localStorage.setItem(storeKey("unwatchedAt"), JSON.stringify(at));
-    localStorage.setItem(storeKey("remote"), JSON.stringify([...remote]));
+    durableSetItem(storeKey("unwatchedAt"), JSON.stringify(at));
+    durableSetItem(storeKey("remote"), JSON.stringify([...remote]));
     // Clear the opposing override before setting the requested state.
     const pairs = watched
       ? ([
@@ -618,8 +639,7 @@ export function setManualWatchedManyAcknowledged(
           ["watched", on],
           ["unwatched", off],
         ] as const);
-    for (const [name, values] of pairs)
-      localStorage.setItem(storeKey(name), JSON.stringify([...values]));
+    for (const [name, values] of pairs) durableSetItem(storeKey(name), JSON.stringify([...values]));
   } finally {
     watchedCache = null;
     unwatchedCache = null;
@@ -681,7 +701,7 @@ export function recordManualWatchedMeta(metaId: string, meta: ManualWatchedMeta)
   const next = { ...all, [metaId]: entry };
   metaCache = next;
   try {
-    localStorage.setItem(storeKey("meta"), JSON.stringify(next));
+    durableSetItem(storeKey("meta"), JSON.stringify(next));
   } catch {
     return;
   }
@@ -892,6 +912,7 @@ export function clearManualWatched(profileOrSlot?: string | number): void {
       }
     }
   } catch {}
+  syncDurableStore();
   resetManualWatchedCache();
 }
 
@@ -915,6 +936,7 @@ export function clearAllNuvioManualWatched(): void {
     }
     for (const k of toRemove) localStorage.removeItem(k);
   } catch {}
+  syncDurableStore();
   resetManualWatchedCache();
 }
 

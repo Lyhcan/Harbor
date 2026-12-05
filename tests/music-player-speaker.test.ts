@@ -1,7 +1,13 @@
+import { NextTrackWarmup } from "../src/lib/music/next-track-warmup.ts";
+import { RecommendationContinuation } from "../src/lib/music/recommendation-continuation.ts";
+import { fillSingleSongQueue } from "../src/lib/music/single-song-queue.ts";
+import { youtubeRestrictionDelay } from "../src/lib/music/youtube-restriction.ts";
+import { withTimeout } from "../src/lib/progressive-rows.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import ts from "typescript";
+import { selectSourceCandidate } from "../src/lib/music/source-selection.ts";
 import { castOwnershipFixture } from "./helpers/cast-ownership.ts";
 import { queueTrackKey } from "../src/lib/music/queue-order.ts";
 import { dedupeMusicTracks, sameMusicTrack } from "../src/lib/music/track-identity.ts";
@@ -71,6 +77,7 @@ function fixture(respond?: (command: string, args?: any) => unknown, realCasting
     },
     react: {},
     "./catalog": {},
+    "./source-selection": { selectSourceCandidate },
     "./source-version": {
       compatibleVocalVersion: () => true,
       shouldResolvePreferredSource: () => false,
@@ -110,11 +117,18 @@ function fixture(respond?: (command: string, args?: any) => unknown, realCasting
       pinSourceFor: () => {},
       unpinSourceFor: () => {},
     },
+    "./next-track-warmup": { NextTrackWarmup },
+    "./recommendation-continuation": { RecommendationContinuation },
+    "./single-song-queue": { fillSingleSongQueue, singleSongRecommendations: async () => [] },
+    "./youtube-restriction": { youtubeRestrictionDelay },
+    "@/lib/progressive-rows": { withTimeout },
     "./transport": {
       getMusicTransport: () => ({ shuffle: false, repeat: "off" }),
       musicAdvance: () => null,
       musicPrevious: () => null,
-      musicWarmTargets: () => [],
+      musicUpcoming: () => [],
+      musicPriorityNext: () => null,
+      subscribeTransport: () => () => {},
       resetMusicOrder: () => {},
       setMusicPriorityNext: () => {},
     },

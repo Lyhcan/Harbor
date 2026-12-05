@@ -27,6 +27,7 @@ import {
 import { applyMalEpisodeTitles, episodesMissingTitle } from "@/lib/providers/episode-placeholder";
 import { malEpisodeTitles } from "@/lib/providers/mal-episodes";
 import { anilistFranchise, type AnilistFranchiseNode } from "@/lib/anilist/relations";
+import { fetchAnilistAiringSchedule } from "@/lib/anilist/next-airing";
 import { anilistArtById } from "@/lib/anilist/browse";
 import { pickAnimeHeroBackdrop } from "./anime-art-quality";
 import { staticHeroArt } from "./anime-hero-art-static";
@@ -159,6 +160,7 @@ function makeFranchiseMeta(id: number, anime: import("./kitsu").KitsuAnimeDetail
     id: `kitsu:${id}`,
     type: anime.subtype === "movie" ? "movie" : "series",
     name: anime.title,
+    alternateTitles: anime.altTitles,
     poster: anime.poster,
     background: anime.backdrop,
     description: anime.synopsis,
@@ -572,6 +574,45 @@ export function animeDetails(
   return beginDetailLoad(settings, meta, key, listeners, retry, maxAge);
 }
 
+/**
+ * The Kitsu add-on can date a currently airing cour a week late, and the TVDB
+ * merge can overwrite that date again. The detail banner already trusts
+ * AniList, so episode rows must use the same schedule. Only currently airing
+ * single-season lists are rewritten.
+ */
+async function applyAnilistAiringDates(episodes: KitsuEpisode[], kitsuId: number): Promise<void> {
+  if (
+    !episodes.some((episode) => {
+      const at = episode.airdate ? Date.parse(episode.airdate) : NaN;
+      return Number.isFinite(at) && at > Date.now();
+    })
+  )
+    return;
+  const seasons = new Set(
+    episodes.filter((episode) => episode.seasonNumber > 0).map((episode) => episode.seasonNumber),
+  );
+  if (seasons.size > 1) return;
+  const anilistId = await kitsuToAnilist(kitsuId).catch(() => null);
+  if (anilistId == null) return;
+  const schedule = await fetchAnilistAiringSchedule(anilistId).catch(() => null);
+  if (!schedule) return;
+  for (const episode of episodes) {
+    // Season-zero specials are outside the regular AniList episode sequence.
+    // Anime episode enrichment may retain native season 1 while mapping the
+    // same special to IMDb season 0, so both coordinates must be checked.
+    if (
+      !Number.isInteger(episode.seasonNumber) ||
+      episode.seasonNumber <= 0 ||
+      episode.imdbSeason === 0
+    )
+      continue;
+    const airingAt = schedule[episode.number];
+    if (Number.isFinite(airingAt) && airingAt > 0) {
+      episode.airdate = new Date(airingAt * 1000).toISOString();
+    }
+  }
+}
+
 async function loadAnimeDetails(
   settings: Settings,
   meta: Meta,
@@ -683,6 +724,7 @@ async function loadAnimeDetails(
   ]);
 
   const episodes = buildKitsuEpisodes(addonMeta, kitsuRawEpisodes);
+  await applyAnilistAiringDates(episodes, kitsuId);
   const tmdbEpisodesPromise = (async () => {
     let tmdbEpsRaw: TmdbEpisode[] | null = null;
     let tmdbEnRaw: TmdbEpisode[] | null = null;
@@ -724,6 +766,7 @@ async function loadAnimeDetails(
   // the addon labels the cour "season 1" — the window must land before the
   // TVDB merge or the cour's identity-less rows match franchise season 1.
   await applyAnidbSeasonWindow(episodes, kitsuId);
+  await applyAnilistAiringDates(episodes, kitsuId);
   let seriesImdb = aniZip?.mappings?.imdb_id ?? episodes.find((e) => e.imdbId)?.imdbId ?? null;
   if (!seriesImdb) seriesImdb = await kitsuToImdb(kitsuId).catch(() => null);
   // Fetch ratings independently of translations, title fallbacks and artwork.
@@ -751,6 +794,7 @@ async function loadAnimeDetails(
       targetLang: iso1,
       englishEpisodes: tmdb.en,
     });
+    await applyAnilistAiringDates(enrichedEpisodes, kitsuId);
     // Fall back to English titles/overviews when the localized translation is missing (providers
     // otherwise fall back to the original, e.g. Japanese for anime). `targetLang` keeps this pass
     // from overwriting a title the user already has in their own language.
@@ -807,6 +851,7 @@ async function loadAnimeDetails(
     imdbId: seriesImdb ?? addonMeta?.imdb_id ?? null,
     title: anime.title,
     originalTitle: anime.title,
+    altTitles: anime.altTitles,
     overview: anime.synopsis,
     poster: anime.poster,
     backdrop: anime.backdrop,
@@ -846,46 +891,68 @@ async function loadAnimeDetails(
     )
     .catch(() => episodes);
 
-  const anilistArtPromise: Promise<{ banner?: string; cover?: string }> = kitsuToAnilist(kitsuId)
-    .then((aid) => (aid ? anilistArtById(aid) : {}))
-    .catch(() => ({}));
-
+  const mappedTmdbId = Number(aniZip?.mappings?.themoviedb_id);
+  const hasTmdbMapping = Number.isSafeInteger(mappedTmdbId) && mappedTmdbId > 0;
+  // A mapped TMDB id skips the search that would otherwise supply the original
+  // language; anime entries are Japanese in this provider (the detail below
+  // records originalLanguage "ja"), so keep the same image-language order.
   const firstArtBatch = Promise.all([
     settings.tmdbKey
-      ? tmdbAnimeLogo(settings.tmdbKey, anime.title, anime.year, kind).catch(() => null)
+      ? tmdbAnimeLogo(settings.tmdbKey, anime.title, anime.year, kind, {
+          exact: kind === "movie",
+          tmdbId: hasTmdbMapping ? mappedTmdbId : undefined,
+          originalLang: "ja",
+        }).catch(() => null)
       : Promise.resolve(null),
     settings.fanartKey && kind === "tv"
       ? kitsuToTvdb(kitsuId).catch(() => null)
       : Promise.resolve(null),
-    fetchTvdbArtwork({ kitsuId }).catch(() => null),
-    staticHeroArt(`kitsu:${kitsuId}`).catch(() => undefined),
+    fetchTvdbArtwork({ kind, kitsuId }).catch(() => null),
+    staticHeroArt(`kitsu:${kitsuId}`, kind).catch(() => undefined),
   ]);
 
-  const heroBgPromise: Promise<string | undefined> = Promise.all([firstArtBatch, anilistArtPromise])
-    .then(([[tmdbHit, , tvdbArt, curated], aniArt]) =>
-      pickAnimeHeroBackdrop({
-        curated: curated?.bg,
+  const movieFanartPromise =
+    kind === "movie" && settings.fanartKey
+      ? (hasTmdbMapping
+          ? Promise.resolve(mappedTmdbId)
+          : firstArtBatch.then(([art]) => art?.tmdbId)
+        )
+          .then((id) => (id ? fanartMovie(settings.fanartKey, id) : null))
+          .catch(() => null)
+      : Promise.resolve(null);
+
+  const heroBgPromise: Promise<string | undefined> = firstArtBatch
+    .then(async ([tmdbHit, , tvdbArt, curated]) => {
+      const sources = {
+        curated: kind === "tv" ? curated?.bg : undefined,
         tvdb: tvdbArt?.backgrounds?.[0],
-        tmdb: tmdbHit?.backdrop,
+        tmdb:
+          kind === "movie"
+            ? (tmdbHit?.backdrop ?? curated?.bg ?? (await movieFanartPromise)?.backdrop)
+            : tmdbHit?.backdrop,
         kitsu: anime.backdrop,
-        banner: aniArt.banner,
-      }),
-    )
+      };
+      const known = pickAnimeHeroBackdrop(sources);
+      if (known) return known;
+      // AniList is only a banner fallback: it sits last in
+      // pickAnimeHeroBackdrop and can never beat a real backdrop, so the hero
+      // must not wait for it (or request it) when one already exists.
+      const aid = await kitsuToAnilist(kitsuId).catch(() => null);
+      if (aid == null) return undefined;
+      const aniArt = await anilistArtById(aid);
+      return pickAnimeHeroBackdrop({ ...sources, banner: aniArt.banner });
+    })
     .catch(() => anime.backdrop);
 
   const extrasPromise: Promise<AnimeDetailExtras> = (async () => {
     const [tmdbHit, tvdbId, tvdbArt, curated] = await firstArtBatch;
-    const aniArt = await anilistArtPromise;
     let logo: string | undefined =
-      addonMeta?.logo ?? tvdbArt?.clearLogos?.[0] ?? tmdbHit?.logo ?? undefined;
+      addonMeta?.logo ??
+      tvdbArt?.clearLogos?.[0] ??
+      tmdbHit?.logo ??
+      (kind === "movie" ? curated?.logo : undefined);
     let poster = anime.poster;
-    const backdrop = pickAnimeHeroBackdrop({
-      curated: curated?.bg,
-      tvdb: tvdbArt?.backgrounds?.[0],
-      tmdb: tmdbHit?.backdrop,
-      kitsu: anime.backdrop,
-      banner: aniArt.banner,
-    });
+    const backdrop = await heroBgPromise;
     const gallery: string[] = [];
     const addBackdrop = (b?: string | null) => {
       if (b && !gallery.includes(b)) gallery.push(b);
@@ -894,13 +961,12 @@ async function loadAnimeDetails(
     addBackdrop(anime.backdrop);
     addBackdrop(tmdbHit?.backdrop);
     const fanartPromise =
-      settings.fanartKey && kind === "movie" && tmdbHit?.tmdbId
-        ? fanartMovie(settings.fanartKey, tmdbHit.tmdbId).catch(() => null)
-        : settings.fanartKey && kind === "tv" && tvdbId
+      kind === "movie"
+        ? movieFanartPromise
+        : settings.fanartKey && tvdbId
           ? fanartTv(settings.fanartKey, tvdbId).catch(() => null)
           : Promise.resolve(null);
-    const tmdbFullId = Number(aniZip?.mappings?.themoviedb_id) || tmdbHit?.tmdbId || 0;
-    const tmdbFullFromMapping = Number(aniZip?.mappings?.themoviedb_id) > 0;
+    const tmdbFullId = hasTmdbMapping ? mappedTmdbId : tmdbHit?.tmdbId;
     const tmdbFullPromise =
       settings.tmdbKey && tmdbFullId
         ? tmdbDetails(
@@ -924,7 +990,7 @@ async function loadAnimeDetails(
     let tmdbFull: TmdbDetail | null = null;
     if (fullRaw) {
       // AniZip's themoviedb_id is authoritative per entry; the title-search id can false-positive, so it keeps the year gate.
-      if (tmdbFullFromMapping) {
+      if (hasTmdbMapping) {
         tmdbFull = fullRaw;
       } else {
         const ay = Number(anime.year);
@@ -958,6 +1024,7 @@ async function loadAnimeDetails(
       productionCompanies: Array.from(new Set(sortedStudios.map((studio) => studio.name))),
       logo,
       backdrop,
+      textlessBackdrops: tmdbHit?.textlessBackdrops ?? tmdbFull?.textlessBackdrops,
       poster,
       imdbId: seriesImdb ?? addonMeta?.imdb_id ?? tmdbFull?.imdbId ?? null,
       tmdbTvId: tmdbFull?.tmdbTvId,
@@ -988,8 +1055,6 @@ async function loadAnimeDetails(
       const titleOk = !!tmdbFull.title && isTextInLanguage(tmdbFull.title, iso1);
       if (overviewOk) patch.overview = tmdbFull.overview;
       if (titleOk) patch.title = tmdbFull.title;
-      // TMDB's tv/{id} response carries per-season localized overviews; surface them so the season
-      // hero can vary per season instead of showing the static series overview everywhere.
       const seasonOverviews: Record<number, string> = {};
       for (const s of tmdbFull.seasons ?? []) {
         if (s.overview && isTextInLanguage(s.overview, iso1))

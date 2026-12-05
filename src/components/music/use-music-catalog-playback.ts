@@ -4,6 +4,7 @@ import { albumTracks, artistTop, catalogPlaylistTracks, stationTracks } from "@/
 import { useT } from "@/lib/i18n";
 import type { MusicCatalogItem, MusicTrack } from "@/lib/music/types";
 import { registerMusicCatalogOrigin, registerMusicQueueOrigin } from "@/lib/music/playback-origin";
+import { requestMusicVideo } from "@/lib/music/navigation";
 
 let latestRequest = 0;
 
@@ -39,7 +40,10 @@ export function useMusicCatalogPlayback() {
           : item.kind === "album"
             ? await albumTracks(item)
             : item.kind === "playlist"
-              ? await catalogPlaylistTracks(item)
+              ? await catalogPlaylistTracks(
+                  item,
+                  () => request.current === current && latestRequest === current,
+                )
               : item.kind === "artist"
                 ? await artistTop(item)
                 : await stationTracks(item);
@@ -50,6 +54,12 @@ export function useMusicCatalogPlayback() {
         return;
       }
       const queue = tracks.length ? tracks : [track];
+      // A music video belongs in the video surface, not the audio source picker.
+      if (track.mediaKind === "video") {
+        const videos = queue.filter((entry) => entry.mediaKind === "video");
+        requestMusicVideo(track, videos.length > 0 ? videos : [track]);
+        return;
+      }
       if (item.kind === "track" && rowId === "spotify:home:saved-tracks") {
         registerMusicQueueOrigin(queue, {
           kind: "spotify",

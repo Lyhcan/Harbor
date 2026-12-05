@@ -232,7 +232,7 @@ const music: Record<string, string> = {
   ...musicNowPlaying,
   ...musicVideos,
   ...musicSpotifyLibrary,
-  "music.card.addToQueue": "إضافة إلى قائمة الانتظار",
+  "music.card.addToQueue": "إضافة إلى قائمة الاستماع",
   "music.card.addToPlaylist": "إضافة إلى قائمة تشغيل",
   "music.artwork.save": "حفظ صورة الغلاف",
   "music.watch.back": "العودة إلى الموسيقى",
@@ -288,6 +288,7 @@ const music: Record<string, string> = {
   "music.tab.forYou": "لك",
   "music.tab.explore": "استكشف",
   "music.tab.library": "المكتبة",
+  "music.tab.sources": "المصادر",
   "music.search.scopeAll": "كل المصادر",
   "music.hero.startCta": "إدارة المصادر",
   "music.footer.sourceCount": "تم ربط {connected} من {total}",
@@ -481,6 +482,7 @@ const music: Record<string, string> = {
   "Lyrics earlier": "تقديم الكلمات",
   "Lyrics later": "تأخير الكلمات",
   "Finding lyrics": "جارٍ البحث عن الكلمات",
+  "Unsynced lyrics": "كلمات غير متزامنة",
   "No lyrics for this track": "لا توجد كلمات لهذه الأغنية",
   Karaoke: "كاريوكي",
   Fullscreen: "ملء الشاشة",
@@ -599,6 +601,9 @@ const music: Record<string, string> = {
   "music.search.recent": "عمليات البحث الأخيرة",
   "music.search.historyEmpty": "ستظهر عمليات البحث الأخيرة هنا.",
   "music.search.removeRecent": "إزالة {title} من عمليات البحث الأخيرة",
+  "music.audio.videoQuality": "Default video quality",
+  "music.audio.videoQualityHint":
+    "Used for music videos. A quality you pick while watching lasts until the next song.",
 };
 
 export default music;

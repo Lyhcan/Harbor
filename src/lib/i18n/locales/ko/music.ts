@@ -234,7 +234,7 @@ const music: Record<string, string> = {
   ...musicNowPlaying,
   ...musicVideos,
   ...musicSpotifyLibrary,
-  "music.card.addToQueue": "대기열에 추가",
+  "music.card.addToQueue": "음악 대기열에 추가",
   "music.card.addToPlaylist": "플레이리스트에 추가",
   "music.artwork.save": "아트워크 저장",
   "music.watch.back": "음악으로 돌아가기",
@@ -291,6 +291,7 @@ const music: Record<string, string> = {
   "music.tab.forYou": "추천",
   "music.tab.explore": "둘러보기",
   "music.tab.library": "라이브러리",
+  "music.tab.sources": "소스",
   "music.search.scopeAll": "모든 소스",
   "music.hero.startCta": "소스 관리",
   "music.footer.sourceCount": "{total}개 중 {connected}개 연결됨",
@@ -484,6 +485,7 @@ const music: Record<string, string> = {
   "Lyrics earlier": "가사 앞당기기",
   "Lyrics later": "가사 늦추기",
   "Finding lyrics": "가사를 찾는 중",
+  "Unsynced lyrics": "동기화되지 않은 가사",
   "No lyrics for this track": "이 곡에는 가사가 없습니다",
   Karaoke: "노래방",
   Fullscreen: "전체 화면",
@@ -603,6 +605,9 @@ const music: Record<string, string> = {
   "music.search.recent": "최근 검색",
   "music.search.historyEmpty": "최근 검색이 여기에 표시됩니다.",
   "music.search.removeRecent": "최근 검색에서 {title} 삭제",
+  "music.audio.videoQuality": "Default video quality",
+  "music.audio.videoQualityHint":
+    "Used for music videos. A quality you pick while watching lasts until the next song.",
 };
 
 export default music;

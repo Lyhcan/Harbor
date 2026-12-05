@@ -15,36 +15,43 @@ import ankiMining from "./ar/anki-mining";
 import reviews from "./ar/reviews";
 import playOrders from "./ar/play-orders";
 import gameRomLibrary from "./ar/game-rom-library";
+import dmChat from "./ar/dm-chat";
 import gameNotes from "./ar/game-notes";
 import gameLibraryRefinements from "./ar/game-library-refinements";
 import gamePokemonUi from "./ar/game-pokemon-ui";
 import customArtwork from "./ar/custom-artwork";
 import gameAtlasDiscovery from "./ar/game-atlas-discovery";
+import sharedTitleCards from "./ar/shared-title-cards";
 import gameDiscoveryPicker from "./ar/game-discovery-picker";
 import gameLibraryManagement from "./ar/game-library-management";
 import gameHydraImport from "./ar/game-hydra-import";
 import gameStudioCatalog from "./ar/game-studio-catalog";
 import gameArtwork from "./ar/game-artwork";
+import reviewAlerts from "./ar/review-alerts";
 import gameCommunity from "./ar/game-community";
 import gameMetadataMatching from "./ar/game-metadata-matching";
 import gameAgeRatings from "./ar/game-age-ratings";
 import gameLibraryLinks from "./ar/game-library-links";
 import gameModHub from "./ar/game-mod-hub";
+import queueSubscriptions from "./ar/queue-subscriptions";
 import gameLibraryTitles from "./ar/game-library-titles";
 import gameStoreSearch from "./ar/game-store-search";
 import gameSteamShortcuts from "./ar/game-steam-shortcuts";
 import gameGallery from "./ar/game-gallery";
 import gameStardew from "./ar/game-stardew";
+import profileReviews from "./ar/profile-reviews";
 import gamePokemon from "./ar/game-pokemon";
 import gameSourceAlerts from "./ar/game-source-alerts";
 import gameSims from "./ar/game-sims";
 import gameTarkov from "./ar/game-tarkov";
 import gameTft from "./ar/game-tft";
+import avatarUploads from "./ar/avatar-uploads";
 import gameEve from "./ar/game-eve";
 import gameOsrs from "./ar/game-osrs";
 import gameFfxiv from "./ar/game-ffxiv";
 import gameFortnite from "./ar/game-fortnite";
 import gameSetup from "./ar/game-setup";
+import posterFriendRatings from "./ar/poster-friend-ratings";
 import torrentDialog from "./ar/torrent-dialog";
 import gameDownloadNotifications from "./ar/game-download-notifications";
 import gameDownloadCenter from "./ar/game-download-center";
@@ -151,7 +158,6 @@ const ar: Record<string, string> = {
   "Age ratings and content notes when playback starts.":
     "التصنيف العمري وملاحظات المحتوى عند بدء التشغيل.",
   ...gameCommunity,
-  ...gamePokemon,
   ...torrentDialog,
   "nav.games": "الألعاب",
   "games.explore": "استكشف",
@@ -310,11 +316,21 @@ const ar: Record<string, string> = {
   ...mediaStart,
   ...spooktober,
   ...videoCast,
+  ...castStudio,
   ...music,
   ...contextActionsFallback,
 
   ...ebookSources,
   ...uiFallback,
+  // Topic translations ui-fallback also defines in English go after it, or the English wins.
+  ...gamePokemon,
+  ...queueSubscriptions,
+  ...dmChat,
+  ...profileReviews,
+  ...avatarUploads,
+  ...sharedTitleCards,
+  ...posterFriendRatings,
+  ...reviewAlerts,
   ...coverage,
   ...subtitles,
   ...settingsFill,
@@ -448,7 +464,62 @@ const ar: Record<string, string> = {
   ...dictionaryDownloads,
   ...forkUpdates,
   ...aiSubtitles,
+  "Refract sync": "مزامنة Refract",
+  "Sync watched history and Harbor watchlist changes with Refract.":
+    "زامن سجل المشاهدة والتغييرات في قائمة المشاهدة في Harbor مع Refract.",
+  "Refract personal API key": "مفتاح API شخصي لـ Refract",
+  "Verifying...": "جارٍ التحقق…",
+  "Connect Refract": "ربط Refract",
+  "Refract key saved in Harbor's secret store": "تم حفظ مفتاح Refract في مخزن الأسرار في Harbor",
+  "Sync watched history and watchlist": "مزامنة سجل المشاهدة وقائمة المشاهدة",
+  "Send watched history and watchlist changes from Harbor to Refract. Only the primary Harbor profile is synced.":
+    "أرسل سجل المشاهدة والتغييرات في قائمة المشاهدة من Harbor إلى Refract. تتم مزامنة الملف الشخصي الأساسي في Harbor فقط.",
+  "Retry pending watches": "إعادة إرسال سجلات المشاهدة المعلقة",
+  "Disconnect Refract": "قطع اتصال Refract",
+  "Connected to Refract ({identity}). Watched history sync is enabled.":
+    "تم الاتصال بـ Refract ({identity}). تم تفعيل مزامنة سجل المشاهدة.",
+  "Could not verify the key via Refract /v1/me. Check permissions and connectivity.":
+    "تعذر التحقق من المفتاح عبر Refract /v1/me. تحقق من الأذونات والاتصال.",
+  "Disconnected from Refract.": "تم قطع الاتصال بـ Refract.",
+  "Create a personal API key in Refract with profile:read, library:read, library:write and history:write. Never share or commit the key.":
+    "أنشئ مفتاح API شخصيًا في Refract بالأذونات profile:read وlibrary:read وlibrary:write وhistory:write. لا تشارك المفتاح ولا تحفظه في مستودع برمجي.",
+  "Automatic watch threshold": "عتبة تسجيل المشاهدة تلقائيًا",
+  "After {count} minutes": "بعد {count} دقائق",
+  "{count}% (default)": "{count}% (افتراضي)",
+  "Log a movie or episode in Refract when playback reaches the selected time or percentage. Seeking past it also qualifies. Early logging counts as watched in Refract, not partially watched. Harbor's own completion threshold is unchanged.":
+    "سجّل الفيلم أو الحلقة في Refract عندما يصل التشغيل إلى المدة أو النسبة المحددة. يُحتسب أيضًا تجاوز العتبة بالتقديم. يُسجّل المحتوى مبكرًا كمُشاهَد، وليس كمُشاهَد جزئيًا. تبقى عتبة إكمال المشاهدة في Harbor دون تغيير.",
+  "Harbor → Refract Plan to Watch": "Harbor → Refract: مخطط للمشاهدة",
+  "New watchlist additions and removals are sent automatically while sync is enabled. Requires library:write; reconnect with an updated key if needed. Existing Refract history and other library statuses are preserved.":
+    "تُرسل الإضافات والإزالات من قائمة المشاهدة تلقائيًا أثناء تفعيل المزامنة. يتطلب ذلك إذن library:write؛ أعد الاتصال بمفتاح محدّث عند الحاجة. يبقى سجل Refract الحالي وحالات المكتبة الأخرى محفوظة.",
+  "{sent} sent · {pending} pending · {failed} unmatched":
+    "تم الإرسال: {sent} · معلق: {pending} · غير مطابق: {failed}",
+  "Unmatched items": "عناصر غير مطابقة",
+  "Refract queue full; unable to save another watch":
+    "قائمة انتظار Refract ممتلئة؛ تعذر حفظ مشاهدة أخرى",
+  "No verified IMDb/TMDB/TVDB identity": "لا يوجد معرّف IMDb/TMDB/TVDB موثّق",
+  "Movie not found in Refract": "لم يتم العثور على الفيلم في Refract",
+  "Episode not found; verify season numbering": "لم يتم العثور على الحلقة؛ تحقق من ترقيم المواسم",
+  "Last watched item sent successfully": "تم إرسال آخر سجل مشاهدة بنجاح",
+  "Unknown error": "خطأ غير معروف",
+  "Some items could not be matched or sent": "تعذرت مطابقة بعض العناصر أو إرسالها",
+  "Refract denied access; check key and permissions":
+    "رفض Refract الوصول؛ تحقق من المفتاح والأذونات",
+  "Network error; retry scheduled": "خطأ في الشبكة؛ تمت جدولة إعادة المحاولة",
+  "No verified IMDb/TMDB/TVDB identity is available for this title.":
+    "لا يوجد معرّف IMDb/TMDB/TVDB موثّق لهذا العنوان.",
+  "Refract could not uniquely identify this title.":
+    "تعذر على Refract تحديد هذا العنوان بشكل فريد.",
+  "Refract preserved an existing library entry or viewing history.":
+    "احتفظ Refract بعنصر موجود في المكتبة أو سجل المشاهدة.",
+  "Added to Refract Plan to Watch.": "تمت الإضافة إلى قائمة المشاهدة لاحقًا في Refract.",
+  "Removed from Refract Plan to Watch.": "تمت الإزالة من قائمة المشاهدة لاحقًا في Refract.",
+  "Refract watchlist requires library:write. Reconnect with a key that has this scope.":
+    "تتطلب قائمة المشاهدة في Refract إذن library:write. أعد الاتصال بمفتاح يملك هذا الإذن.",
+  "Refract could not confirm the watchlist change. Try again.":
+    "تعذر على Refract تأكيد تغيير قائمة المشاهدة. حاول مجددًا.",
+  "Refract HTTP {status}": "Refract HTTP {status}",
 };
 
 export default ar;
 import videoCast from "./ar/video-cast";
+import castStudio from "./ar/cast-studio";

@@ -1,6 +1,6 @@
 import type { CalendarItem } from "./calendar-core";
 import { toLocalDateISO, toLocalTimeLabel, localDateTimeFromIso } from "./calendar-time";
-import type { SavedCandidate } from "./calendar-library";
+import type { CountReporter, SavedCandidate } from "./calendar-library";
 
 interface CacheEntry {
   items: CalendarItem[];
@@ -75,7 +75,8 @@ export async function fetchAniListAiringCalendar(
   const cacheKey = `anilist-airing:${year}-${month}`;
   return withCalendarCache(cacheKey, async () => {
     const { fetchAniListAiringCalendar } = await import("./anilist/airing");
-    return fetchAniListAiringCalendar(year, month).catch(() => []);
+    // Do not turn AniList errors into a successful empty month and cache it.
+    return fetchAniListAiringCalendar(year, month);
   });
 }
 
@@ -129,7 +130,7 @@ async function mapDubFeedToCalendar(year: number, month: number): Promise<Calend
 export async function fetchSimklCalendar(
   year: number,
   month: number,
-  opts: { tmdbKey: string },
+  opts: { tmdbKey: string; onProgress?: (items: CalendarItem[]) => void; onCount?: CountReporter },
 ): Promise<CalendarItem[]> {
   const [{ isAuthenticated }, { fetchWatchlist, fetchWatchingItems }] = await Promise.all([
     import("./simkl/session"),

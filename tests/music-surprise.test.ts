@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
 import ts from "typescript";
+import { selectSourceCandidate } from "../src/lib/music/source-selection.ts";
 import * as selection from "../src/lib/music/surprise-selection";
 import * as automation from "../src/lib/music/queue-automation";
 import * as daily from "../src/lib/music/daily-discovery-selection";
@@ -686,7 +687,9 @@ function playerEntries() {
   const entryPoints = tree.statements.filter(
     (node) =>
       ts.isFunctionDeclaration(node) &&
-      ["playMusic", "enqueueMusic", "setMusicQueue"].includes(node.name?.text ?? ""),
+      ["playMusic", "enqueueMusic", "setMusicQueue", "editMusicQueue"].includes(
+        node.name?.text ?? "",
+      ),
   );
   const module = { exports: {} },
     initialized = deferred();
@@ -702,13 +705,14 @@ function playerEntries() {
     likedTracks: [],
   };
   const sourceReady = deferred();
-  const declarations = `let explicitSource=null, playRequest=0, observedPause=null, resumeAt=null, recoverPlayback=null, audioReady=null, enginePrimed=false, pendingSpeakerDevice=null, returningToComputer=false, speakerTransfer=false; const autoSkipped=new Set();`;
+  const declarations = `let recommendationContinuation=null; let explicitSource=null, playRequest=0, observedPause=null, resumeAt=null, recoverPlayback=null, audioReady=null, enginePrimed=false, pendingSpeakerDevice=null, returningToComputer=false, speakerTransfer=false; const autoSkipped=new Set();`;
   const code = ts.transpileModule(
     declarations + entryPoints.map((node) => node.getText(tree)).join("\n"),
     { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } },
   ).outputText;
   const scope = {
     ...automation,
+    selectSourceCandidate,
     state,
     initializeMusic: () => initialized.promise,
     queueTrackKey,
@@ -749,6 +753,8 @@ function playerEntries() {
     isMusicLiked: () => false,
     getMusicSpeakerState: () => ({ active: false }),
     skipUnavailableTrack: () => false,
+    youtubeRestrictionDelay: () => null,
+    nextTrackWarmup: { suspendFor: () => {} },
     deckAdoption: { deck: () => 0 },
     require: () => ({ unhideMusicRecent: () => {} }),
   };

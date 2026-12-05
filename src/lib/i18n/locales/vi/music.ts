@@ -231,7 +231,7 @@ const music: Record<string, string> = {
   ...musicNowPlaying,
   ...musicVideos,
   ...musicSpotifyLibrary,
-  "music.card.addToQueue": "Thêm vào hàng chờ",
+  "music.card.addToQueue": "Thêm vào hàng đợi nghe",
   "music.card.addToPlaylist": "Thêm vào danh sách phát",
   "music.artwork.save": "Lưu ảnh bìa",
   "music.watch.back": "Quay lại âm nhạc",
@@ -288,6 +288,7 @@ const music: Record<string, string> = {
   "music.tab.forYou": "Dành cho bạn",
   "music.tab.explore": "Khám phá",
   "music.tab.library": "Thư viện",
+  "music.tab.sources": "Nguồn",
   "music.search.scopeAll": "Tất cả nguồn",
   "music.hero.startCta": "Quản lý nguồn",
   "music.footer.sourceCount": "Đã kết nối {connected} trong {total}",
@@ -484,6 +485,7 @@ const music: Record<string, string> = {
   "Lyrics earlier": "Lời sớm hơn",
   "Lyrics later": "Lời muộn hơn",
   "Finding lyrics": "Đang tìm lời bài hát",
+  "Unsynced lyrics": "Lời bài hát chưa đồng bộ",
   "No lyrics for this track": "Không có lời cho bản nhạc này",
   Karaoke: "Karaoke",
   Fullscreen: "Toàn màn hình",
@@ -604,6 +606,9 @@ const music: Record<string, string> = {
   "music.search.recent": "Tìm kiếm gần đây",
   "music.search.historyEmpty": "Các tìm kiếm gần đây sẽ xuất hiện ở đây.",
   "music.search.removeRecent": "Xóa {title} khỏi tìm kiếm gần đây",
+  "music.audio.videoQuality": "Default video quality",
+  "music.audio.videoQualityHint":
+    "Used for music videos. A quality you pick while watching lasts until the next song.",
 };
 
 export default music;

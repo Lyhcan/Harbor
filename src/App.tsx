@@ -24,7 +24,7 @@ import {
   type ErrorInfo,
   type ReactNode,
 } from "react";
-import { lazyView as lazy } from "@/lib/lazy-view";
+import { lazyView as lazy, preloadableView } from "@/lib/lazy-view";
 import { startIdleAway } from "@/lib/social/idle-away";
 import { requestAppBack } from "@/lib/app-back";
 import { FloatingBack } from "@/chrome/floating-back";
@@ -56,9 +56,11 @@ import {
 import { isLivePlaybackSrc } from "@/lib/player/live-src";
 import { franchiseRoot, franchiseRootSync } from "@/lib/providers/anime-franchise-root";
 import { startMaintenance, subscribeMemoryPressure } from "@/lib/maintenance";
+import { startupMarkOnce } from "@/lib/startup-trace";
 import { MiddleClickScroll } from "@/lib/use-middle-click-scroll";
 import { exitWindowFullscreenOnPlayerClose, toggleWindowFullscreen } from "@/lib/fullscreen-state";
 import { flushCloudSync } from "@/views/player/hooks/use-stremio-sync";
+import { flushDurableStore } from "@/lib/durable-store";
 import { startWriteQueueFlusher } from "@/lib/stremio-write-queue";
 import { expungeLeachedNuvioItemsFromStremio } from "@/lib/stremio";
 import {
@@ -69,6 +71,7 @@ import {
 } from "@/lib/media-server/connections";
 import { synchronizeMediaServer } from "@/lib/media-server/sync";
 import { setNativeMemoryActive } from "@/lib/native-memory";
+import { notifyTrackerStatusChanged } from "@/lib/tracker-status-events";
 import { useOverlayPinned } from "@/lib/overlay-pin";
 import { isMobileWeb, isRemoteRoute } from "@/lib/platform";
 import { makeSafeTauriUnlisten } from "@/lib/tauri-unlisten";
@@ -105,6 +108,8 @@ import { TogetherChatToast } from "@/components/together-chat-toast";
 import { TogetherCursors } from "@/components/together-cursors";
 import { TogetherHostLeavingPrompt } from "@/components/together-host-leaving-prompt";
 import { TogetherInviteToast } from "@/components/together-invite-toast";
+import { TogetherHostMoveGuard } from "@/components/together-host-move-guard";
+import { TogetherRejoinToast } from "@/components/together-rejoin-toast";
 import { TogetherSummonToast } from "@/components/together-summon-toast";
 import { TogetherParticipantLeftToast } from "@/components/together-participant-left-toast";
 import { AnilistSyncToast } from "@/components/anilist/anilist-sync-toast";
@@ -162,9 +167,11 @@ import { MangaFavoritesProvider } from "@/lib/manga-favorites";
 import { LocalWatchlistProvider } from "@/lib/local-watchlist";
 import { useSettings } from "@/lib/settings";
 import { mountHarborCursor } from "@/lib/harbor-cursor";
+import { ensureIdentityPack, installIdentityDebug, setIdentityFlags } from "@/lib/identity";
 import {
   flushPendingTorrentRemovals,
   reconcilePendingTorrentRemovals,
+  reconcilePrewarmTorrents,
   torrentEngineSetOptions,
 } from "@/lib/torrent/local-engine";
 import { findHotkeyMatch, shouldHandleGlobalKeyboardEvent } from "@/lib/hotkeys";
@@ -175,6 +182,10 @@ import { anchorFromElement, openAccountMenu } from "@/lib/social/account-menu-op
 import { getUnreadCount, subscribeUnread } from "@/lib/social/unread-bridge";
 import { fetchMe } from "@/lib/account/identity";
 import { ThemeChromeBridge } from "@/components/theme-chrome-bridge";
+import { DmLauncher } from "@/components/dm/dm-launcher";
+import { UserDiscoveryHost } from "@/components/user-discovery-host";
+import { ShareToDmHost } from "@/components/share-to-dm";
+import { PartyInviteCenter } from "@/components/party-invite-center";
 import type { MetaType } from "@/lib/cinemeta";
 import { profileMediaMeta } from "@/lib/social/profile-media-meta";
 import { useDiscordPresence } from "@/lib/discord/use-discord-presence";
@@ -284,13 +295,23 @@ const importVod = () => import("@/views/playlist-vod");
 const importDownloads = () => import("@/views/downloads");
 const importOnboarding = () => import("@/components/onboarding");
 
-const AnimeView = lazy(() => importAnime().then((m) => ({ default: m.AnimeView })));
+const AnimeView = preloadableView<
+  Parameters<Awaited<ReturnType<typeof importAnime>>["AnimeView"]>[0]
+>(() => importAnime().then((m) => m.AnimeView));
 const CalendarView = lazy(() => importCalendar().then((m) => ({ default: m.CalendarView })));
 const WrappedView = lazy(() => importWrapped().then((m) => ({ default: m.WrappedView })));
-const DetailView = lazy(() => importDetail().then((m) => ({ default: m.DetailView })));
+const DetailView = preloadableView<
+  Parameters<Awaited<ReturnType<typeof importDetail>>["DetailView"]>[0]
+>(() => importDetail().then((m) => m.DetailView));
 const AddonsView = lazy(() => importAddons().then((m) => ({ default: m.AddonsView })));
-const Discover = memo(lazy(() => importDiscover().then((m) => ({ default: m.Discover }))));
-const Catalogs = memo(lazy(() => importCatalogs().then((m) => ({ default: m.Catalogs }))));
+const PreloadedDiscover = preloadableView<
+  Parameters<Awaited<ReturnType<typeof importDiscover>>["Discover"]>[0]
+>(() => importDiscover().then((m) => m.Discover));
+const Discover = memo(PreloadedDiscover);
+const PreloadedCatalogs = preloadableView<
+  Parameters<Awaited<ReturnType<typeof importCatalogs>>["Catalogs"]>[0]
+>(() => importCatalogs().then((m) => m.Catalogs));
+const Catalogs = memo(PreloadedCatalogs);
 const PluginsView = lazy(() => importPlugins().then((m) => ({ default: m.Plugins })));
 const AwardView = lazy(() => importAward().then((m) => ({ default: m.AwardView })));
 const AnimeAwardView = lazy(() => importAnimeAward().then((m) => ({ default: m.AnimeAwardView })));
@@ -327,7 +348,10 @@ const CommunityCollectionsView = lazy(() =>
 );
 const PlayPicker = lazy(() => importPlayPicker().then((m) => ({ default: m.PlayPicker })));
 const PlayerView = lazy(() => importPlayer().then((m) => ({ default: m.PlayerView })));
-const Movies = memo(lazy(() => importMovies().then((m) => ({ default: m.Movies }))));
+const PreloadedMovies = preloadableView<
+  Parameters<Awaited<ReturnType<typeof importMovies>>["Movies"]>[0]
+>(() => importMovies().then((m) => m.Movies));
+const Movies = memo(PreloadedMovies);
 const Kids = lazy(() => importKids().then((m) => ({ default: m.Kids })));
 const KidsDetailView = lazy(() =>
   import("@/views/kids-detail").then((m) => ({ default: m.KidsDetailView })),
@@ -335,7 +359,9 @@ const KidsDetailView = lazy(() =>
 const QueueView = lazy(() => importQueue().then((m) => ({ default: m.QueueView })));
 const ServiceView = lazy(() => importService().then((m) => ({ default: m.ServiceView })));
 const Settings = lazy(() => importSettings().then((m) => ({ default: m.Settings })));
-const Shows = lazy(() => importShows().then((m) => ({ default: m.Shows })));
+const Shows = preloadableView<Parameters<Awaited<ReturnType<typeof importShows>>["Shows"]>[0]>(() =>
+  importShows().then((m) => m.Shows),
+);
 const LibraryView = lazy(() => importLibrary().then((m) => ({ default: m.LibraryView })));
 const MusicView = lazy(() => importMusic().then((m) => ({ default: m.MusicView })));
 const GamesView = lazy(() => importGames().then((m) => ({ default: m.GamesView })));
@@ -373,26 +399,26 @@ function useViewPreloader(tmdbKey: string) {
       handle = idle ? win.requestIdleCallback!(cb, { timeout: 2500 }) : window.setTimeout(cb, 1200);
     };
     const preloaders: Array<() => Promise<unknown>> = [
-      importDetail,
+      DetailView.preload,
+      PreloadedDiscover.preload,
+      PreloadedMovies.preload,
+      Shows.preload,
+      AnimeView.preload,
+      PreloadedCatalogs.preload,
       importPlayPicker,
       importPlayer,
       importSettings,
-      importDiscover,
       importAddons,
       importPerson,
       importPeople,
       importFilter,
       importCalendar,
-      importMovies,
-      importShows,
       importLive,
-      importAnime,
       importQueue,
       importAward,
       importAnimeAward,
       importService,
       importOnboarding,
-      importCatalogs,
       importPlugins,
       importLibrary,
       importCommunityCollections,
@@ -428,11 +454,7 @@ function useViewPreloader(tmdbKey: string) {
 }
 
 const KEEP_ALIVE_MS = 1500;
-// How long a top-level view stays mounted after you leave it. A view keeps its whole tree, its
-// observers and its effects while hidden (`display:none` skips painting, not JavaScript), so a
-// minute of exploring left home, discover, catalogs and movies resident at once — ~34k DOM nodes,
-// with every frame and GC pass paying for all of them. Long enough that an immediate back feels
-// instant, short enough that hopping tabs stops accumulating.
+// Allow a short return from a child page before unmounting its parent view.
 const IDLE_EVICT_MS = 10 * 1000;
 const PRESSURE_EVICT_MS = 1500;
 const UI_SCALE_MIN = 0.8;
@@ -486,7 +508,7 @@ function AfterFirstPaint({ children, delayMs = 0 }: { children: ReactNode; delay
   return ready ? <>{children}</> : null;
 }
 
-function useIdleEvict(active: boolean, pin = false): boolean {
+function useIdleEvict(active: boolean, pin = false, keepInactive = true): boolean {
   const [alive, setAlive] = useState(active);
   const [pressure, setPressure] = useState(false);
   useEffect(() => subscribeMemoryPressure(setPressure), []);
@@ -496,10 +518,14 @@ function useIdleEvict(active: boolean, pin = false): boolean {
       return;
     }
     if (!alive) return;
+    if (!keepInactive) {
+      setAlive(false);
+      return;
+    }
     const t = setTimeout(() => setAlive(false), pressure ? PRESSURE_EVICT_MS : IDLE_EVICT_MS);
     return () => clearTimeout(t);
-  }, [active, alive, pressure, pin]);
-  return alive || active || pin;
+  }, [active, alive, pressure, pin, keepInactive]);
+  return active || pin || (keepInactive && alive);
 }
 
 function HarborMouseCursor() {
@@ -578,6 +604,8 @@ export function App({ onReady }: { onReady?: () => void }) {
                                                         </Suspense>
                                                       )}
                                                       <TogetherInviteToast />
+                                                      <TogetherHostMoveGuard />
+                                                      <TogetherRejoinToast />
                                                       <TogetherFloater />
                                                       <TogetherHostLeavingPrompt />
                                                       <TogetherSummonToast />
@@ -606,6 +634,7 @@ export function App({ onReady }: { onReady?: () => void }) {
                                                       </AfterFirstPaint>
                                                       <AfterFirstPaint>
                                                         <MediaServerSyncRunner />
+                                                        <IdentityStartupRunner />
                                                         <NuvioMutationRetryRunner />
                                                         <AutoDownloadRunner />
                                                         <RemindersRunner />
@@ -702,6 +731,29 @@ function RatingsSyncRunner() {
 
 function ActivitySyncRunner() {
   useActivitySync();
+  return null;
+}
+
+const IDENTITY_SYNC_FIRST_MS = 4000;
+const IDENTITY_SYNC_EVERY_MS = 6 * 60 * 60 * 1000;
+
+function IdentityStartupRunner() {
+  const { settings } = useSettings();
+  const enabled = settings.animeIdentityEnabled;
+  useEffect(() => {
+    setIdentityFlags({ pack: enabled, cards: enabled });
+    if (import.meta.env.DEV) installIdentityDebug();
+    if (!enabled) return;
+    const run = () => {
+      void ensureIdentityPack(false).catch(() => {});
+    };
+    const first = window.setTimeout(run, IDENTITY_SYNC_FIRST_MS);
+    const every = window.setInterval(run, IDENTITY_SYNC_EVERY_MS);
+    return () => {
+      window.clearTimeout(first);
+      window.clearInterval(every);
+    };
+  }, [enabled]);
   return null;
 }
 
@@ -949,6 +1001,7 @@ function parseDeepLinkEpisode(videoId?: string): { season: number; episode: numb
 
 function RevealOnMount({ onReady }: { onReady?: () => void }) {
   useEffect(() => {
+    startupMarkOnce("shell.committed");
     onReady?.();
   }, [onReady]);
   return null;
@@ -1008,6 +1061,9 @@ function Shell({ onReady }: { onReady?: () => void }) {
   const activeProfileForMusic = activeProfile?.id ?? null;
   const kid = activeProfile?.kid ?? null;
   const preview = useThemePreview();
+  useEffect(() => {
+    startupMarkOnce("shell.committed");
+  }, []);
   useEffect(() => {
     void ensureCuratedLogos();
     const id = window.setTimeout(() => {
@@ -1339,18 +1395,19 @@ function Shell({ onReady }: { onReady?: () => void }) {
     const onKey = (e: KeyboardEvent) => {
       if (!shouldHandleGlobalKeyboardEvent(e)) return;
       if (e.repeat) return;
-      if (e.key === "F11") {
+      if (findHotkeyMatch(e, settings.hotkeys ?? {}, "Global") === "globalWindowFullscreen") {
         e.preventDefault();
         void toggleWindowFullscreen();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [settings.hotkeys]);
 
   useEffect(() => {
     if (typeof window === "undefined" || !("__TAURI_INTERNALS__" in window)) return;
     void reconcilePendingTorrentRemovals();
+    void reconcilePrewarmTorrents();
   }, []);
 
   useEffect(() => {
@@ -1362,6 +1419,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
         await Promise.all([
           flushCloudSync().catch(() => {}),
           flushPendingTorrentRemovals().catch(() => {}),
+          flushDurableStore(),
         ]);
         const { invoke } = await import("@tauri-apps/api/core");
         await invoke("harbor_flush_done").catch(() => {});
@@ -1536,6 +1594,11 @@ function Shell({ onReady }: { onReady?: () => void }) {
 
   const playerActive = !!player && !player.sportsDocked && !player.pipDocked;
   useEffect(() => setNativeMemoryActive(playerActive), [playerActive]);
+  const previousTopKind = useRef(topKind);
+  useEffect(() => {
+    if (previousTopKind.current === "player" && topKind === "meta") notifyTrackerStatusChanged();
+    previousTopKind.current = topKind;
+  }, [topKind]);
   useEffect(() => {
     if (!playerActive) void exitWindowFullscreenOnPlayerClose();
   }, [playerActive]);
@@ -1691,13 +1754,14 @@ function Shell({ onReady }: { onReady?: () => void }) {
   }, [musicEnabled, activeProfileForMusic]);
 
   const overlayPinned = useOverlayPinned();
-  const homeAlive = useIdleEvict(homeTop);
+  // Sidebar switches replace the root. Keep a catalog warm only while Back can reach it.
+  const homeAlive = useIdleEvict(homeTop, false, stackKinds.includes("home"));
   const settingsAlive = useIdleEvict(settingsTop, overlayPinned);
-  const animeAlive = useIdleEvict(animeTop);
-  const discoverAlive = useIdleEvict(discoverTop);
+  const animeAlive = useIdleEvict(animeTop, false, stackKinds.includes("anime"));
+  const discoverAlive = useIdleEvict(discoverTop, false, stackKinds.includes("discover"));
   const musicAlive = useIdleEvict(musicTop);
   const gamesAlive = useIdleEvict(gamesTop, stackKinds.includes("games"));
-  const catalogsAlive = useIdleEvict(catalogsTop);
+  const catalogsAlive = useIdleEvict(catalogsTop, false, stackKinds.includes("catalogs"));
   const pluginsAlive = useIdleEvict(pluginsTop);
   const addonsAlive = useIdleEvict(addonsTop);
   const calendarAlive = useIdleEvict(
@@ -1746,9 +1810,9 @@ function Shell({ onReady }: { onReady?: () => void }) {
   const animeAwardAlive = useKeepAlive(animeAwardTop, animeAwardTop && !!animeAwardSource);
   const curatedListAlive = useKeepAlive(curatedListTop, curatedListTop && !!curatedListId);
   const pickerAlive = useKeepAlive(pickerTop, !!picker);
-  const moviesAlive = useIdleEvict(moviesTop);
+  const moviesAlive = useIdleEvict(moviesTop, false, stackKinds.includes("movies"));
   const kidsAlive = useIdleEvict(kidsTop);
-  const showsAlive = useIdleEvict(showsTop);
+  const showsAlive = useIdleEvict(showsTop, false, stackKinds.includes("shows"));
   const libraryAlive = useIdleEvict(libraryTop);
   const collectionsHubAlive = useIdleEvict(collectionsHubTop);
   const sportsAlive = useIdleEvict(sportsTop);
@@ -1761,6 +1825,8 @@ function Shell({ onReady }: { onReady?: () => void }) {
 
   const quickLibraryVisible =
     !kid && !kidsTop && !playerActive && !pickerTop && !bigPicture && !immersive && !chromeHidden;
+  const sidebarShown =
+    !settingsTop && !playerActive && !standaloneLive && !pickerTop && layout === "sidebar";
   return (
     <GameAccessProvider
       profile={activeProfile?.id ?? "default"}
@@ -1771,6 +1837,9 @@ function Shell({ onReady }: { onReady?: () => void }) {
     >
       <div
         data-harbor-shell
+        data-sidebar-rail={
+          sidebarShown && settings.sidebarCollapsed && !chromeHidden ? "" : undefined
+        }
         data-games-library={gamesTop ? "" : undefined}
         data-games-layout={gamesTop ? layout : undefined}
         data-games-navigation={gamesTop && gamesNavigationOpen ? "" : undefined}
@@ -1796,11 +1865,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
         className="relative flex h-full"
       >
         <div data-harbor-native-backdrop className="relative flex h-full min-w-0 flex-1">
-          {!settingsTop &&
-            !playerActive &&
-            !standaloneLive &&
-            !pickerTop &&
-            layout === "sidebar" && <Sidebar />}
+          {sidebarShown && <Sidebar />}
           {!settingsTop &&
             !playerActive &&
             !standaloneLive &&
@@ -1885,6 +1950,10 @@ function Shell({ onReady }: { onReady?: () => void }) {
               <MusicSurprisePrompt />
             </Suspense>
           )}
+          <DmLauncher playing={playerActive} />
+          <UserDiscoveryHost />
+          <ShareToDmHost />
+          <PartyInviteCenter />
           {!playerActive && <WindowResizeEdges />}
           {!playerActive && !pickerTop && !immersive && !chromeHidden && <QueueBasket />}
           <HybridTitleBar suppressed={playerActive || immersive || chromeHidden} />
@@ -2139,6 +2208,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
                     <DetailView
                       key={`meta-${meta.id}`}
                       meta={meta}
+                      active={detailTop && !player && !bigPicture}
                       liveContext={metaLiveContext}
                       episodeHint={metaEpisodeHint ?? undefined}
                     />

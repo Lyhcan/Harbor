@@ -30,7 +30,7 @@ import { meta as fetchMeta, narrowMediaType, type Meta } from "@/lib/cinemeta";
 import { useT } from "@/lib/i18n";
 import { omdbPrefetch, useOmdbScores } from "@/lib/providers/omdb";
 import { useImdbRating } from "@/lib/imdb-rating";
-import { tmdbImdbId, tmdbMovieImages, tmdbTrailerList, useTmdbImdbId } from "@/lib/providers/tmdb";
+import { tmdbImdbId, tmdbMovieImages, useTmdbImdbId } from "@/lib/providers/tmdb";
 import { peekCachedLogo, resolveLogo } from "@/lib/logo";
 import { useSettings } from "@/lib/settings";
 import { useTitleLogo } from "@/lib/title-logo";
@@ -52,6 +52,7 @@ import {
   syncHeroMutedFromSetting,
 } from "@/lib/hero-mute";
 import { getHeroEnded, setHeroEnded } from "@/lib/hero-ended";
+import { resolveTrailerCandidates } from "@/lib/trailer-resolver";
 import { usePageVisible } from "@/lib/visibility";
 import { useTrailerVideo } from "@/lib/use-trailer-video";
 import { toggleWatchlist, useInWatchlist } from "@/lib/watchlist";
@@ -154,17 +155,7 @@ export const Hero = memo(function Hero({
   useEffect(() => {
     if (!warmTrailer || trailerCandidates.length > 0) return;
     let cancelled = false;
-    const isTmdb = meta.id.startsWith("tmdb:");
-    const lookup: Promise<string[]> = isTmdb
-      ? tmdbTrailerList(settings.tmdbKey, meta.id)
-      : fetchMeta(narrowMediaType(meta.type), meta.id).then((full) => {
-          const ids = [
-            full?.trailers?.[0]?.source,
-            full?.trailerStreams?.[0]?.ytId,
-            ...(full?.trailerStreams?.slice(1).map((s) => s.ytId) ?? []),
-          ].filter((s): s is string => !!s);
-          return Array.from(new Set(ids));
-        });
+    const lookup = resolveTrailerCandidates(meta, settings.tmdbKey);
     lookup
       .then((ids) => {
         if (cancelled) return;
@@ -477,7 +468,7 @@ export const Hero = memo(function Hero({
                 ) : (
                   <Plus size={18} strokeWidth={2} />
                 )}
-                {inWatchlist ? t("In Watchlist") : t("Add to Watchlist")}
+                {inWatchlist ? t("In library") : t("Save to library")}
               </button>
             )}
           </div>
@@ -549,6 +540,19 @@ function Stat({ label, value }: { label: string; value: string }) {
 
 function upsizeTmdb(url?: string, full = false): string | undefined {
   if (!url) return url;
-  const size = full ? "original" : "w1280";
+  const size = full ? fullBackdropSize() : "w1280";
   return url.replace(/\/t\/p\/(w\d+|original)\//, `/t/p/${size}/`);
+}
+
+/**
+ * TMDB's image CDN serves fixed backdrop rungs and `original` can be 3840px wide.
+ * A 1080p window shows the hero at 1920 backing pixels, so decoding an 8MP image
+ * for it wasted four times the pixels on the Home carousel. w1920 covers every
+ * display up to 1920 backing pixels; wider displays keep the original.
+ */
+function fullBackdropSize(): string {
+  const ratio = typeof devicePixelRatio === "number" && devicePixelRatio > 0 ? devicePixelRatio : 1;
+  const backing = Math.round((typeof window === "undefined" ? 0 : window.innerWidth) * ratio);
+  if (backing > 1920) return "original";
+  return backing > 1280 ? "w1920" : "w1280";
 }

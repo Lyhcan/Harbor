@@ -1,9 +1,15 @@
 import { readFileSync } from "node:fs";
 import ts from "typescript";
 import { emptySnapshot } from "../../src/lib/player/bridge.ts";
-import { isNaturalEnd } from "../../src/lib/player/playback-end.ts";
+import {
+  PLAYBACK_FINISH_RATIO,
+  isNaturalEnd,
+  isPlaybackFinished,
+} from "../../src/lib/player/playback-end.ts";
 import { playerLoadIdentity } from "../../src/lib/player/load-identity.ts";
 import { animeTrackerTarget } from "../../src/lib/tracker-progress.ts";
+import { nativeLiveProgressTargets } from "../../src/lib/identity/live-scrobble.ts";
+import { parseRefractHistoryId, refractMappedEpisodes } from "../../src/lib/refract/identity.ts";
 
 export function playbackPersistenceHarness(kind: "local" | "cloud" = "local") {
   const effects: Array<{ deps: unknown[] | undefined; cleanup?: () => void }> = [];
@@ -26,7 +32,10 @@ export function playbackPersistenceHarness(kind: "local" | "cloud" = "local") {
     cleared: any[][] = [],
     watchEvents: any[] = [];
   const localOwners: any[] = [];
+  const refractWatches: any[][] = [];
+  let refractThreshold: number | null = null;
   let profileId = "fixture";
+  let stremioPushOk = () => true;
   let trackerSession = {};
   const cloudWrites: any[][] = [];
   const identityRequests: any[][] = [],
@@ -55,7 +64,16 @@ export function playbackPersistenceHarness(kind: "local" | "cloud" = "local") {
     markMalWatching: noop,
     syncMalProgress: noop,
     animeTrackerTarget,
+    nativeLiveProgressTargets,
     activeProfileId: () => profileId,
+    activeScopedProfileId: () => profileId,
+    activeProfileIsPrimary: () => true,
+    parseRefractHistoryId,
+    refractMappedEpisodes,
+    refractEnabled: () => refractThreshold !== null,
+    refractPlaybackReached: (position: number) =>
+      refractThreshold !== null && position >= refractThreshold,
+    recordRefractWatch: (...args: any[]) => refractWatches.push(args),
     getSession: () => trackerSession,
     animeIdentityEligible: () => false,
     resolveAnimeIdentity: async () => null,
@@ -91,13 +109,22 @@ export function playbackPersistenceHarness(kind: "local" | "cloud" = "local") {
       return () => listeners.delete(fn);
     },
     useSettings: () => ({ settings: { anilistAutoSync: false, malAutoSync: false } }),
+    isAnimePlayback: (src: any) =>
+      src.meta.type === "anime" ||
+      src.isAnime === true ||
+      !!src.episode?.kitsuStreamId ||
+      /^(kitsu|mal|anilist|anidb):/.test(src.meta.id),
+    configuredWatchedThreshold: (settings: any, anime: boolean) =>
+      (anime ? settings.animeWatchedThreshold : settings.nonAnimeWatchedThreshold) ?? null,
     ANIME_CLOUD_ID: /^(kitsu|mal|anilist|anidb):/,
     CLOUD_OK: /^(tt|tmdb:)/,
     syncSeriesWatchedToStremio: (...args: any[]) => {
       synced.push(args);
-      return Promise.resolve();
+      return Promise.resolve(stremioPushOk());
     },
     isNaturalEnd,
+    isPlaybackFinished,
+    PLAYBACK_FINISH_RATIO,
     playerLoadIdentity,
     cloudWriteId: (id: string, resolved: string, verified: boolean) =>
       id.startsWith("tt") ? id : verified ? resolved : null,
@@ -162,10 +189,17 @@ export function playbackPersistenceHarness(kind: "local" | "cloud" = "local") {
     cleared,
     localCw,
     watchEvents,
+    refractWatches,
+    enableRefract(thresholdSeconds: number) {
+      refractThreshold = thresholdSeconds;
+    },
     cloudWrites,
     localOwners,
     setProfile: (id: string) => {
       profileId = id;
+    },
+    setStremioPush: (ok: () => boolean) => {
+      stremioPushOk = ok;
     },
     setCloudRead: (read: () => Promise<any>) => {
       cloudRead = read;
@@ -185,13 +219,15 @@ export function playbackPersistenceHarness(kind: "local" | "cloud" = "local") {
     switchTrackerSession() {
       trackerSession = {};
     },
-    enableAnimeSync() {
+    enableAnimeSync(watchedThreshold: number | null = null) {
       dependencies.useSettings = () => ({
         settings: {
           anilistAutoSync: true,
           malAutoSync: true,
           anilistCountRewatches: true,
           malCountRewatches: true,
+          animeWatchedThreshold: watchedThreshold,
+          nonAnimeWatchedThreshold: watchedThreshold,
         },
       });
       dependencies.animeIdentityEligible = () => true;

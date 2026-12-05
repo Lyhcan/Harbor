@@ -7,7 +7,12 @@ import {
 } from "@/lib/theme";
 import { languageName } from "@/lib/subtitles/language";
 import { ORIGINAL_AUDIO_LANG } from "@/lib/player/audio-language";
-import { sanitizeHalfSpeedRate, sanitizeSeekStep, sanitizeSpeedStep } from "@/lib/seek-step";
+import {
+  sanitizeClipLength,
+  sanitizeHalfSpeedRate,
+  sanitizeSeekStep,
+  sanitizeSpeedStep,
+} from "@/lib/seek-step";
 import { sanitizePopupSize } from "@/lib/player/lookup-popup-size";
 import { sanitizeWordAudioSources } from "@/lib/mining/word-audio-core";
 import { migrateModelId, providerTabFor } from "@/lib/ai-models";
@@ -207,7 +212,6 @@ export function parseStoredSettings(raw: string | null): {
       _pickerLayoutStremio?: boolean;
       _pickerLayoutStremioV2?: boolean;
       _stremioDeeplinkOnByDefault?: boolean;
-      _skipButtonHideSecV2?: boolean;
       _anilistSyncOnV1?: boolean;
       /** Legacy shared toggle, now split per tracker. */
       syncIndicator?: boolean;
@@ -215,7 +219,6 @@ export function parseStoredSettings(raw: string | null): {
       /** Legacy: the preference used to live in the Simkl panel. */
       simklAnimeTitleLanguage?: "english" | "romaji" | "native";
       _musicSeekThumbV1?: boolean;
-      _rememberLastStreamOnV1?: boolean;
       _streamSortAddonV1?: boolean;
       scrapers?: unknown;
       scrapersAcknowledged?: boolean;
@@ -289,16 +292,6 @@ export function parseStoredSettings(raw: string | null): {
     if (typeof parsed.contentAdvisoryShowIgnore !== "boolean") {
       parsed.contentAdvisoryShowIgnore = true;
     }
-    if (!parsed._skipButtonHideSecV2) {
-      if (
-        parsed.skipButtonHideSec === 10 ||
-        parsed.skipButtonHideSec === 20 ||
-        parsed.skipButtonHideSec == null
-      ) {
-        parsed.skipButtonHideSec = 14;
-      }
-      parsed._skipButtonHideSecV2 = true;
-    }
     if (!parsed._anilistSyncOnV1) {
       parsed.anilistAutoSync = true;
       parsed._anilistSyncOnV1 = true;
@@ -307,10 +300,6 @@ export function parseStoredSettings(raw: string | null): {
       parsed.musicSeekThumb = true;
       parsed.musicSeekThumbHover = true;
       parsed._musicSeekThumbV1 = true;
-    }
-    if (!parsed._rememberLastStreamOnV1) {
-      parsed.rememberLastStream = true;
-      parsed._rememberLastStreamOnV1 = true;
     }
     if (!parsed._streamSortAddonV1) {
       if (parsed.streamSort === "harbor") parsed.streamSort = "addon";
@@ -339,6 +328,12 @@ export function parseStoredSettings(raw: string | null): {
       parsed.gameArtworkCoverIcon = DEFAULT.gameArtworkCoverIcon;
     if (parsed.gameAgeRatingAgency !== "ESRB" && parsed.gameAgeRatingAgency !== "PEGI")
       parsed.gameAgeRatingAgency = DEFAULT.gameAgeRatingAgency;
+    if (typeof parsed.togetherAutoStart !== "boolean")
+      parsed.togetherAutoStart = DEFAULT.togetherAutoStart;
+    if (typeof parsed.togetherHostOnlyControls !== "boolean")
+      parsed.togetherHostOnlyControls = DEFAULT.togetherHostOnlyControls;
+    if (!["keep-playing", "auto", "always"].includes(parsed.togetherDropPolicy as string))
+      parsed.togetherDropPolicy = DEFAULT.togetherDropPolicy;
     if (parsed.aiSearchProvider !== "groq" && parsed.aiSearchProvider !== "openrouter") {
       parsed.aiSearchProvider = parsed.aiSearchModel
         ? providerTabFor(parsed.aiSearchModel)
@@ -462,6 +457,10 @@ export function parseStoredSettings(raw: string | null): {
         typeof parsed.malSyncIndicator === "boolean"
           ? parsed.malSyncIndicator
           : (legacySyncIndicator ?? DEFAULT.malSyncIndicator),
+      hoverPreviewEnabled:
+        parsed._hoverPreviewOnByDefault !== true || parsed.hoverPreviewEnabled !== false,
+      _hoverPreviewOnByDefault: true,
+      showPosterFriendRatings: parsed.showPosterFriendRatings !== false,
       searchTmdbTopMatch: parsed.searchTmdbTopMatch !== false,
       metadataAddonOrder: Array.isArray(parsed.metadataAddonOrder)
         ? [
@@ -581,10 +580,24 @@ export function parseStoredSettings(raw: string | null): {
         ...DEFAULT.letterboxd,
         ...parsed.letterboxd,
       },
-      preferredSubLangs: (parsed.preferredSubLangs ?? DEFAULT.preferredSubLangs).map(languageName),
-      preferredAudioLangs: (parsed.preferredAudioLangs ?? DEFAULT.preferredAudioLangs).map((lang) =>
-        lang === ORIGINAL_AUDIO_LANG ? lang : languageName(lang),
-      ),
+      preferredSubLangs: (Array.isArray(parsed.preferredSubLangs)
+        ? parsed.preferredSubLangs.filter((l): l is string => typeof l === "string")
+        : DEFAULT.preferredSubLangs
+      ).map(languageName),
+      preferredAudioLangs: (Array.isArray(parsed.preferredAudioLangs)
+        ? parsed.preferredAudioLangs.filter((l): l is string => typeof l === "string")
+        : DEFAULT.preferredAudioLangs
+      ).map((lang) => (lang === ORIGINAL_AUDIO_LANG ? lang : languageName(lang))),
+      localSubtitleFolder:
+        typeof parsed.localSubtitleFolder === "string"
+          ? parsed.localSubtitleFolder
+          : DEFAULT.localSubtitleFolder,
+      localSubtitleToastPosition:
+        parsed.localSubtitleToastPosition === "center" ||
+        parsed.localSubtitleToastPosition === "top-left" ||
+        parsed.localSubtitleToastPosition === "top-right"
+          ? parsed.localSubtitleToastPosition
+          : DEFAULT.localSubtitleToastPosition,
       castAlwaysTranscode: parsed.castAlwaysTranscode ?? DEFAULT.castAlwaysTranscode,
       mangaUpscaleQuality: parsed.mangaUpscaleQuality === "best" ? "best" : "fast",
       mangaUpscaleAutoDownload: parsed.mangaUpscaleAutoDownload !== false,
@@ -627,6 +640,7 @@ export function parseStoredSettings(raw: string | null): {
         parsed.seekForwardStepLongSec,
         DEFAULT.seekForwardStepLongSec,
       ),
+      clipLengthSec: sanitizeClipLength(parsed.clipLengthSec, DEFAULT.clipLengthSec),
       halfSpeedRate: sanitizeHalfSpeedRate(parsed.halfSpeedRate, DEFAULT.halfSpeedRate),
       speedDownStep: sanitizeSpeedStep(parsed.speedDownStep, DEFAULT.speedDownStep),
       speedUpStep: sanitizeSpeedStep(parsed.speedUpStep, DEFAULT.speedUpStep),
@@ -665,14 +679,16 @@ export function parseStoredSettings(raw: string | null): {
         },
       },
       webhookRules: Array.isArray(parsed.webhookRules)
-        ? parsed.webhookRules.map((r) => ({
-            ...r,
-            channels: {
-              discord: r.channels?.discord ?? false,
-              telegram: r.channels?.telegram ?? false,
-              desktop: r.channels?.desktop ?? false,
-            },
-          }))
+        ? parsed.webhookRules
+            .filter((r) => r != null && typeof r === "object")
+            .map((r) => ({
+              ...r,
+              channels: {
+                discord: r.channels?.discord ?? false,
+                telegram: r.channels?.telegram ?? false,
+                desktop: r.channels?.desktop ?? false,
+              },
+            }))
         : [],
       customStreamFilters: Array.isArray(parsed.customStreamFilters)
         ? parsed.customStreamFilters

@@ -237,7 +237,7 @@ const music: Record<string, string> = {
   ...musicNowPlaying,
   ...musicVideos,
   ...musicSpotifyLibrary,
-  "music.card.addToQueue": "Добавить в очередь",
+  "music.card.addToQueue": "Добавить в очередь прослушивания",
   "music.card.addToPlaylist": "Добавить в плейлист",
   "music.artwork.save": "Сохранить обложку",
   "music.watch.back": "Вернуться к музыке",
@@ -294,6 +294,7 @@ const music: Record<string, string> = {
   "music.tab.forYou": "Для вас",
   "music.tab.explore": "Обзор",
   "music.tab.library": "Библиотека",
+  "music.tab.sources": "Источники",
   "music.search.scopeAll": "Все источники",
   "music.hero.startCta": "Управление источниками",
   "music.footer.sourceCount": "Подключено {connected} из {total}",
@@ -492,6 +493,7 @@ const music: Record<string, string> = {
   "Lyrics earlier": "Текст раньше",
   "Lyrics later": "Текст позже",
   "Finding lyrics": "Поиск текста",
+  "Unsynced lyrics": "Несинхронизированный текст",
   "No lyrics for this track": "Для этого трека нет текста",
   Karaoke: "Караоке",
   Fullscreen: "Полный экран",
@@ -612,6 +614,9 @@ const music: Record<string, string> = {
   "music.search.recent": "Недавние поиски",
   "music.search.historyEmpty": "Здесь появятся ваши недавние поиски.",
   "music.search.removeRecent": "Удалить {title} из недавних поисков",
+  "music.audio.videoQuality": "Default video quality",
+  "music.audio.videoQualityHint":
+    "Used for music videos. A quality you pick while watching lasts until the next song.",
 };
 
 export default music;

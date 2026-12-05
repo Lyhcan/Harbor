@@ -1,4 +1,23 @@
 const coverage: Record<string, string> = {
+  "{name} lost connection. Waiting for them to come back…":
+    "{name}: соединение потеряно. Ждём возвращения…",
+  "When someone drops": "Если кто-то отключится",
+  "Keep playing": "Продолжать воспроизведение",
+  "Always wait": "Всегда ждать",
+  "Everyone else carries on": "Остальные продолжают смотреть",
+  "Pauses and waits in rooms of up to 3 people": "Ставит на паузу и ждёт в комнатах до 3 человек",
+  "Pauses and waits up to 2 minutes for them to rejoin":
+    "Ставит на паузу и ждёт возвращения до 2 минут",
+  "Waiting for {names} to reconnect…": "Ждём переподключения: {names}…",
+  "Rejoin watch party": "Вернуться к совместному просмотру",
+  Rejoin: "Вернуться",
+  "Update your relay to use this": "Обновите ретранслятор, чтобы использовать это",
+  "Waiting for {names} to load…": "Ждём загрузки у {names}…",
+  "Start when everyone is ready": "Начать, когда все будут готовы",
+  "Counts down, then plays for the room": "Отсчитывает время и запускает для всей комнаты",
+  "Starting in {n}… Cancel": "Старт через {n}… Отмена",
+  "Starting together in {n}…": "Начинаем вместе через {n}…",
+  "Waiting for {name} to load…": "Ждём, пока {name} загрузится…",
   "Waiting for {name}…": "Ожидание {name}…",
   "Keeping the source you were watching.": "Сохраняем источник, который вы смотрели.",
   "Sound descriptions": "Описания звуков",
@@ -653,6 +672,45 @@ const coverage: Record<string, string> = {
   "NYT Books API key": "Ключ API NYT Books",
   "Choose whether Harbor prefers direct and debrid sources, peer-to-peer torrents, or shows both.":
     "Выберите, должен ли Harbor предпочитать прямые и debrid-источники, одноранговые торренты или показывать оба варианта.",
+  "Save to library": "Save to library",
+  "In library": "In library",
+  "In your library": "In your library",
+  'Right-click any title in Harbor or hit "Save to library" on its detail page to add it here.':
+    'Right-click any title in Harbor or hit "Save to library" on its detail page to add it here.',
+  "Add to all trackers": "Add to all trackers",
+  "Remove from all trackers": "Remove from all trackers",
+  "Remove from all trackers?": "Remove from all trackers?",
+  "This removes the title from every connected tracker. Simkl completed or watching titles stay unchanged; AniList and MyAnimeList list progress may be removed.":
+    "This removes the title from every connected tracker. Simkl completed or watching titles stay unchanged; AniList and MyAnimeList list progress may be removed.",
+  "Updated: {providers}.": "Updated: {providers}.",
+  "No changes were made.": "No changes were made.",
+  "Maps HDR sources to SDR. Works with embedded playback and SDR displays.":
+    "Преобразует источники HDR в SDR. Работает со встроенным воспроизведением и SDR-дисплеями.",
+  "Uses mpv's native window and automatic Wayland color management (mpv 0.41 or newer recommended). Requires a compatible GPU driver, compositor and HDR-enabled display. X11 falls back to SDR. Restart playback to apply.":
+    "Использует собственное окно mpv и автоматическое управление цветом Wayland (рекомендуется mpv 0.41 или новее). Требуются совместимые драйвер GPU, композитор и дисплей с включённым HDR. В X11 используется SDR. Перезапустите воспроизведение, чтобы применить изменение.",
+  "Watched status": "Статус просмотра",
+  "Anime watched threshold": "Порог просмотра аниме",
+  "Mark anime episodes watched and sync tracker progress after this much playback.":
+    "Отмечать эпизоды аниме просмотренными и синхронизировать прогресс трекеров после просмотра этой доли эпизода.",
+  "Movies and series watched threshold": "Порог просмотра фильмов и сериалов",
+  "Mark movies and series episodes watched and sync tracker progress after this much playback.":
+    "Отмечать эпизоды фильмов и сериалов просмотренными и синхронизировать прогресс трекеров после просмотра этой доли эпизода.",
+  "Only I control playback": "Только я управляю воспроизведением",
+  "Guests can't play, pause or skip": "Гости не могут запускать, ставить на паузу или перематывать",
+  "{name} locked playback": "{name}: воспроизведение заблокировано",
+  "{name} unlocked playback": "{name}: воспроизведение разблокировано",
+  "Only {name} can control playback": "Управлять воспроизведением может только {name}",
+  "{name} paused": "{name}: пауза",
+  "{name} resumed": "{name}: продолжено",
+  "{name} skipped to {time}": "{name}: переход к {time}",
+  "{name} skipped": "{name}: перемотка",
+  React: "Отреагировать",
+  Reactions: "Реакции",
+  " · loading": " · загрузка",
+  " · {n}s behind": " · отстаёт на {n} с",
+  " · {n}s ahead": " · опережает на {n} с",
+  "−{n}s": "−{n} с",
+  "+{n}s": "+{n} с",
 };
 
 export default coverage;

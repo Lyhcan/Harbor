@@ -1,3 +1,4 @@
+import { readActiveSettingsRaw } from "@/lib/settings/profile-store";
 import {
   DEFAULT_BUNDLED_PORT,
   getStremioServerUrl,
@@ -8,6 +9,7 @@ import {
 export type TorrentFile = {
   idx: number;
   name: string;
+  path: string;
   length: number;
 };
 
@@ -70,8 +72,12 @@ export function isHostedTorrentServerUrl(url: string | null | undefined): boolea
   return parsed.port === String(DEFAULT_BUNDLED_PORT);
 }
 
+export function isVideoFileName(name: string): boolean {
+  return VIDEO_EXT.test(name);
+}
+
 export function isVideoFile(f: TorrentFile): boolean {
-  return VIDEO_EXT.test(f.name);
+  return isVideoFileName(f.name);
 }
 
 export type CreatedTorrent = { files: TorrentFile[]; guessedFileIdx: number | null };
@@ -112,6 +118,7 @@ export async function createAndListFiles(
     const files = raw.map((f, idx) => ({
       idx: typeof f.idx === "number" ? f.idx : idx,
       name: fileName(f),
+      path: (f.path || fileName(f)).replace(/\\/g, "/"),
       length: Number(f.length ?? f.size ?? 0) || 0,
     }));
     const guessedFileIdx =
@@ -137,7 +144,7 @@ function fileName(f: RawFile): string {
 
 export function localTorrentAllowed(): boolean {
   try {
-    const raw = localStorage.getItem("harbor.settings");
+    const raw = readActiveSettingsRaw();
     if (!raw) return true;
     return (JSON.parse(raw) as { directTorrentStream?: boolean }).directTorrentStream !== false;
   } catch {
@@ -147,7 +154,7 @@ export function localTorrentAllowed(): boolean {
 
 export function torrentsDisabled(): boolean {
   try {
-    const raw = localStorage.getItem("harbor.settings");
+    const raw = readActiveSettingsRaw();
     if (!raw) return false;
     return (JSON.parse(raw) as { torrentsDisabled?: boolean }).torrentsDisabled === true;
   } catch {

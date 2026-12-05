@@ -549,11 +549,14 @@ export function MangaReader({
         e.preventDefault();
         if (rtl && (paged || horizontal)) nextPage();
         else prevPage();
-      } else if (e.key === "f") {
-        toggleFullscreen();
-      } else if (findHotkeyMatch(e, settings.hotkeys, "Manga") === "mangaMatch") {
-        e.preventDefault();
-        if (manga.title) enqueueMatchWith(connectedTrackers());
+      } else {
+        const action = findHotkeyMatch(e, settings.hotkeys, "Manga");
+        if (action === "mangaFullscreen") {
+          toggleFullscreen();
+        } else if (action === "mangaMatch") {
+          e.preventDefault();
+          if (manga.title) enqueueMatchWith(connectedTrackers());
+        }
       }
     };
     window.addEventListener("keydown", onKey);
@@ -1136,6 +1139,7 @@ export function MangaReader({
                   url={page.url}
                   headers={page.headers}
                   cacheKey={pageCacheKey(i)}
+                  deferNativeFetch
                   fillHeight
                   className="block"
                   style={hStyle}
@@ -1162,6 +1166,7 @@ export function MangaReader({
                     url={page.url}
                     headers={page.headers}
                     cacheKey={pageCacheKey(i)}
+                    deferNativeFetch
                     className="block"
                     style={longStyle}
                   />

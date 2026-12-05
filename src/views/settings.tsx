@@ -17,9 +17,11 @@ import { SubTabsProvider, type SubTabReg } from "./settings/sub-tabs";
 import { SettingsSidebar } from "./settings/settings-sidebar";
 import { tabsFor } from "./settings/tab-registry";
 import {
+  applySettingsTabRequest,
   glideSettingsToTop,
   useSettingsAnchor,
   type SettingsAnchorRequest,
+  type SettingsTabRequest,
 } from "./settings/anchor-navigation";
 import { PageActionsProvider, type PageActionReg } from "./settings/page-actions";
 import { SettingsFooter } from "./settings/settings-footer";
@@ -101,6 +103,9 @@ const AwardIconsPanel = lazy(() =>
 const WebhooksPanel = lazy(() =>
   import("./settings/webhooks-panel").then((m) => ({ default: m.WebhooksPanel })),
 );
+const DmNotificationsPanel = lazy(() =>
+  import("./settings/dm-notifications-panel").then((m) => ({ default: m.DmNotificationsPanel })),
+);
 const BugReportPanel = lazy(() =>
   import("./settings/bug-report-panel").then((m) => ({ default: m.BugReportPanel })),
 );
@@ -150,6 +155,7 @@ const SECTION_PRELOAD: Partial<Record<SectionId, () => Promise<unknown>>> = {
   badges: () => import("./settings/stream-badges-panel"),
   awardIcons: () => import("./settings/award-icons-panel"),
   webhooks: () => import("./settings/webhooks-panel"),
+  dmNotifications: () => import("./settings/dm-notifications-panel"),
   bug: () => import("./settings/bug-report-panel"),
   support: () => import("./settings/support-panel"),
   licenses: () => import("./settings/licenses-panel"),
@@ -280,6 +286,10 @@ const SECTION_META: Record<SectionId, { label: string; sub: string }> = {
   webhooks: {
     label: "Webhooks",
     sub: "Push upcoming releases to Discord, Telegram, or your desktop. Pick which calendars feed the notifications.",
+  },
+  dmNotifications: {
+    label: "Direct messages",
+    sub: "Choose how Harbor alerts you about incoming direct messages.",
   },
   bug: {
     label: "Report a bug",
@@ -450,7 +460,7 @@ export function Settings({ visible = true }: { visible?: boolean }) {
     viewChromeHidden,
   ]);
 
-  const pendingTab = useRef<string | null>(null);
+  const pendingTab = useRef<SettingsTabRequest | null>(null);
   const handleNav = (id: SectionId, anchor?: string, tab?: string) => {
     closeBrowse();
     setLanding(null);
@@ -460,9 +470,8 @@ export function Settings({ visible = true }: { visible?: boolean }) {
     const isTracker = (TRACKER_IDS as string[]).includes(id);
     const target = isTracker ? ("trackers" as SectionId) : id;
     const wantTab = isTracker ? (tab ?? id) : tab;
-    pendingTab.current = wantTab ?? null;
-    if (wantTab && target === active) {
-      subRegRef.current?.onChange(wantTab);
+    pendingTab.current = wantTab ? { section: target, tab: wantTab } : null;
+    if (target === active && applySettingsTabRequest(subRegRef.current, pendingTab.current)) {
       pendingTab.current = null;
     }
     startTransition(() => {
@@ -472,12 +481,6 @@ export function Settings({ visible = true }: { visible?: boolean }) {
   };
 
   const selectFromRail = (id: SectionId, tab?: string) => {
-    if (id === active) {
-      closeBrowse();
-      setPendingPage(null);
-      if (tab) subRegRef.current?.onChange(tab);
-      return;
-    }
     handleNav(id, undefined, tab);
   };
 
@@ -489,8 +492,9 @@ export function Settings({ visible = true }: { visible?: boolean }) {
 
   useEffect(() => {
     if (!settingsSectionRequest.section) return;
-    setLanding(null);
-    setActive(resolveSection(settingsSectionRequest.section));
+    handleNav(settingsSectionRequest.section, undefined, settingsSectionRequest.tab);
+    // A request is a one-shot navigation event, not a subscription to panel state.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settingsSectionRequest]);
 
   useEffect(() => {
@@ -515,12 +519,7 @@ export function Settings({ visible = true }: { visible?: boolean }) {
     }
   }, [active, subReg]);
   useEffect(() => {
-    const want = pendingTab.current;
-    if (!want || !subReg) return;
-    if (subReg.tabs.some((tab) => tab.id === want)) {
-      pendingTab.current = null;
-      if (subReg.value !== want) subReg.onChange(want);
-    }
+    if (applySettingsTabRequest(subReg, pendingTab.current)) pendingTab.current = null;
   }, [subReg]);
 
   useEffect(() => {
@@ -746,6 +745,7 @@ export function Settings({ visible = true }: { visible?: boolean }) {
                       {active === "awardIcons" && <AwardIconsPanel />}
 
                       {active === "webhooks" && <WebhooksPanel />}
+                      {active === "dmNotifications" && <DmNotificationsPanel />}
 
                       {active === "bug" && <BugReportPanel />}
                       {active === "support" && <SupportPanel />}

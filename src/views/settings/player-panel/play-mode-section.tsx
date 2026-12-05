@@ -8,13 +8,8 @@ import { Dropdown } from "@/components/dropdown";
 import { mediaServerConnections } from "@/lib/media-server/connections";
 import { Anchored, Nested } from "./choice";
 import { PressPlayPreview } from "./press-play-preview";
-import {
-  RememberStreamArt,
-  ResumeArt,
-  ResumePromptArt,
-  SeasonLockArt,
-  StallSkipArt,
-} from "./setting-art";
+import { ResumeArt, ResumePromptArt, SeasonLockArt, StallSkipArt } from "./setting-art";
+import { WATCHED_THRESHOLD_OPTIONS } from "@/lib/watched-threshold";
 
 export function PlayModeChoice() {
   const { settings, update } = useSettings();
@@ -48,6 +43,10 @@ export function PlayModeChoice() {
 export function PlayModePanel() {
   const { settings, update } = useSettings();
   const t = useT();
+  const thresholdOptions = [
+    { value: "", label: t("Default") },
+    ...WATCHED_THRESHOLD_OPTIONS.map((value) => ({ value: String(value), label: `${value}%` })),
+  ];
 
   return (
     <div className="flex flex-col gap-5">
@@ -133,17 +132,6 @@ export function PlayModePanel() {
             onChange={(v) => update({ instantPlaybackPreparation: v })}
           />
         </Anchored>
-        <Anchored id="set-remember-last-stream">
-          <ToggleRow
-            label={t("Remember last stream")}
-            preview={<RememberStreamArt />}
-            sub={t(
-              "When you resume something you were watching, replay the exact stream you last used (same addon and source) instead of opening the picker again. Turn off to always choose fresh.",
-            )}
-            value={settings.rememberLastStream}
-            onChange={(v) => update({ rememberLastStream: v })}
-          />
-        </Anchored>
       </SettingGroup>
 
       <SettingGroup label={t("Resume")}>
@@ -165,6 +153,35 @@ export function PlayModePanel() {
           value={settings.resumePrompt}
           onChange={(v) => update({ resumePrompt: v })}
         />
+      </SettingGroup>
+
+      <SettingGroup label={t("Watched status")}>
+        <SettingRow
+          label={t("Anime watched threshold")}
+          desc={t(
+            "Mark anime episodes watched and sync tracker progress after this much playback.",
+          )}
+        >
+          <Dropdown
+            className="w-40"
+            value={String(settings.animeWatchedThreshold ?? "")}
+            onChange={(value) => update({ animeWatchedThreshold: value ? Number(value) : null })}
+            options={thresholdOptions}
+          />
+        </SettingRow>
+        <SettingRow
+          label={t("Movies and series watched threshold")}
+          desc={t(
+            "Mark movies and series episodes watched and sync tracker progress after this much playback.",
+          )}
+        >
+          <Dropdown
+            className="w-40"
+            value={String(settings.nonAnimeWatchedThreshold ?? "")}
+            onChange={(value) => update({ nonAnimeWatchedThreshold: value ? Number(value) : null })}
+            options={thresholdOptions}
+          />
+        </SettingRow>
       </SettingGroup>
 
       <SettingGroup label={t("Streams")}>
@@ -200,14 +217,6 @@ export function PlayModePanel() {
             </SettingRow>
           </Nested>
         )}
-        <ToggleRow
-          label={t("Keep same source on next episode")}
-          sub={t(
-            "When auto-playing the next episode, keep the same release/source you were just watching instead of Harbor's top-ranked stream. Falls back to the best stream if that source isn't available.",
-          )}
-          value={settings.keepSourceNextEpisode}
-          onChange={(v) => update({ keepSourceNextEpisode: v })}
-        />
         <ToggleRow
           label={t("Download the whole file while streaming")}
           sub={t(

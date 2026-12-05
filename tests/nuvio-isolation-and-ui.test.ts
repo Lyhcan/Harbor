@@ -72,10 +72,12 @@ test("detail view advances sequentially on episode completion and never jumps to
   assert.match(detail, /nextEpisode = latest\.episode \+ 1/);
 });
 
-test("useCwAdvance preserves sequential rewatch and prevents jumping to later seasons", () => {
+test("useCwAdvance preserves sequential rewatch without falling back to a watched finale", () => {
+  assert.match(useCwAdvance, /orderKey\(immediateNext\.season, immediateNext\.episode\) </);
   assert.match(
     useCwAdvance,
-    /if \(immediateNext && nextEp && nextEp\.season > immediateNext\.season\)/,
+    /!watchedWithAliases\(immediateNext\.season, immediateNext\.episode\)/,
+    "the immediate next must be unwatched before it replaces the resolved target",
   );
 });
 
@@ -169,7 +171,7 @@ test("readActiveStremioAuthKey is blocked when Nuvio provider is active", () => 
 
 test("stremio-episode-watched is guarded against syncing in Nuvio mode", () => {
   const stremioEp = read("../src/lib/stremio-episode-watched.ts");
-  assert.match(stremioEp, /if \(isNuvioProviderActive\(\)\) return;/);
+  assert.match(stremioEp, /if \(isNuvioProviderActive\(\)\) return true;/);
 });
 
 test("mark-watched functions guard Stremio cloud writes against Nuvio mode", () => {

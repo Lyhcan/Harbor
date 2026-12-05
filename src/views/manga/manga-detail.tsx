@@ -3,7 +3,17 @@ import { UiIcon } from "@/components/ui-icon";
 import { PopIcon } from "@/components/pop-icon";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CoverImg } from "@/components/cover-img";
-import { Award, BookOpen, ChevronLeft, Flame, RotateCcw, Sparkles, Star } from "lucide-react";
+import {
+  Award,
+  BookOpen,
+  ChevronLeft,
+  Flame,
+  Repeat2,
+  RotateCcw,
+  Send,
+  Sparkles,
+  Star,
+} from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 const COLLECTION_ICON: Record<string, LucideIcon> = {
@@ -12,6 +22,9 @@ const COLLECTION_ICON: Record<string, LucideIcon> = {
   "anime-expo": Sparkles,
   eisner: Award,
 };
+import { requestShareToDm } from "@/lib/social/share-dm";
+import { hasAnyMangaSource } from "@/lib/manga/sources";
+import { isPortableMangaId } from "@/lib/manga/portable-title";
 import { useT } from "@/lib/i18n";
 import { Poster } from "@/components/poster";
 import { mangaBackdrop } from "@/lib/manga/backdrop";
@@ -51,8 +64,10 @@ import {
   useMangaUpdates,
 } from "./mangaupdates-info";
 import { TopMangaModal } from "./top-manga-modal";
+import { MangaMatchPicker } from "@/views/collections/manga-match-picker";
 import { decodeMangaId } from "@/lib/manga/sources/suwayomi/model";
 import { suwayomiBaseForSource } from "@/lib/manga/sources/suwayomi/auth-registry";
+import type { SuwayomiSource } from "@/lib/manga/sources/suwayomi/provider";
 import { cachedSuwayomiSources } from "./manga-browse/langs";
 import { sourceDisplayName } from "./manga-browse/all-extensions";
 import { pushActivityHint } from "@/lib/discord/activity-hint";
@@ -179,6 +194,7 @@ export function MangaDetail({
   onBack,
   onOpenManga,
   onOpenDownloads,
+  onBrowseExtension,
   scrollRoot,
   downloadRequest,
 }: {
@@ -192,6 +208,7 @@ export function MangaDetail({
   onBack: () => void;
   onOpenManga: (id: string) => void;
   onOpenDownloads?: () => void;
+  onBrowseExtension: (source: SuwayomiSource, baseUrl: string) => void;
   scrollRoot?: React.RefObject<HTMLElement | null>;
   downloadRequest?: number;
 }) {
@@ -208,7 +225,13 @@ export function MangaDetail({
   const [backdrop, setBackdrop] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [topMangaOpen, setTopMangaOpen] = useState(false);
-  const [extInfo, setExtInfo] = useState<{ name: string; icon?: string } | null>(null);
+  const [pickSourceOpen, setPickSourceOpen] = useState(false);
+  const [extInfo, setExtInfo] = useState<{
+    name: string;
+    icon?: string;
+    source: SuwayomiSource;
+    baseUrl: string;
+  } | null>(null);
   const chaptersRef = useRef<HTMLDivElement>(null);
   const focusedDownloadRequest = useRef<number | undefined>(undefined);
   const focusChapters = () => {
@@ -248,7 +271,13 @@ export function MangaDetail({
       .then((list) => {
         if (!alive) return;
         const source = list.find((s) => s.id === parsed.sourceId);
-        if (source) setExtInfo({ name: sourceDisplayName(source), icon: source.iconUrl });
+        if (source)
+          setExtInfo({
+            name: sourceDisplayName(source),
+            icon: source.iconUrl,
+            source,
+            baseUrl: base,
+          });
       })
       .catch(() => {});
     return () => {
@@ -367,7 +396,7 @@ export function MangaDetail({
     () => chapters.filter((c) => c.language === selectedLang),
     [chapters, selectedLang],
   );
-  const muInfo = useMangaUpdates(detail?.title);
+  const muInfo = useMangaUpdates(detail?.title, isPortableMangaId(mangaId) ? mangaId : undefined);
   const coverage = useMemo(
     () => (muInfo ? coverageOf(muInfo, langFiltered) : null),
     [muInfo, langFiltered],
@@ -481,9 +510,11 @@ export function MangaDetail({
 
               <div className="flex flex-wrap items-center gap-2">
                 {extInfo && (
-                  <span
+                  <button
+                    type="button"
                     title={t("Source extension")}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-elevated/60 px-3 py-1 text-[13px] font-medium text-ink ring-1 ring-edge-soft backdrop-blur-sm"
+                    onClick={() => onBrowseExtension(extInfo.source, extInfo.baseUrl)}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-elevated/60 px-3 py-1 text-[13px] font-medium text-ink ring-1 ring-edge-soft backdrop-blur-sm transition-colors hover:bg-elevated hover:ring-edge active:scale-[0.98] motion-reduce:active:scale-100"
                   >
                     {extInfo.icon && (
                       <img
@@ -496,7 +527,7 @@ export function MangaDetail({
                       />
                     )}
                     {extInfo.name}
-                  </span>
+                  </button>
                 )}
                 {pills.map((p) => (
                   <span
@@ -604,12 +635,42 @@ export function MangaDetail({
                     )}
                   />
                 )}
+                {detail && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      requestShareToDm({
+                        type: "title",
+                        mediaType: "manga",
+                        id: mangaId,
+                        title: detail.title,
+                        poster: detail.cover,
+                      })
+                    }
+                    title={t("Send to a friend")}
+                    aria-label={t("Send to a friend")}
+                    className="inline-flex h-12 items-center gap-2 rounded-full bg-white/[0.06] px-5 text-[14px] font-medium text-ink ring-1 ring-inset ring-edge-soft transition-colors hover:bg-white/[0.10]"
+                  >
+                    <Send size={17} /> {t("Send to a friend")}
+                  </button>
+                )}
                 <MangaAddToListButton
                   mangaId={mangaId}
                   title={detail?.title ?? ""}
                   altTitle={detail?.altTitle}
                   cover={detail?.cover}
                 />
+                {detail && (
+                  <button
+                    type="button"
+                    aria-label={t("Find on your sources")}
+                    title={t("Find on your sources")}
+                    onClick={() => setPickSourceOpen(true)}
+                    className="group flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white/[0.06] text-ink transition-[transform,background-color] duration-200 hover:bg-white/[0.10] active:scale-[0.94]"
+                  >
+                    <Repeat2 size={19} strokeWidth={2.2} />
+                  </button>
+                )}
                 {onOpenDownloads && (
                   <button
                     type="button"
@@ -623,6 +684,15 @@ export function MangaDetail({
                 )}
               </div>
 
+              {isPortableMangaId(mangaId) && !chaptersPending && chapters.length === 0 && (
+                <p role="status" className="text-sm text-ink-muted">
+                  {t(
+                    hasAnyMangaSource()
+                      ? "No matching chapters are available on your sources."
+                      : "Add a manga source to read chapters.",
+                  )}
+                </p>
+              )}
               {enriched.description && (
                 <div style={{ maxWidth: descMaxWidth }}>
                   <p
@@ -701,6 +771,17 @@ export function MangaDetail({
           onOpenManga(id);
         }}
       />
+
+      {pickSourceOpen && detail && (
+        <MangaMatchPicker
+          name={detail.title}
+          onSelect={(id) => {
+            setPickSourceOpen(false);
+            onOpenManga(id);
+          }}
+          onClose={() => setPickSourceOpen(false)}
+        />
+      )}
     </div>
   );
 }

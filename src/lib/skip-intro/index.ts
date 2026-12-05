@@ -7,14 +7,22 @@ import { fetchAdSegments } from "./adcorpus";
 import { fingerprint } from "./fingerprint";
 import { fetchAniSkipSegments, kitsuToMal } from "./aniskip";
 import { chaptersToSegments } from "./chapters";
+import { dropOutvoted, dropSelfContradicting } from "./consensus";
 import { fetchIntroDbAppSegments } from "./introdb-app";
 import { fetchSkipDbSegments } from "./skipdb";
 import { fetchIntroDbSegments, readTheIntroDbKey, setTheIntroDbApiKey } from "./theintrodb";
 import type { SkipSegment } from "./types";
+import { SKIP_SEGMENT_END_GUARD_SEC } from "./pill-progress";
 import { getLocalCache } from "../simkl/activities";
 import { useSettings } from "../settings";
 
 export type { SkipSegment, SkipKind, SkipSource } from "./types";
+export {
+  resolveSkipPillProgress,
+  resolveSkipPillWindowMs,
+  resolveSkipPillWindowProgress,
+  SKIP_SEGMENT_END_GUARD_SEC,
+} from "./pill-progress";
 
 const MIN_OUTRO_START_FRACTION = 0.5;
 const MAX_SEGMENT_SEC = 360;
@@ -201,7 +209,11 @@ export function useSkipSegments(
   );
 
   return useMemo(() => {
-    const base = mergeSegments([adSegments, aniSkip, skipDb, introDb, introDbApp, fromChapters]);
+    const base = mergeSegments(
+      dropOutvoted(
+        [adSegments, aniSkip, skipDb, introDb, introDbApp, fromChapters].map(dropSelfContradicting),
+      ),
+    );
     if (durationSec <= 0) return base;
     const minOutroStart = durationSec * MIN_OUTRO_START_FRACTION;
     return base
@@ -245,7 +257,7 @@ export function useAdSegments(
 
 export function activeSegment(segments: SkipSegment[], positionSec: number): SkipSegment | null {
   for (const s of segments) {
-    if (positionSec >= s.startSec && positionSec < s.endSec - 0.75) return s;
+    if (positionSec >= s.startSec && positionSec < s.endSec - SKIP_SEGMENT_END_GUARD_SEC) return s;
   }
   return null;
 }

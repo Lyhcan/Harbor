@@ -16,18 +16,41 @@ export type QueueItem = {
   addedAt: number;
 };
 
+export type QueueHistoryItem = QueueItem & {
+  recordedAt: number;
+  reason: "completed" | "skipped";
+};
+
+export type QueueSubscription = {
+  id: string;
+  meta: Meta;
+  enabledAt: number;
+  checkedAt: number;
+  handled: string[];
+};
+
+const HISTORY_LIMIT = 20;
+
 const KEY = "harbor.queue.v1";
 const SLEEP_KEY = "harbor.queue.sleepAtEnd.v1";
 const RESUME_KEY = "harbor.queue.resumeItem.v1";
 
 const PREFIX = "harbor.queue.v2.";
 const MIGRATION_KEY = "harbor.queue.migration.v2";
-type QueueState = { items: QueueItem[]; resumeItemId: string | null; sleepAtEnd: boolean };
+type QueueState = {
+  items: QueueItem[];
+  history: QueueHistoryItem[];
+  resumeItemId: string | null;
+  sleepAtEnd: boolean;
+  subscriptions?: QueueSubscription[];
+};
 let scope: string | null | undefined;
 let items: QueueItem[] = [];
+let history: QueueHistoryItem[] = [];
 let resumeItemId: string | null = null;
 let sleepAtEnd = false;
 let playingKey: string | null = null;
+let subscriptions: QueueSubscription[] = [];
 const cache = new Map<string, QueueState>();
 const listeners = new Set<() => void>();
 
@@ -88,8 +111,33 @@ function syncScope(): string | null {
       if (parsed && Array.isArray(parsed.items)) {
         state = {
           items: parsed.items,
+          history: Array.isArray(parsed.history)
+            ? parsed.history
+                .filter(
+                  (entry: QueueHistoryItem | null) =>
+                    entry !== null &&
+                    typeof entry === "object" &&
+                    typeof entry.id === "string" &&
+                    typeof entry.meta?.id === "string" &&
+                    typeof entry.recordedAt === "number" &&
+                    Number.isFinite(entry.recordedAt) &&
+                    (entry.reason === "completed" || entry.reason === "skipped"),
+                )
+                .slice(0, HISTORY_LIMIT)
+            : [],
           resumeItemId: typeof parsed.resumeItemId === "string" ? parsed.resumeItemId : null,
           sleepAtEnd: parsed.sleepAtEnd === true,
+          subscriptions: Array.isArray(parsed.subscriptions)
+            ? parsed.subscriptions.filter(
+                (entry: QueueSubscription) =>
+                  entry &&
+                  typeof entry.id === "string" &&
+                  typeof entry.meta?.id === "string" &&
+                  ["series", "anime"].includes(entry.meta.type) &&
+                  Number.isFinite(entry.enabledAt) &&
+                  Array.isArray(entry.handled),
+              )
+            : [],
         };
       }
     } catch {
@@ -97,14 +145,16 @@ function syncScope(): string | null {
     }
   }
   items = state?.items ?? [];
+  history = state?.history ?? [];
   resumeItemId = state?.resumeItemId ?? null;
   sleepAtEnd = state?.sleepAtEnd ?? false;
+  subscriptions = state?.subscriptions ?? [];
   return next;
 }
 
 function persist(): void {
   if (!scope) return;
-  const state = { items, resumeItemId, sleepAtEnd };
+  const state: QueueState = { items, history, resumeItemId, sleepAtEnd, subscriptions };
   cache.set(scope, state);
   persistCritical(scope, JSON.stringify(state));
   listeners.forEach((l) => l());
@@ -153,10 +203,91 @@ export function queueAdd(meta: Meta, episode?: PlayEpisode): void {
   persist();
 }
 
+export function queueScope(): string | null {
+  return syncScope();
+}
+export function getQueueSubscriptions(): QueueSubscription[] {
+  syncScope();
+  return subscriptions;
+}
+export function useQueueSubscriptions(): QueueSubscription[] {
+  return useSyncExternalStore(subscribe, getQueueSubscriptions, getQueueSubscriptions);
+}
+
+export function toggleQueueSubscription(meta: Meta, now = Date.now()): void {
+  if (!syncScope() || !["series", "anime"].includes(meta.type)) return;
+  const existing = subscriptions.find((entry) => entry.meta.id === meta.id);
+  subscriptions = existing
+    ? subscriptions.filter((entry) => entry !== existing)
+    : [...subscriptions, { id: rid(), meta, enabledAt: now, checkedAt: 0, handled: [] }];
+  persist();
+}
+
+export function removeQueueSubscriptions(ids: string[]): void {
+  if (!syncScope()) return;
+  const removed = new Set(ids);
+  subscriptions = subscriptions.filter((entry) => !removed.has(entry.id));
+  persist();
+}
+
+export function applyQueueSubscriptionEpisodes(
+  owner: string,
+  subscriptionId: string,
+  candidates: { episode: PlayEpisode; watched: boolean }[],
+  now = Date.now(),
+): void {
+  if (syncScope() !== owner) return;
+  const subscription = subscriptions.find((entry) => entry.id === subscriptionId);
+  if (!subscription) return;
+  const handled = new Set(subscription.handled);
+  for (const { episode, watched } of candidates) {
+    const key = `${episode.season}:${episode.episode}`;
+    if (handled.has(key)) continue;
+    handled.add(key);
+    if (
+      !watched &&
+      !items.some((entry) => keyOf(entry.meta, entry.episode) === keyOf(subscription.meta, episode))
+    )
+      items = [...items, { id: rid(), meta: subscription.meta, episode, addedAt: now }];
+  }
+  subscriptions = subscriptions.map((entry) =>
+    entry === subscription ? { ...entry, checkedAt: now, handled: [...handled] } : entry,
+  );
+  persist();
+}
+
 export function queueRemove(id: string): void {
   if (!syncScope()) return;
   if (!items.some((item) => item.id === id)) return;
+  rememberRemovedEpisodes(items.filter((item) => item.id === id));
   replaceQueueItems(items.filter((item) => item.id !== id));
+}
+
+export function queueArchive(id: string, reason: QueueHistoryItem["reason"]): boolean {
+  if (!syncScope()) return false;
+
+  const item = items.find((entry) => entry.id === id);
+  if (!item) return false;
+  rememberRemovedEpisodes([item]);
+
+  history = [
+    {
+      ...item,
+      id: rid(),
+      recordedAt: Date.now(),
+      reason,
+    },
+    ...history,
+  ].slice(0, HISTORY_LIMIT);
+
+  replaceQueueItems(items.filter((entry) => entry.id !== id));
+  return true;
+}
+
+export function queueHistoryClear(): void {
+  if (!syncScope() || history.length === 0) return;
+  history = [];
+  persist();
 }
 
 export function queueToggle(meta: Meta, episode?: PlayEpisode): void {
@@ -170,9 +301,21 @@ export function queueToggle(meta: Meta, episode?: PlayEpisode): void {
 export function queueClear(): void {
   if (!syncScope()) return;
   if (items.length === 0 && !resumeItemId) return;
+  rememberRemovedEpisodes(items);
   resumeItemId = null;
   items = [];
   persist();
+}
+
+function rememberRemovedEpisodes(removed: QueueItem[]): void {
+  subscriptions = subscriptions.map((subscription) => {
+    const keys = removed
+      .filter((item) => item.meta.id === subscription.meta.id && item.episode)
+      .map((item) => `${item.episode!.season}:${item.episode!.episode}`);
+    return keys.length
+      ? { ...subscription, handled: [...new Set([...subscription.handled, ...keys])] }
+      : subscription;
+  });
 }
 
 export function queueReorder(orderedIds: string[]): void {
@@ -217,6 +360,15 @@ export function useQueue(): QueueItem[] {
       return items;
     },
   );
+}
+
+export function getQueueHistory(): QueueHistoryItem[] {
+  syncScope();
+  return history;
+}
+
+export function useQueueHistory(): QueueHistoryItem[] {
+  return useSyncExternalStore(subscribe, getQueueHistory, getQueueHistory);
 }
 
 export function useIsQueued(meta: Meta, episode?: PlayEpisode): boolean {

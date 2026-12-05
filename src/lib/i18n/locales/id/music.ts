@@ -236,7 +236,7 @@ const music: Record<string, string> = {
   ...musicNowPlaying,
   ...musicVideos,
   ...musicSpotifyLibrary,
-  "music.card.addToQueue": "Tambahkan ke antrean",
+  "music.card.addToQueue": "Tambahkan ke antrean mendengarkan",
   "music.card.addToPlaylist": "Tambahkan ke playlist",
   "music.artwork.save": "Simpan sampul",
   "music.watch.back": "Kembali ke musik",
@@ -293,6 +293,7 @@ const music: Record<string, string> = {
   "music.tab.forYou": "Untuk Anda",
   "music.tab.explore": "Jelajahi",
   "music.tab.library": "Pustaka",
+  "music.tab.sources": "Sumber",
   "music.search.scopeAll": "Semua sumber",
   "music.hero.startCta": "Kelola sumber",
   "music.footer.sourceCount": "{connected} dari {total} terhubung",
@@ -490,6 +491,7 @@ const music: Record<string, string> = {
   "Lyrics earlier": "Lirik lebih awal",
   "Lyrics later": "Lirik lebih lambat",
   "Finding lyrics": "Mencari lirik",
+  "Unsynced lyrics": "Lirik tidak tersinkron",
   "No lyrics for this track": "Tidak ada lirik untuk lagu ini",
   Karaoke: "Karaoke",
   Fullscreen: "Layar penuh",
@@ -610,6 +612,9 @@ const music: Record<string, string> = {
   "music.search.recent": "Pencarian terbaru",
   "music.search.historyEmpty": "Pencarian terbaru Anda akan muncul di sini.",
   "music.search.removeRecent": "Hapus {title} dari pencarian terbaru",
+  "music.audio.videoQuality": "Default video quality",
+  "music.audio.videoQualityHint":
+    "Used for music videos. A quality you pick while watching lasts until the next song.",
 };
 
 export default music;

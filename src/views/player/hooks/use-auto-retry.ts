@@ -46,6 +46,14 @@ function hostOf(url: string): string {
   }
 }
 
+/**
+ * The provider host the viewer picked. Playback may run through the local relay
+ * (127.0.0.1), whose address says nothing to the viewer and cannot be checked.
+ */
+function sourceHost(src: { url: string; historyUrl?: string }): string {
+  return hostOf(src.historyUrl ?? "") || hostOf(src.url);
+}
+
 export function useAutoRetry(params: {
   bridgeRef: RefObject<PlayerBridge | null>;
   src: PlayerSrc;
@@ -59,6 +67,7 @@ export function useAutoRetry(params: {
   engineFailure: boolean;
   isP2pEngine: boolean;
   engineStats: EngineStats | null;
+  activeUrlRef?: RefObject<string | null>;
 }) {
   const {
     bridgeRef,
@@ -73,7 +82,13 @@ export function useAutoRetry(params: {
     engineFailure,
     isP2pEngine,
     engineStats,
+    activeUrlRef,
   } = params;
+  // A same-source reload targets what is playing now (a manual swap or transcode); src headers belong to src.url only.
+  const reloadTarget = () => {
+    const url = activeUrlRef?.current ?? src.url;
+    return { url, headers: url === src.url ? src.headers : undefined };
+  };
   const isLocal = isLocalUrl(src.url);
   const isLive = src.meta.id.startsWith("iptv:");
   const openingKey = JSON.stringify([
@@ -81,6 +96,13 @@ export function useAutoRetry(params: {
     src.continuation?.id,
   ]);
   const ENGINE_FIRST_FRAME_GRACE_MS = 20_000;
+  /**
+   * The engine now fails a stream request after ~12 s without a byte from the
+   * swarm. Treat a load error after that window as a real source failure instead
+   * of a slow start, so the picker moves on instead of waiting for the 20 s
+   * first-frame grace.
+   */
+  const ENGINE_LOAD_ERROR_GRACE_MS = 10_000;
   const ENGINE_HARD_CEILING_MS = 75_000;
   const ENGINE_COMPLETE_RELOAD_MS = 8_000;
   const ENGINE_COMPLETE_FAILURE_MS = 20_000;
@@ -258,14 +280,14 @@ export function useAutoRetry(params: {
       // or a genuine mpv error own the visible failure state.
       if (!instantPlay && !inRoom) {
         console.warn(`[player] manual source failed (${reason})`);
-        setSourceError((prev) => prev ?? { status: 0, host: hostOf(src.url) });
+        setSourceError((prev) => prev ?? { status: 0, host: sourceHost(src) });
         return;
       }
       const currentAttempt = src.attempt ?? 0;
       if (currentAttempt >= MAX_AUTORETRY_ATTEMPTS) {
         console.warn(`[player] giving up after ${currentAttempt} attempts (${reason})`);
         if (!isP2pEngine && getPlaybackPosition() < 0.5) {
-          setSourceError((prev) => prev ?? { status: 0, host: hostOf(src.url), exhausted: true });
+          setSourceError((prev) => prev ?? { status: 0, host: sourceHost(src), exhausted: true });
         }
         return;
       }
@@ -330,11 +352,7 @@ export function useAutoRetry(params: {
       return;
     }
     if (playedPastStartRef.current || getPlaybackPosition() > 5) return;
-    if (
-      isP2pEngine &&
-      !engineFailure &&
-      Date.now() - urlAtRef.current < ENGINE_FIRST_FRAME_GRACE_MS
-    )
+    if (isP2pEngine && !engineFailure && Date.now() - urlAtRef.current < ENGINE_LOAD_ERROR_GRACE_MS)
       return;
     const recoveryBridge = bridgeRef.current;
     if (!recoveryBridge) return;
@@ -365,6 +383,7 @@ export function useAutoRetry(params: {
         {},
         hint,
         true, // The original debrid link failed to open; force fresh resolution.
+        src.streamRef?.resolvedFilename ?? undefined,
       )
         .then(async (r) => {
           if (!current()) return;
@@ -397,11 +416,10 @@ export function useAutoRetry(params: {
       if (b) {
         console.warn(`[player] error "${snap.errorCode}" before playback — reloading same URL`);
         void b.load({
-          url: src.url,
+          ...reloadTarget(),
           subtitles: src.subtitles,
           notWebReady: src.notWebReady,
           isLive,
-          headers: src.headers,
         });
         return;
       }
@@ -463,8 +481,7 @@ export function useAutoRetry(params: {
           if (!current()) return;
           if (ok) {
             console.warn("[player] decode error — retrying via p2p transcoding");
-            recoveryBridge.destroy();
-            bridgeRef.current = null;
+            // useBridgeLoad reloads this bridge once transcodedUrl changes; nothing would replace a destroyed one.
             setTranscodedUrl(buildTranscodedUrl(src.url));
           } else {
             retry();
@@ -514,11 +531,10 @@ export function useAutoRetry(params: {
         `[player] stream ended prematurely at ${pos.toFixed(1)}s of ${snap.durationSec.toFixed(1)}s — reloading same URL for a fresh session`,
       );
       void b.load({
-        url: src.url,
+        ...reloadTarget(),
         subtitles: src.subtitles,
         notWebReady: src.notWebReady,
         isLive,
-        headers: src.headers,
         // A premature EOF is a truncated stream, not a new play. Re-open the
         // same URL at the position it died; otherwise the fresh session starts
         // at zero and the viewer loses their place.
@@ -663,7 +679,7 @@ export function useAutoRetry(params: {
           return;
         }
         console.warn(`[player] source never started within ${NEVER_STARTED_CEILING_MS}ms`);
-        setSourceError((prev) => prev ?? { status: 0, host: hostOf(src.url) });
+        setSourceError((prev) => prev ?? { status: 0, host: sourceHost(src) });
       },
       Math.max(0, remaining),
     );
@@ -732,10 +748,9 @@ export function useAutoRetry(params: {
             p2pCompleteReloadedAtRef.current = now;
             console.warn("[player] completed P2P file produced no frame — reloading local stream");
             void bridge.load({
-              url: src.url,
+              ...reloadTarget(),
               subtitles: src.subtitles,
               notWebReady: src.notWebReady,
-              headers: src.headers,
             });
             return;
           }

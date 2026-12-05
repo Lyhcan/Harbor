@@ -184,7 +184,7 @@ test("a long generated translation offer survives the addon language filter", ()
 test("the configured languages reach the separate subtitle popup", () => {
   assert.match(
     subtitleMenu,
-    /buildOverlayState\(propsRef\.current, preferredLanguages, subtitleContext\)/,
+    /buildOverlayState\(\s*propsRef\.current,\s*preferredLanguages,\s*subtitleContext(?:,[\s\S]*?)?\)/,
   );
   assert.match(subtitleModal, /preferredLanguages=\{state\.preferredLanguages\}/);
 });

@@ -155,6 +155,7 @@ function nativeAdjacent(meta: Meta): { prev: PlayEpisode | null; next: PlayEpiso
       react: {},
       "@/lib/cinemeta": { isAddonNativeMeta },
       "@/lib/series-episodes": {},
+      "@/lib/ai-subtitles/session-auto": { registerLinkedSeriesKeys() {} },
       "@/lib/hidden-episodes": {},
       "@/lib/local-library": {},
       "@/lib/player/local-url": {},

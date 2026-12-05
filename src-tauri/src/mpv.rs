@@ -31,6 +31,7 @@ use uuid::Uuid;
 #[derive(Debug, Serialize, Deserialize)]
 pub struct MpvProbe {
     pub available: bool,
+    pub linux_embedded_hdr_experimental: bool,
     pub binary: Option<String>,
     pub version: Option<String>,
     pub error: Option<String>,
@@ -47,11 +48,16 @@ pub struct MpvStartArgs {
     pub rtx_hdr: Option<bool>,
     pub rtx_vsr: Option<bool>,
     pub embed: Option<bool>,
+    pub linux_embedded_hdr: Option<bool>,
     pub anime4k_shaders: Option<Vec<String>>,
     pub d3d11_flip: Option<bool>,
     pub mac_edr: Option<bool>,
     pub is_live: Option<bool>,
     pub startup_profile: Option<String>,
+    /// Opt-in: buffer network streams to disk instead of RAM.
+    pub disk_cache: Option<bool>,
+    pub disk_cache_dir: Option<String>,
+    pub disk_cache_max_bytes: Option<u64>,
     pub headers: Option<HashMap<String, String>>,
     pub extra_options: Option<String>,
     pub renderer: Option<String>,
@@ -176,6 +182,8 @@ struct MpvSession {
     is_live: bool,
     #[cfg(any(windows, target_os = "linux"))]
     embedded: bool,
+    #[cfg(target_os = "linux")]
+    linux_hdr_embedded: bool,
     /// OS-level HDR state when the session started. Compared against the
     /// script-reported state at teardown: only an off->on flip waits.
     #[cfg(windows)]
@@ -206,6 +214,15 @@ impl MpvState {
         guard
             .as_ref()
             .map(|session| session.mpv.ctx.as_ptr() as usize)
+    }
+
+    #[cfg(target_os = "linux")]
+    pub(crate) async fn native_hdr_embedded(&self) -> bool {
+        self.inner
+            .lock()
+            .await
+            .as_ref()
+            .is_some_and(|s| s.linux_hdr_embedded)
     }
 
     /// Preserve the exact selected video track while Linux moves the libmpv
@@ -660,6 +677,21 @@ fn force_c_numeric_locale() {}
 
 #[tauri::command]
 pub async fn mpv_probe(_app: AppHandle) -> MpvProbe {
+    // Complete the synchronous libmpv probe before awaiting the GTK main
+    // thread. libmpv2::Error contains an Rc, so its Result is not Send.
+    let probe = probe_libmpv();
+    #[cfg(target_os = "linux")]
+    let probe = if probe.available {
+        let mut probe = probe;
+        probe.linux_embedded_hdr_experimental = crate::linux_hdr_embed::available(&_app).await;
+        probe
+    } else {
+        probe
+    };
+    probe
+}
+
+fn probe_libmpv() -> MpvProbe {
     force_c_numeric_locale();
     match Mpv::with_initializer(|init| {
         let _ = init.set_property("media-controls", "no");
@@ -672,6 +704,7 @@ pub async fn mpv_probe(_app: AppHandle) -> MpvProbe {
                 .or_else(|| Some("libmpv (embedded)".to_string()));
             MpvProbe {
                 available: true,
+                linux_embedded_hdr_experimental: false,
                 binary: Some("embedded libmpv".into()),
                 version,
                 error: None,
@@ -679,6 +712,7 @@ pub async fn mpv_probe(_app: AppHandle) -> MpvProbe {
         }
         Err(e) => MpvProbe {
             available: false,
+            linux_embedded_hdr_experimental: false,
             binary: None,
             version: None,
             error: Some(format!("libmpv init failed: {}", e)),
@@ -686,6 +720,7 @@ pub async fn mpv_probe(_app: AppHandle) -> MpvProbe {
     }
 }
 
+#[cfg(target_os = "linux")]
 pub(crate) fn supports_vapoursynth_filter() -> bool {
     force_c_numeric_locale();
     Mpv::new()
@@ -827,6 +862,7 @@ fn apply_pre_init(
     embed_hwnd: Option<&str>,
     separate_screen: Option<i32>,
     separate_screen_size: Option<(u32, u32)>,
+    shader_cache_dir: Option<&std::path::Path>,
 ) -> Result<(), String> {
     #[cfg(not(windows))]
     {
@@ -862,6 +898,18 @@ fn apply_pre_init(
     if !header_fields.is_empty() {
         set("http-header-fields", &header_fields.join(","));
     }
+    #[cfg(target_os = "linux")]
+    let linux_hdr = crate::linux_hdr::current_output(args.embed.unwrap_or(false), args.hdr_to_sdr);
+    #[cfg(target_os = "linux")]
+    let linux_hdr_requested = linux_hdr != crate::linux_hdr::LinuxHdrOutput::Unchanged;
+    #[cfg(not(target_os = "linux"))]
+    let linux_hdr_requested = false;
+    #[cfg(target_os = "linux")]
+    let hdr_to_sdr = args.hdr_to_sdr.unwrap_or(false)
+        || linux_hdr == crate::linux_hdr::LinuxHdrOutput::SdrFallback;
+    #[cfg(not(target_os = "linux"))]
+    let hdr_to_sdr = args.hdr_to_sdr.unwrap_or(false);
+
     let rtx = cfg!(windows) && args.rtx_hdr.unwrap_or(false);
     let rtx_vsr = cfg!(windows) && args.rtx_vsr.unwrap_or(false);
     // RTX Video HDR and RTX Video Super Resolution both need native D3D11
@@ -894,6 +942,29 @@ fn apply_pre_init(
     } else {
         set("hwdec", "auto-safe");
         set("force-window", "immediate");
+    }
+    let use_render_api =
+        (cfg!(target_os = "macos") || cfg!(target_os = "linux")) && args.embed.unwrap_or(false);
+    if !use_render_api {
+        // libmpv reports `vo` as empty after initialization, so setting it
+        // afterwards always tears down and rebuilds the GPU context. Do it
+        // before mpv_initialize instead.
+        if linux_hdr_requested {
+            // gpu-next is required for native HDR; keep legacy GPU as a
+            // video-output fallback for builds without gpu-next.
+            if let Err(error) = init.set_property("vo", "gpu-next,gpu") {
+                eprintln!("[harbor::mpv] HDR VO priority unsupported: {error}; using gpu");
+                set("vo", "gpu");
+            }
+        } else {
+            set(
+                "vo",
+                match args.renderer.as_deref() {
+                    Some("gpu") => "gpu",
+                    _ => "gpu-next",
+                },
+            );
+        }
     }
     if args.embed.unwrap_or(false) && (cfg!(target_os = "macos") || cfg!(target_os = "linux")) {
         // libmpv normally wakes the render callback ahead of the target
@@ -965,11 +1036,41 @@ fn apply_pre_init(
             eprintln!("[harbor::mpv] pre-init option {k} rejected: {e}");
         }
     };
+    // libmpv has no user cache directory, so mpv's `gpu-shader-cache-dir`
+    // default resolves to empty and every shader is recompiled on each launch.
+    // Point it at an app-owned directory so compiled DXBC survives restarts.
+    if let Some(dir) = shader_cache_dir {
+        opt("gpu-shader-cache-dir", &dir.to_string_lossy());
+    }
+    #[cfg(target_os = "linux")]
+    match linux_hdr {
+        crate::linux_hdr::LinuxHdrOutput::WaylandAuto => {
+            opt("gpu-api", "auto");
+            // Recent mpv accepts a priority list. Older distro builds may
+            // reject it; keep their automatic context selection rather than
+            // pinning a Vulkan context that might not initialize.
+            if let Err(error) = init.set_property("gpu-context", "waylandvk,wayland,x11egl,x11vk") {
+                eprintln!("[harbor::mpv] HDR context priority unsupported: {error}; using auto");
+                opt("gpu-context", "auto");
+            }
+            opt("target-colorspace-hint", "auto");
+            opt("target-colorspace-hint-mode", "target");
+            opt("target-trc", "auto");
+            opt("target-prim", "auto");
+            opt("target-peak", "auto");
+            eprintln!("[harbor::mpv] Linux separate-window HDR: Wayland automatic color management requested");
+        }
+        crate::linux_hdr::LinuxHdrOutput::SdrFallback => {
+            opt("target-colorspace-hint", "no");
+            eprintln!("[harbor::mpv] Linux separate-window HDR: no Wayland session; using SDR tone mapping");
+        }
+        crate::linux_hdr::LinuxHdrOutput::Unchanged => {}
+    }
     if rtx {
         opt("gpu-api", "d3d11");
         opt("target-colorspace-hint", "yes");
         opt("target-peak", "10000");
-    } else if args.hdr_to_sdr.unwrap_or(false) {
+    } else if hdr_to_sdr {
         opt("tone-mapping", "spline");
         opt("gamut-mapping-mode", "perceptual");
         opt("hdr-compute-peak", "yes");
@@ -1130,6 +1231,69 @@ fn is_disk_cache_option(key: &str) -> bool {
     )
 }
 
+const DISK_CACHE_DEFAULT_BYTES: u64 = 5 * 1024 * 1024 * 1024;
+const DISK_CACHE_MIN_BYTES: u64 = 512 * 1024 * 1024;
+const DISK_CACHE_MAX_BYTES: u64 = 100 * 1024 * 1024 * 1024;
+
+#[derive(Debug, Clone, PartialEq)]
+struct DiskCachePlan {
+    dir: std::path::PathBuf,
+    max_bytes: u64,
+}
+
+fn disk_cache_plan(
+    args: &MpvStartArgs,
+    default_base: &std::path::Path,
+) -> Result<Option<DiskCachePlan>, String> {
+    if args.disk_cache != Some(true) || args.is_live == Some(true) {
+        return Ok(None);
+    }
+    let dir = crate::temp_prune::playback_cache_dir(default_base, args.disk_cache_dir.as_deref())?;
+    let max_bytes = args
+        .disk_cache_max_bytes
+        .unwrap_or(DISK_CACHE_DEFAULT_BYTES)
+        .clamp(DISK_CACHE_MIN_BYTES, DISK_CACHE_MAX_BYTES);
+    Ok(Some(DiskCachePlan { dir, max_bytes }))
+}
+
+// mpv deletes its cache file when playback closes; the sweeps before each start and on exit catch crash leftovers.
+fn disk_cache_properties(plan: Option<&DiskCachePlan>) -> Vec<(&'static str, String)> {
+    let Some(plan) = plan else {
+        return vec![("cache-on-disk", "no".to_string())];
+    };
+    let ahead = plan.max_bytes / 4 * 3;
+    vec![
+        ("demuxer-cache-dir", plan.dir.to_string_lossy().into_owned()),
+        ("cache-on-disk", "yes".to_string()),
+        ("demuxer-max-bytes", ahead.to_string()),
+        (
+            "demuxer-max-back-bytes",
+            (plan.max_bytes - ahead).to_string(),
+        ),
+        ("demuxer-readahead-secs", "1800".to_string()),
+        ("cache-secs", "1800".to_string()),
+    ]
+}
+
+fn apply_disk_cache(mpv: &Mpv, plan: Option<&DiskCachePlan>) {
+    for (key, value) in disk_cache_properties(plan) {
+        let result = if key == "demuxer-cache-dir" {
+            // mpv before 0.41 names the folder option cache-dir.
+            mpv.set_property(key, value.as_str())
+                .or_else(|_| mpv.set_property("cache-dir", value.as_str()))
+        } else {
+            mpv.set_property(key, value.as_str())
+        };
+        if let Err(error) = result {
+            eprintln!("[harbor::mpv] disk cache {key} rejected: {error:?}");
+            if key == "demuxer-cache-dir" {
+                let _ = mpv.set_property("cache-on-disk", "no");
+                return;
+            }
+        }
+    }
+}
+
 fn apply_extra_mpv_options(mpv: &Mpv, raw: &str) {
     for (key, value) in parse_extra_option_lines(raw) {
         if is_init_only_key(&key) {
@@ -1204,6 +1368,12 @@ pub async fn mpv_start(
     #[cfg(windows)]
     let _lifecycle = state.lifecycle.lock().await;
     let want_embed = args.embed.unwrap_or(false);
+    #[cfg(target_os = "linux")]
+    let native_hdr_library = crate::linux_hdr_embed::requested(
+        args.linux_embedded_hdr == Some(true),
+        want_embed,
+        args.hdr_to_sdr,
+    )?;
     // Resolve the monitor this session's video lands on before anything reads HDR
     // state. Embedded mpv is a child of "main"; a separate window goes to the
     // chosen display, or "main"'s when the setting is Automatic or the monitor is
@@ -1293,14 +1463,22 @@ pub async fn mpv_start(
         }
         #[cfg(target_os = "linux")]
         {
-            let (tx, rx) = std::sync::mpsc::sync_channel::<()>(1);
-            let _ = app.run_on_main_thread(move || {
-                let _ = crate::mpv_render_linux::uninstall();
+            if prev.linux_hdr_embedded {
+                if let Err(error) = detach_native_hdr(&app).await {
+                    *g = Some(prev);
+                    return Err(error);
+                }
                 let _ = prev.mpv.command("quit", &[]);
-                drop(prev);
-                let _ = tx.send(());
-            });
-            let _ = rx.recv_timeout(std::time::Duration::from_millis(4000));
+            } else {
+                let (tx, rx) = std::sync::mpsc::sync_channel::<()>(1);
+                let _ = app.run_on_main_thread(move || {
+                    let _ = crate::mpv_render_linux::uninstall();
+                    let _ = prev.mpv.command("quit", &[]);
+                    drop(prev);
+                    let _ = tx.send(());
+                });
+                let _ = rx.recv_timeout(std::time::Duration::from_millis(4000));
+            }
         }
         #[cfg(all(not(target_os = "macos"), not(target_os = "linux"), not(windows)))]
         {
@@ -1330,8 +1508,37 @@ pub async fn mpv_start(
         want_embed,
         embed_hwnd
     );
+    let disk_cache = match app.path().app_cache_dir() {
+        Ok(base) => disk_cache_plan(&args, &base),
+        Err(error) => Err(error.to_string()),
+    }
+    .and_then(|plan| match plan {
+        Some(plan) => {
+            crate::temp_prune::prepare_playback_cache_dir(&plan.dir)?;
+            crate::temp_prune::sweep_mpv_cache(plan.dir.clone());
+            crate::temp_prune::remember_playback_cache_dir(&plan.dir);
+            Ok(Some(plan))
+        }
+        None => Ok(None),
+    })
+    .unwrap_or_else(|error| {
+        eprintln!("[harbor::mpv] disk cache unavailable, buffering in RAM: {error}");
+        None
+    });
     let embed_hwnd_for_init = embed_hwnd.clone();
     let args_for_init = args.clone();
+    let shader_cache_dir = app
+        .path()
+        .app_cache_dir()
+        .ok()
+        .map(|dir| dir.join("mpv-shader-cache"))
+        .filter(|dir| {
+            if let Err(error) = std::fs::create_dir_all(dir) {
+                eprintln!("[harbor::mpv] shader cache unavailable: {error}");
+                return false;
+            }
+            true
+        });
     let init_err: Arc<std::sync::Mutex<Option<String>>> = Arc::new(std::sync::Mutex::new(None));
     let init_err_cap = init_err.clone();
 
@@ -1343,6 +1550,7 @@ pub async fn mpv_start(
             embed_hwnd_for_init.as_deref(),
             separate_screen_for_init,
             separate_screen_size_for_init,
+            shader_cache_dir.as_deref(),
         ) {
             eprintln!("[harbor::mpv] pre-init failed: {}", e);
             if let Ok(mut g) = init_err_cap.lock() {
@@ -1362,6 +1570,8 @@ pub async fn mpv_start(
         msg
     })?;
 
+    let mpv = Arc::new(mpv);
+
     // Never write the demuxer cache to disk. Debrid and HTTPS streams stay in
     // RAM (bounded by demuxer-max-bytes); mpv's disk cache is append-only and
     // would grow to the size of everything played during the session.
@@ -1373,13 +1583,6 @@ pub async fn mpv_start(
     }
     let use_render_api = (cfg!(target_os = "macos") || cfg!(target_os = "linux")) && want_embed;
     if !use_render_api {
-        let vo = match args.renderer.as_deref() {
-            Some("gpu") => "gpu",
-            _ => "gpu-next",
-        };
-        if let Err(e) = mpv.set_property("vo", vo) {
-            eprintln!("[harbor::mpv] vo set FAILED: {:?}", e);
-        }
         if args.force_yuv420p.unwrap_or(false) {
             if let Err(e) = mpv.set_property("vf-append", "format=yuv420p") {
                 eprintln!("[harbor::mpv] vf yuv420p rejected: {:?}", e);
@@ -1423,32 +1626,34 @@ pub async fn mpv_start(
         let ns_window_ptr = window
             .ns_window()
             .map_err(|e| format!("ns_window: {:?}", e))? as i64;
-        let mpv_ctx_addr: usize = mpv.ctx.as_ptr() as usize;
         let mac_edr = args.mac_edr.unwrap_or(false);
         MAC_EDR_ACTIVE.store(mac_edr, std::sync::atomic::Ordering::Relaxed);
-        let (tx, rx) = std::sync::mpsc::sync_channel::<Result<(), String>>(1);
-        let _ = app.run_on_main_thread(move || {
-            let res = match std::ptr::NonNull::new(mpv_ctx_addr as *mut libmpv2_sys::mpv_handle) {
-                Some(p) => crate::mpv_render_mac::install(p, ns_window_ptr, mac_edr),
-                None => Err("null mpv ctx".into()),
-            };
-            let _ = tx.send(res);
-        });
-        match rx.recv_timeout(std::time::Duration::from_millis(3000)) {
-            Ok(Ok(())) => eprintln!("[harbor::mpv_mac] install OK"),
-            Ok(Err(e)) => {
-                eprintln!("[harbor::mpv_mac] install failed: {}", e);
-                return Err(format!("mac render install: {}", e));
+        let prefer_legacy = args.renderer.as_deref() == Some("gpu");
+        let render_mpv = mpv.clone();
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        app.run_on_main_thread(move || {
+            let result = crate::mpv_render_mac::install(
+                render_mpv.ctx, ns_window_ptr, mac_edr, prefer_legacy,
+            );
+            let attached = result.is_ok();
+            if tx.send(result).is_err() && attached {
+                let _ = crate::mpv_render_mac::uninstall();
             }
-            Err(e) => {
-                eprintln!("[harbor::mpv_mac] install timed out: {:?}", e);
-                return Err("mac render install timeout".into());
-            }
-        }
+        })
+        .map_err(|e| format!("schedule mac render install: {e}"))?;
+        let renderer = rx
+            .await
+            .map_err(|_| "mac render install cancelled".to_string())?
+            .map_err(|e| format!("mac render install: {e}"))?;
+        eprintln!("[harbor::mpv_mac] install OK renderer={renderer}");
+        let _ = mpv_argv_command(
+            &mpv,
+            &["print-text", &format!("harbor: mac embedded renderer={renderer}")],
+        );
     }
 
     #[cfg(target_os = "linux")]
-    if use_render_api {
+    if use_render_api && native_hdr_library.is_none() {
         let window = app
             .get_webview_window("main")
             .ok_or_else(|| "main window missing for render API install".to_string())?;
@@ -1558,9 +1763,8 @@ pub async fn mpv_start(
     }
     #[cfg(windows)]
     fallback_missing_audio_device(&mpv);
-    // Keep network playback RAM-only even if an advanced option tried to
-    // re-enable mpv's disk cache above.
-    let _ = mpv.set_property("cache-on-disk", "no");
+    // Advanced options cannot touch the disk cache; only the opt-in setting turns it on, after them so its cap wins.
+    apply_disk_cache(&mpv, disk_cache.as_ref());
 
     if is_live {
         for (k, v) in [
@@ -1579,7 +1783,34 @@ pub async fn mpv_start(
         }
     }
 
-    let mpv_arc = Arc::new(mpv);
+    let mpv_arc = mpv;
+    #[cfg(target_os = "linux")]
+    if let Some(path) = native_hdr_library.as_deref() {
+        let window = app
+            .get_webview_window("main")
+            .ok_or_else(|| "main window missing for native HDR".to_string())?;
+        let mpv = mpv_arc.clone();
+        let path = path.to_owned();
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        app.run_on_main_thread(move || {
+            let result = (|| {
+                let gtk_window = window
+                    .gtk_window()
+                    .map_err(|e| format!("gtk_window: {e:?}"))?;
+                let vbox = window
+                    .default_vbox()
+                    .map_err(|e| format!("default_vbox: {e:?}"))?;
+                crate::linux_hdr_embed::install(&path, mpv, &gtk_window, &vbox)
+            })();
+            let attached = result.is_ok();
+            if tx.send(result).is_err() && attached {
+                let _ = crate::linux_hdr_embed::uninstall();
+            }
+        })
+        .map_err(|e| format!("schedule native HDR install: {e}"))?;
+        rx.await
+            .map_err(|_| "native HDR install cancelled".to_string())??;
+    }
     let preload = Arc::new(crate::mpv_preload::PreloadSelection::default());
     // on_preloaded runs after demuxing, before track selection and decoding.
     let _ =
@@ -1619,10 +1850,15 @@ pub async fn mpv_start(
         "[harbor::mpv] loadfile source_kind={}",
         source_kind(&args.url)
     );
-    mpv_argv_command(&*mpv_arc, &["loadfile", &args.url, "replace"]).map_err(|e| {
+    if let Err(e) = mpv_argv_command(&*mpv_arc, &["loadfile", &args.url, "replace"]) {
         eprintln!("[harbor::mpv] loadfile FAILED: {}", e);
-        format!("loadfile: {}", e)
-    })?;
+        #[cfg(target_os = "linux")]
+        if native_hdr_library.is_some() {
+            detach_native_hdr(&app).await?;
+            let _ = mpv_arc.command("quit", &[]);
+        }
+        return Err(format!("loadfile: {}", e));
+    }
     eprintln!("[harbor::mpv] loadfile OK");
 
     // `loadfile replace` clears tracks added to the previous playlist entry,
@@ -1651,6 +1887,8 @@ pub async fn mpv_start(
         embedded: embed_hwnd.is_some(),
         #[cfg(target_os = "linux")]
         embedded: use_render_api,
+        #[cfg(target_os = "linux")]
+        linux_hdr_embedded: native_hdr_library.is_some(),
         #[cfg(windows)]
         hdr_baseline_on,
         #[cfg(windows)]
@@ -2383,6 +2621,7 @@ fn resume_event_loop_phase(code: u8) -> &'static str {
 }
 
 const MPV_EVENT_MAX_CONSECUTIVE_ERRORS: u32 = 12;
+const MPV_TIMEPOS_EMIT_INTERVAL: Duration = Duration::from_millis(200);
 
 #[derive(Default)]
 struct EventErrorBackoff {
@@ -2423,6 +2662,10 @@ fn spawn_event_loop(
             crate::log_privacy::start_log(&dir.join("harbor-mpv.log")).ok()
         });
         let mut last_timepos: Option<std::time::Instant> = None;
+        // Report the negotiated VO output, not just the source HDR transfer.
+        // Older mpv builds may not expose all of these properties.
+        #[cfg(target_os = "linux")]
+        let mut linux_output_logged = false;
         #[cfg(windows)]
         let mut resume_trace = ResumeTraceState::default();
         #[cfg(windows)]
@@ -2496,7 +2739,15 @@ fn spawn_event_loop(
         let mut error_backoff = EventErrorBackoff::default();
         #[cfg(windows)]
         let mut last_hdr_status: Option<String> = None;
+        // A throttled time-pos is held, not dropped; a paused seek or frame step sends no later update to replace it.
+        let mut pending_timepos: Option<Value> = None;
         loop {
+            if let Some(p) = pending_timepos.take_if(|_| {
+                last_timepos.is_none_or(|t| t.elapsed() >= MPV_TIMEPOS_EMIT_INTERVAL)
+            }) {
+                last_timepos = Some(std::time::Instant::now());
+                let _ = app.emit("mpv://event", p);
+            }
             #[cfg(windows)]
             phase.store(1, std::sync::atomic::Ordering::Relaxed);
             #[cfg(windows)]
@@ -2638,6 +2889,11 @@ fn spawn_event_loop(
             });
             #[cfg(windows)]
             phase.store(4, std::sync::atomic::Ordering::Relaxed);
+            let timeout = if pending_timepos.is_some() {
+                f64::min(timeout, MPV_TIMEPOS_EMIT_INTERVAL.as_secs_f64())
+            } else {
+                timeout
+            };
             let res = ctx.wait_event(preload.poll_timeout(timeout));
             #[cfg(windows)]
             phase.store(5, std::sync::atomic::Ordering::Relaxed);
@@ -2710,7 +2966,13 @@ fn spawn_event_loop(
                     } = &event
                     {
                         if let Some(log) = &log {
-                            let _ = log.try_send(format!("[{prefix}] {level}: {text}"));
+                            let wall_ms = std::time::SystemTime::now()
+                                .duration_since(std::time::UNIX_EPOCH)
+                                .unwrap_or_default()
+                                .as_millis();
+                            let _ = log.try_send(format!(
+                                "[wall_ms={wall_ms}] [{prefix}] {level}: {text}"
+                            ));
                             #[cfg(windows)]
                             if let (Some(resumed_at), Some(kind)) = (
                                 resume_trace.last_resumed_at,
@@ -2774,6 +3036,9 @@ fn spawn_event_loop(
                     }
                     if let Event::EndFile(reason) = &event {
                         eprintln!("[harbor::mpv] end-file reason={:?}", reason);
+                        if let Some(p) = pending_timepos.take() {
+                            let _ = app.emit("mpv://event", p);
+                        }
                     }
                     #[cfg(windows)]
                     {
@@ -2871,12 +3136,37 @@ fn spawn_event_loop(
                     if let Event::PropertyChange { name, .. } = &event {
                         if *name == "time-pos" {
                             let now = std::time::Instant::now();
-                            if let Some(prev) = last_timepos {
-                                if now.duration_since(prev).as_millis() < 200 {
-                                    continue;
-                                }
+                            if last_timepos.is_some_and(|prev| now - prev < MPV_TIMEPOS_EMIT_INTERVAL) {
+                                pending_timepos = event_to_payload(event);
+                                continue;
                             }
                             last_timepos = Some(now);
+                            pending_timepos = None;
+                        }
+                    }
+                    #[cfg(target_os = "linux")]
+                    if !embedded {
+                        if matches!(&event, Event::FileLoaded) {
+                            linux_output_logged = false;
+                        } else if !linux_output_logged && matches!(&event, Event::PlaybackRestart) {
+                            linux_output_logged = true;
+                            let read = |name: &str| {
+                                mpv_keepalive
+                                    .get_property::<String>(name)
+                                    .unwrap_or_else(|_| "unknown".into())
+                            };
+                            let message = format!(
+                                "[harbor/linux-hdr] info: vo={} context={} source_gamma={} target_gamma={} target_primaries={}",
+                                read("current-vo"),
+                                read("current-gpu-context"),
+                                read("video-params/gamma"),
+                                read("video-target-params/gamma"),
+                                read("video-target-params/primaries"),
+                            );
+                            eprintln!("{message}");
+                            if let Some(log) = &log {
+                                let _ = log.try_send(message);
+                            }
                         }
                     }
                     #[cfg(windows)]
@@ -3214,6 +3504,10 @@ pub async fn mpv_set_property(
     let (mpv, is_live) = {
         let g = state.inner.lock().await;
         let session = g.as_ref().ok_or_else(|| "mpv not started".to_string())?;
+        #[cfg(target_os = "linux")]
+        if session.linux_hdr_embedded && crate::linux_hdr_embed::protected_output_property(&name) {
+            return Err("native embedded HDR output is fixed for this session; restart playback to change HDR mode".into());
+        }
         (session.mpv.clone(), session.is_live)
     };
     if mpv_property_blocked(&name) {
@@ -3280,7 +3574,8 @@ pub async fn mpv_get_seekable_ranges(state: State<'_, MpvState>) -> Result<Value
         .get_property("demuxer-cache-state")
         .map_err(|_| "seekable-ranges-unavailable".to_string())?;
     let mut state = mpv_node_to_json(node);
-    state.get_mut("seekable-ranges")
+    state
+        .get_mut("seekable-ranges")
         .filter(|ranges| ranges.is_array())
         .map(Value::take)
         .ok_or_else(|| "seekable-ranges-invalid".to_string())
@@ -4113,6 +4408,7 @@ pub async fn mpv_clip_save(
     cmd.arg("--no-terminal")
         .arg("--really-quiet")
         .arg("--no-config")
+        .arg("--media-controls=no")
         .arg("--load-scripts=no")
         .arg("--cache=yes")
         .arg("--network-timeout=60")
@@ -5096,6 +5392,17 @@ pub async fn sub_download(
     Ok(path.to_string_lossy().to_string())
 }
 
+#[cfg(target_os = "linux")]
+async fn detach_native_hdr(app: &AppHandle) -> Result<(), String> {
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    app.run_on_main_thread(move || {
+        let _ = tx.send(crate::linux_hdr_embed::uninstall());
+    })
+    .map_err(|e| format!("schedule native HDR detach: {e}"))?;
+    rx.await
+        .map_err(|_| "native HDR detach cancelled".to_string())?
+}
+
 #[tauri::command]
 pub async fn mpv_stop(app: AppHandle, state: State<'_, MpvState>) -> Result<(), String> {
     if let Some(mgr) = app.try_state::<crate::ai_subtitles::jobs::AiSubtitlesManager>() {
@@ -5118,14 +5425,22 @@ pub async fn mpv_stop(app: AppHandle, state: State<'_, MpvState>) -> Result<(), 
         }
         #[cfg(target_os = "linux")]
         {
-            let (tx, rx) = std::sync::mpsc::sync_channel::<()>(1);
-            let _ = app.run_on_main_thread(move || {
-                let _ = crate::mpv_render_linux::uninstall();
+            if session.linux_hdr_embedded {
+                if let Err(error) = detach_native_hdr(&app).await {
+                    *g = Some(session);
+                    return Err(error);
+                }
                 let _ = session.mpv.command("quit", &[]);
-                drop(session);
-                let _ = tx.send(());
-            });
-            let _ = rx.recv_timeout(std::time::Duration::from_millis(4000));
+            } else {
+                let (tx, rx) = std::sync::mpsc::sync_channel::<()>(1);
+                let _ = app.run_on_main_thread(move || {
+                    let _ = crate::mpv_render_linux::uninstall();
+                    let _ = session.mpv.command("quit", &[]);
+                    drop(session);
+                    let _ = tx.send(());
+                });
+                let _ = rx.recv_timeout(std::time::Duration::from_millis(4000));
+            }
         }
         #[cfg(all(not(target_os = "macos"), not(target_os = "linux"), not(windows)))]
         {
@@ -5914,6 +6229,81 @@ mod event_backoff_tests {
 #[cfg(test)]
 mod extra_option_parser_tests {
     use super::parse_extra_option_lines;
+
+    fn start_args(extra: serde_json::Value) -> super::MpvStartArgs {
+        let mut base = serde_json::json!({ "url": "https://example.com/video.mkv" });
+        base.as_object_mut()
+            .unwrap()
+            .extend(extra.as_object().unwrap().clone());
+        serde_json::from_value(base).unwrap()
+    }
+
+    #[test]
+    fn disk_cache_off_keeps_ram_only_and_blocks_overrides() {
+        use super::{disk_cache_plan, disk_cache_properties, is_disk_cache_option};
+        let base = std::env::temp_dir();
+        for args in [
+            start_args(serde_json::json!({})),
+            start_args(serde_json::json!({ "diskCache": false, "diskCacheDir": "W:/cache" })),
+            start_args(serde_json::json!({ "diskCache": true, "isLive": true })),
+        ] {
+            let plan = disk_cache_plan(&args, &base).unwrap();
+            assert_eq!(plan, None);
+            assert_eq!(
+                disk_cache_properties(plan.as_ref()),
+                vec![("cache-on-disk", "no".to_string())]
+            );
+        }
+        assert!(is_disk_cache_option("cache-on-disk"));
+        assert!(is_disk_cache_option("demuxer-cache-dir"));
+    }
+
+    #[test]
+    fn disk_cache_on_passes_folder_and_cap() {
+        use super::{disk_cache_plan, disk_cache_properties};
+        let base = std::env::temp_dir();
+        let custom = base.join("harbor-disk-cache-custom");
+        let args = start_args(serde_json::json!({
+            "diskCache": true,
+            "diskCacheDir": custom.to_string_lossy(),
+            "diskCacheMaxBytes": 8u64 * 1024 * 1024 * 1024,
+        }));
+        let plan = disk_cache_plan(&args, &base).unwrap().unwrap();
+        assert_eq!(plan.dir, custom.join("harbor-playback-cache"));
+        let props = disk_cache_properties(Some(&plan));
+        let get = |key: &str| {
+            props
+                .iter()
+                .find(|(k, _)| *k == key)
+                .map(|(_, v)| v.clone())
+        };
+        assert_eq!(get("cache-on-disk").as_deref(), Some("yes"));
+        assert_eq!(
+            get("demuxer-cache-dir"),
+            Some(
+                custom
+                    .join("harbor-playback-cache")
+                    .to_string_lossy()
+                    .into_owned()
+            )
+        );
+        let ahead: u64 = get("demuxer-max-bytes").unwrap().parse().unwrap();
+        let back: u64 = get("demuxer-max-back-bytes").unwrap().parse().unwrap();
+        assert_eq!(ahead + back, 8 * 1024 * 1024 * 1024);
+        assert_eq!(props[0].0, "demuxer-cache-dir");
+
+        let default = disk_cache_plan(&start_args(serde_json::json!({ "diskCache": true })), &base)
+            .unwrap()
+            .unwrap();
+        assert_eq!(default.dir, base.join("mpv-cache"));
+        let tiny = start_args(serde_json::json!({ "diskCache": true, "diskCacheMaxBytes": 1 }));
+        assert_eq!(
+            disk_cache_plan(&tiny, &base).unwrap().unwrap().max_bytes,
+            512 * 1024 * 1024
+        );
+        let relative = start_args(serde_json::json!({ "diskCache": true, "diskCacheDir": "rel" }));
+        assert!(disk_cache_plan(&relative, &base).is_err());
+    }
 
     #[test]
     fn blocks_disk_cache_overrides_case_insensitively() {

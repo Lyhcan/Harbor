@@ -244,6 +244,10 @@ pub struct AddTorrentOptions {
     /// You probably want to set it, however for safety it's not default.
     #[serde(default)]
     pub overwrite: bool,
+    /// Skip the initial checksum pass when no fastresume bitfield exists.
+    /// Intended for disposable streaming caches that start empty.
+    #[serde(default)]
+    pub skip_initial_check: bool,
     /// Only list the files in the torrent without starting it.
     #[serde(default)]
     pub list_only: bool,
@@ -749,6 +753,7 @@ impl Session {
             .unwrap_or_else(|| Duration::from_secs(10));
 
         let incoming_ip = addr.ip();
+        let _ = stream.set_nodelay(true);
         if self.blocklist.is_blocked(incoming_ip) {
             bail!("Incoming ip {incoming_ip} is in blocklist");
         }
@@ -1184,6 +1189,7 @@ impl Session {
                 only_files.clone(),
                 minfo.storage_factory.create_and_init(&minfo, &metadata)?,
                 false,
+                opts.skip_initial_check,
             ));
             let handle = Arc::new(ManagedTorrent {
                 locked: RwLock::new(ManagedTorrentLocked {
@@ -1287,6 +1293,14 @@ impl Session {
             });
 
         if let Some(p) = self.persistence.as_ref() {
+            // The have-pieces bitfield describes the files: it goes only with them. Kept, it lets the
+            // same torrent added again later (a stream that was closed, then played again) resume
+            // from what is on disk with the sampled fastresume check instead of a full one.
+            if delete_files {
+                if let Err(e) = p.clear(TorrentIdOrHash::Hash(removed.info_hash())).await {
+                    debug!(error=?e, "error clearing the have-pieces bitfield");
+                }
+            }
             if let Err(e) = p.delete(id).await {
                 error!(error=?e, "error deleting torrent from persistence database");
             } else {

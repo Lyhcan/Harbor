@@ -272,6 +272,7 @@ const NAME_TO_CODE: Record<string, string> = (() => {
     ["svenska", "sv"],
   ] as const) {
     m[native] = code;
+    m[native.normalize("NFD").replace(/(\p{Script=Latin})\p{M}+/gu, "$1")] = code;
   }
   return m;
 })();
@@ -306,7 +307,7 @@ export function isKnownLanguage(code?: string | null): boolean {
 
 // A translating addon's generated offer is a display label ("Make Spanish (Latin
 // America) (SPN)"), not a language code, so it legitimately outgrows the plausible cap.
-const GENERATED_OFFER_LABEL_PATTERN = /^make\s+[\p{L}\p{N}][\p{L}\p{N}\s().,'&+\/-]*$/iu;
+const GENERATED_OFFER_LABEL_PATTERN = /^make\s+[\p{L}\p{N}][\p{L}\p{N}\s().,'&+/-]*$/iu;
 const MAX_GENERATED_OFFER_LABEL = 64;
 
 /**
@@ -398,13 +399,14 @@ export function filterTracksByPreferredLanguage<T extends { id: string; lang?: s
 export function pickBestTrack<T extends { lang?: string; default?: boolean; forced?: boolean }>(
   tracks: T[],
   preferred: string[],
+  languageOf: (track: T) => string = (track) => track.lang ?? "",
 ): T | null {
   if (tracks.length === 0) return null;
   let best: T | null = null;
   let bestScore = -Infinity;
   for (const t of tracks) {
     if (t.forced) continue;
-    const ls = langScore(t.lang ?? "", preferred);
+    const ls = langScore(languageOf(t), preferred);
     if (ls < 0) continue;
     const score = ls * 10 + (t.default ? 1 : 0);
     if (score > bestScore) {

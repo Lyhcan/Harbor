@@ -10,7 +10,7 @@ import {
 
 const track = { id: "spotify:track:fixture", connectorId: "spotify" };
 
-test("Spotify startup timeout applies only to the current unresolved audio request", () => {
+test("startup timeout applies only to the current unresolved audio request", () => {
   const base = {
     request: 7,
     currentRequest: 7,
@@ -30,12 +30,12 @@ test("Spotify startup timeout applies only to the current unresolved audio reque
   assert.equal(shouldReportSpotifyStartupTimeout({ ...base, phase: "paused" }), false);
   assert.equal(shouldReportSpotifyStartupTimeout({ ...base, casting: true }), false);
   assert.equal(shouldReportSpotifyStartupTimeout({ ...base, videoOwned: true }), false);
+  // Every source now gets the watchdog: a YouTube track that never reaches file-loaded must
+  // report instead of spinning forever.
+  const youtube = { id: "youtube:fixture", connectorId: "youtube" };
   assert.equal(
-    shouldReportSpotifyStartupTimeout({
-      ...base,
-      expected: { id: "other", connectorId: "soundcloud" },
-    }),
-    false,
+    shouldReportSpotifyStartupTimeout({ ...base, expected: youtube, current: youtube }),
+    true,
   );
 });
 
@@ -58,6 +58,7 @@ function watchdogHarness() {
   const timers = new Map<number, () => void>();
   let nextId = 0;
   const errors: string[] = [];
+  const diagnosticCommands: { command: string; args: unknown }[] = [];
   const state = { current: track, phase: "resolving", error: null as string | null };
   const scope = {
     state,
@@ -79,6 +80,9 @@ function watchdogHarness() {
     clearTimeout(id: number) {
       timers.delete(id);
     },
+    invoke: async (command: string, args: unknown) => {
+      diagnosticCommands.push({ command, args });
+    },
     console: { warn() {} },
   };
   const callbacks = new Function(
@@ -88,7 +92,7 @@ function watchdogHarness() {
     armSpotifyStartupWatchdog(request: number, track: typeof track): void;
     clearSpotifyStartupWatchdog(): void;
   };
-  return { ...callbacks, timers, errors, state };
+  return { ...callbacks, timers, errors, state, diagnosticCommands };
 }
 
 test("a stalled Spotify play reports failure instead of loading forever", () => {
@@ -97,6 +101,9 @@ test("a stalled Spotify play reports failure instead of loading forever", () => 
   assert.equal(h.timers.size, 1);
   [...h.timers.values()][0]();
   assert.deepEqual(h.errors, [SPOTIFY_STARTUP_TIMEOUT_MESSAGE]);
+  assert.deepEqual(h.diagnosticCommands, [
+    { command: "music_playback_startup_timeout", args: { connector: "spotify" } },
+  ]);
 });
 
 test("watchdog is canceled on an actual start, or when a newer request replaces it", () => {
@@ -109,6 +116,7 @@ test("watchdog is canceled on an actual start, or when a newer request replaces 
   assert.equal(h.timers.size, 1);
   [...h.timers.values()][0]();
   assert.deepEqual(h.errors, []);
+  assert.deepEqual(h.diagnosticCommands, []);
 });
 
 test("no timeout is scheduled once the Spotify track is already playing", () => {

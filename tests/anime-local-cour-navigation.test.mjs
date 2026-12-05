@@ -43,7 +43,9 @@ async function navigation({
         requests.push(args);
         return adjacent;
       },
+      animeSeriesFromStreamId: () => null,
     },
+    "@/lib/ai-subtitles/session-auto": { registerLinkedSeriesKeys() {} },
     "@/lib/hidden-episodes": {},
     "@/lib/local-library": {
       localShowEpisodes: () => [],

@@ -49,6 +49,19 @@ function harness() {
   ];
   const mocks: Record<string, unknown> = {
     react: {},
+    "./settings": {
+      useSettings: () => ({
+        settings: { animeWatchedThreshold: 85, nonAnimeWatchedThreshold: 85 },
+      }),
+    },
+    "./watched-threshold": {
+      isAnimePlayback: ({ meta }: { meta: { type: string; id: string } }) =>
+        meta.type === "anime" || /^(kitsu|mal|anilist|anidb):/.test(meta.id),
+      watchedThreshold: (
+        settings: { animeWatchedThreshold: number; nonAnimeWatchedThreshold: number },
+        anime: boolean,
+      ) => (anime ? settings.animeWatchedThreshold : settings.nonAnimeWatchedThreshold),
+    },
     "./cinemeta": {
       meta: async (_type: string, _id: string, force = false) => {
         metadataReads++;
@@ -516,7 +529,20 @@ test("strict anime entry readers reject missing content and accept verified abse
       { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } },
     ).outputText;
     new Function("require", "module", "exports", output)(
-      () => ({ anilistRequest: async () => payload, malRequest: async () => payload }),
+      (name: string) => {
+        if (name === "./client")
+          return { anilistRequest: async () => payload, malRequest: async () => payload };
+        if (name === "./session")
+          return { getSession: () => null, subscribeSession: () => () => {} };
+        if (name === "@/lib/active-profile-id") return { activeProfileId: () => "test" };
+        if (name === "@/lib/safe-fetch")
+          return {
+            safeFetch: async () => {
+              throw new Error("unexpected live request");
+            },
+          };
+        throw new Error(`Unexpected tracker dependency: ${name}`);
+      },
       module,
       module.exports,
     );

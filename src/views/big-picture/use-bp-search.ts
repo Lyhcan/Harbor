@@ -3,10 +3,11 @@ import type { Meta } from "@/lib/cinemeta";
 import { useSearch } from "@/lib/search-context";
 import { getSearchDisplayState } from "@/lib/search-display-state";
 import { useSettings } from "@/lib/settings";
+import { useInstallFeatures, useInstallFeaturesReady } from "@/lib/features/install";
 import { usePlaylists } from "@/lib/iptv/playlists-store";
 import { useParental } from "@/lib/parental";
 import { useUiLanguage } from "@/lib/i18n";
-import { matchPersonForQuery } from "@/components/search/person-top-match";
+import { matchPersonForQuery } from "@/lib/search-top-match";
 import { useCollectionHits } from "@/components/search/use-collection-hits";
 import type { TvdbCollectionHit } from "@/lib/providers/tvdb-collections";
 import type { CharacterHit, CharacterMediaRef } from "@/lib/anilist/character";
@@ -347,6 +348,8 @@ export function useBpSearch(filter: BpSearchFilter): BpSearchState {
   );
   const collections = useCollectionHits(query.trim());
   const { settings } = useSettings();
+  const installFeatures = useInstallFeatures();
+  const mangaInstalled = useInstallFeaturesReady() && installFeatures.manga;
   const playlists = usePlaylists();
   const { hiddenTabs } = useParental();
 
@@ -356,7 +359,7 @@ export function useBpSearch(filter: BpSearchFilter): BpSearchState {
   const gates = useMemo<BpSourceGates>(
     () => ({
       anime: !hiddenTabs.anime && !settings.hideContent.anime,
-      manga: settings.mangaEnabled,
+      manga: settings.mangaEnabled && mangaInstalled,
       liveTv: !hiddenTabs.liveTv && playlists.some((p) => (p.kind ?? "m3u") !== "epg"),
     }),
     // The dedicated playlist store publishes only when IPTV sources change, so
@@ -366,6 +369,7 @@ export function useBpSearch(filter: BpSearchFilter): BpSearchState {
       hiddenTabs.liveTv,
       settings.hideContent.anime,
       settings.mangaEnabled,
+      mangaInstalled,
       playlists,
     ],
   );
@@ -395,7 +399,7 @@ export function useBpSearch(filter: BpSearchFilter): BpSearchState {
   }
   const latch = latchRef.current;
   if (!latch.decided) {
-    latch.promote = !!matchPersonForQuery(r?.people, trimmed);
+    latch.promote = !!matchPersonForQuery(r?.people, trimmed, r?.topMatch);
     // Decided once per query. People only ever arrive on the TMDB response, so the
     // answer is final as soon as that lands. Re-deciding later swaps the People row
     // from slot 3 to slot 1 and renumbers the rail under whoever is navigating it.

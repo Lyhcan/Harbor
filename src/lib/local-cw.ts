@@ -1,5 +1,6 @@
 import { cwProfileScope, privateCwProfileId } from "./cw-profile";
 import { isNuvioProviderActive, getNuvioActiveSlot } from "./active-profile-id";
+import { durableSetItem, syncDurableStore } from "./durable-store";
 
 const KEY_PREFIX = "harbor.localcw.v1.";
 const PRIVATE_PREFIX = "harbor.localcw.private.v1.";
@@ -115,6 +116,7 @@ function migrateLegacy(): void {
     const perKey = KEY_PREFIX + pid;
     if (!localStorage.getItem(perKey)) localStorage.setItem(perKey, legacy);
     localStorage.removeItem(LEGACY_KEY);
+    syncDurableStore();
   } catch {
     /* noop */
   }
@@ -138,7 +140,7 @@ function readAll(key: string): Record<string, LocalCwEntry> {
 function writeAll(key: string, all: Record<string, LocalCwEntry>, acknowledged = false): void {
   const previous = cache.get(key);
   try {
-    localStorage.setItem(key, JSON.stringify(all));
+    durableSetItem(key, JSON.stringify(all));
   } catch (error) {
     if (acknowledged) {
       if (previous) cache.set(key, previous);
@@ -245,12 +247,57 @@ export function listLocalCw(
   return entries.sort((a, b) => b.t - a.t);
 }
 
+/**
+ * Read-only view for the active shared scope: a card can exist in the shared
+ * store and in the active profile's private store (the split that hid
+ * private-only cards). Keep the newest checkpoint per content id.
+ *
+ * A private-only scope keeps the existing private behavior so a shared profile
+ * can never read another profile's data.
+ */
+export function listLocalCwMerged(
+  privateOnly = !!privateCwProfileId(),
+  ownerId?: string,
+): LocalCwEntry[] {
+  if (privateOnly) return listLocalCw(true, ownerId);
+  const merged = new Map<string, LocalCwEntry>();
+  for (const key of [storeKey(false, ownerId), storeKey(true, ownerId)]) {
+    for (const entry of Object.values(readAll(key))) {
+      if (!entry?.id) continue;
+      const held = merged.get(entry.id);
+      if (!held || entry.t > held.t) merged.set(entry.id, entry);
+    }
+  }
+  const isNuvio = isNuvioMode() || (ownerId != null && ownerId.startsWith("nuvio-"));
+  const entries = [...merged.values()];
+  if (!isNuvio) {
+    return entries
+      .filter((e) => !(e.id && (e as any).external === "nuvio"))
+      .sort((a, b) => b.t - a.t);
+  }
+  return entries.sort((a, b) => b.t - a.t);
+}
+
 export function localCwEntry(
   id: string,
   privateOnly = !!privateCwProfileId(),
   ownerId?: string,
 ): LocalCwEntry | null {
   return readAll(storeKey(privateOnly, ownerId))[id] ?? null;
+}
+
+/** Newest checkpoint for an id across the shared and private local stores. */
+export function localCwEntryMerged(
+  id: string,
+  privateOnly = !!privateCwProfileId(),
+  ownerId?: string,
+): LocalCwEntry | null {
+  const shared = readAll(storeKey(false, ownerId))[id];
+  if (privateOnly) return localCwEntry(id, true, ownerId);
+  const priv = readAll(storeKey(true, ownerId))[id];
+  if (!shared) return priv ?? null;
+  if (!priv) return shared;
+  return priv.t >= shared.t ? priv : shared;
 }
 
 export function clearLocalCw(
@@ -291,6 +338,54 @@ export function clearLocalCw(
     }
     if (keyChanged) {
       writeAll(key, next, acknowledged);
+      changed = true;
+    }
+  }
+  if (changed) emit();
+}
+
+/** Removes one checkpoint and keeps other episodes stored under an alias of the same show, unlike the id-wide `clearLocalCw`. */
+export function clearLocalCwEpisode(
+  id: string,
+  season: number,
+  episode: number,
+  ownerId?: string,
+): void {
+  const isNuvio = isNuvioProviderActive() || (ownerId != null && ownerId.startsWith("nuvio-"));
+  const targetKeys = new Set<string>();
+  if (isNuvio) {
+    const eff = effectiveOwner(ownerId) || `nuvio-${getNuvioActiveSlot()}`;
+    targetKeys.add(storeKey(false, eff));
+    targetKeys.add(storeKey(true, eff));
+  } else if (ownerId) {
+    targetKeys.add(storeKey(true, ownerId));
+    targetKeys.add(storeKey(false, ownerId));
+  } else {
+    targetKeys.add(storeKey(!!privateCwProfileId()));
+    targetKeys.add(LEGACY_KEY);
+  }
+  const cleanId = id.replace(/^(series|movie|tmdb):/, "").trim();
+  const idVariants = new Set([id, cleanId, `tmdb:${cleanId}`, `series:${cleanId}`]);
+  let changed = false;
+  for (const key of targetKeys) {
+    const all = readAll(key);
+    let keyChanged = false;
+    const next = { ...all };
+    for (const vid of idVariants) {
+      const entry = next[vid];
+      if (
+        entry &&
+        entry.season === season &&
+        entry.episode === episode &&
+        // Only the synthetic zero-progress next-up checkpoint is repairable; a real pause at that coordinate under another alias stays.
+        (entry.positionMs ?? 0) <= 0
+      ) {
+        delete next[vid];
+        keyChanged = true;
+      }
+    }
+    if (keyChanged) {
+      writeAll(key, next);
       changed = true;
     }
   }
@@ -389,6 +484,7 @@ export function clearAllNuvioLocalCw(): void {
       }
     }
     for (const k of toRemove) localStorage.removeItem(k);
+    syncDurableStore();
     cache.clear();
     emit();
   } catch {}

@@ -61,6 +61,14 @@ test("browser menu offers no native actions or accidental install deletion", () 
     manage: ["hide"],
   });
   assert.ok(!libraryMenuActions(steam, true, true).manage.includes("remove"));
+  assert.ok(libraryMenuActions(steam, true, true).main.includes("browse"));
+  assert.ok(libraryMenuActions(custom, true, true).main.includes("browse"));
+  assert.ok(!libraryMenuActions(custom, true, true).manage.includes("browse"));
+  assert.ok(
+    !libraryMenuActions({ ...steam, source: "saved" } as QuickGame, true, true).main.includes(
+      "browse",
+    ),
+  );
   assert.ok(libraryMenuActions(custom, true, true).manage.includes("remove"));
   assert.ok(libraryMenuActions(custom, true, true).manage.includes("desktop"));
   assert.ok(
@@ -69,6 +77,14 @@ test("browser menu offers no native actions or accidental install deletion", () 
 });
 test("local file reveal never evaluates a shortcut command line or URL", () => {
   assert.equal(managementFile(custom), "D:\\Games\\Example\\Game.exe");
+  assert.equal(
+    managementFile({
+      ...custom,
+      custom: { config: { executable: "\\\\server\\share\\Games\\Local.exe" } },
+    } as QuickGame),
+    "\\\\server\\share\\Games\\Local.exe",
+    "a UNC executable accepted by the custom library should offer Open game folder",
+  );
   const shortcut = (executable: string) =>
     ({ ...steam, source: "shortcut", shortcut: { executable } }) as unknown as QuickGame;
   assert.equal(managementFile(shortcut('"D:\\Games\\A B.exe"')), "D:\\Games\\A B.exe");

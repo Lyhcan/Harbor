@@ -2,7 +2,8 @@ import { readResumeEntry, saveResumeBatch } from "@/lib/resume";
 import { privateCwProfileId } from "@/lib/cw-profile";
 import { episodeFromVideoId, libraryGetOne, type LibraryItem } from "@/lib/stremio";
 
-const RESTART_THRESHOLD = 0.8;
+// Same ratio that marks an episode watched (PLAYBACK_FINISH_RATIO), so anything still unwatched resumes.
+const RESTART_THRESHOLD = 0.85;
 const REMOTE_CACHE_TTL_MS = 30_000;
 const MAX_CACHE_KEYS_PER_ACCOUNT = 24;
 // A stored local resume is enough to start playback. A cold Stremio lookup
@@ -20,6 +21,7 @@ type ResolveStartArgs = ResumeIdentity & {
   season: number | undefined;
   episode: number | undefined;
   openingVid: string | null;
+  finishRatio?: number;
 };
 
 type RemoteEntry = {
@@ -49,7 +51,9 @@ export function resumeLibraryGetOne(authKey: string, id: string): Promise<Librar
   }
   const now = Date.now();
   const cached = account.get(id);
-  if (cached && now - cached.at < REMOTE_CACHE_TTL_MS) return cached.promise;
+  if (cached && (!cached.settled || now - cached.at < REMOTE_CACHE_TTL_MS)) {
+    return cached.promise;
+  }
   const entry: RemoteEntry = {
     at: now,
     promise: Promise.resolve(null),
@@ -58,6 +62,7 @@ export function resumeLibraryGetOne(authKey: string, id: string): Promise<Librar
   entry.promise = libraryGetOne(authKey, id)
     .catch(() => null)
     .finally(() => {
+      entry.at = Date.now();
       entry.settled = true;
     });
   account.set(id, entry);
@@ -119,6 +124,7 @@ export async function resolveStartMs({
   imdbId,
   imdbVerified,
   openingVid,
+  finishRatio = RESTART_THRESHOLD,
 }: ResolveStartArgs): Promise<{ ms: number; fromRemote: boolean; finished: boolean }> {
   const localEntry = readResumeEntry(metaId, season, episode);
   const local = localEntry?.ms ?? 0;
@@ -146,7 +152,7 @@ export async function resolveStartMs({
     return {
       ms: local,
       fromRemote: false,
-      finished: typeof pct === "number" && pct >= RESTART_THRESHOLD,
+      finished: typeof pct === "number" && pct >= finishRatio,
     };
   }
   for (const remote of remotes) {
@@ -162,7 +168,7 @@ export async function resolveStartMs({
     // Trackers can leave flaggedWatched set during a rewatch. Completion must
     // describe the selected progress, not an unrelated historical watched flag.
     const finishedAt = (ms: number) =>
-      isEpisode && remoteDuration > 0 && ms / remoteDuration >= RESTART_THRESHOLD;
+      isEpisode && remoteDuration > 0 && ms / remoteDuration >= finishRatio;
     const rawMtime = remote.state?.lastWatched ?? (remote as { _mtime?: unknown })._mtime;
     const remoteMtime =
       typeof rawMtime === "number" ? rawMtime : Date.parse(String(rawMtime ?? ""));

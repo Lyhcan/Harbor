@@ -56,6 +56,9 @@ function createSecretStoreHarness(rustEnabled = true) {
     if (name === "./active-profile-id") {
       return { profilesForSessionAdoption: () => ["default"] };
     }
+    if (name === "./settings/secret-fields") {
+      return { SETTINGS_SECRETS_PREFIX: "harbor.settings-secrets.v1" };
+    }
     throw new Error(`Unexpected import: ${name}`);
   };
   new Function("require", "module", "exports", compiled)(req, mod, mod.exports);

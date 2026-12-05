@@ -1,3 +1,8 @@
+import { NextTrackWarmup } from "../src/lib/music/next-track-warmup.ts";
+import { RecommendationContinuation } from "../src/lib/music/recommendation-continuation.ts";
+import { fillSingleSongQueue } from "../src/lib/music/single-song-queue.ts";
+import { youtubeRestrictionDelay } from "../src/lib/music/youtube-restriction.ts";
+import { withTimeout } from "../src/lib/progressive-rows.ts";
 // @ts-expect-error Node test types are outside the browser tsconfig.
 import assert from "node:assert/strict";
 // @ts-expect-error Node test types are outside the browser tsconfig.
@@ -5,6 +10,7 @@ import test from "node:test";
 // @ts-expect-error Node test types are outside the browser tsconfig.
 import { readFileSync } from "node:fs";
 import ts from "typescript";
+import { selectSourceCandidate } from "../src/lib/music/source-selection.ts";
 import { dedupeMusicTracks, sameMusicTrack } from "../src/lib/music/track-identity.ts";
 
 function read(path: string): string {
@@ -46,6 +52,7 @@ function loadPlayer() {
       };
     if (name === "@tauri-apps/api/event") return { listen: async () => () => {} };
     if (name === "react") return { useSyncExternalStore: () => undefined };
+    if (name === "./source-selection") return { selectSourceCandidate };
     if (name === "./source-version")
       return { compatibleVocalVersion: () => true, shouldResolvePreferredSource: () => false };
     if (name === "./queue-automation")
@@ -82,12 +89,20 @@ function loadPlayer() {
         pinSourceFor: () => {},
         unpinSourceFor: () => {},
       };
+    if (name === "./next-track-warmup") return { NextTrackWarmup };
+    if (name === "./recommendation-continuation") return { RecommendationContinuation };
+    if (name === "./single-song-queue")
+      return { fillSingleSongQueue, singleSongRecommendations: async () => [] };
+    if (name === "./youtube-restriction") return { youtubeRestrictionDelay };
+    if (name === "@/lib/progressive-rows") return { withTimeout };
     if (name === "./transport")
       return {
         getMusicTransport: () => ({ shuffle: false, repeat: "off" }),
         musicAdvance: (queue: any[], index: number) => queue[index + 1] ?? null,
         musicPrevious: () => null,
-        musicWarmTargets: () => [],
+        musicUpcoming: () => [],
+        musicPriorityNext: () => null,
+        subscribeTransport: () => () => {},
         resetMusicOrder: () => {},
         setMusicPriorityNext: () => {},
       };

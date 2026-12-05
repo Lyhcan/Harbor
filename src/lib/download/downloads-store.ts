@@ -4,6 +4,7 @@ import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { useSyncExternalStore } from "react";
 import type { Meta } from "@/lib/cinemeta";
 import type { PlayEpisode, PlayerStreamRef } from "@/lib/view";
+import { pickCompletedTorrentDownload } from "./completed-torrent-match";
 import { buildDefaultFilename, sanitizeName } from "./filename";
 import { startDownload, type DownloadHandle } from "./video-download";
 import { isWindowsDesktop } from "@/lib/platform";
@@ -31,6 +32,8 @@ export type DownloadItem = {
   torrentInfoHash?: string | null;
   torrentFileIdx?: number | null;
   path: string;
+  /** Title folder chosen by automatic download organization. */
+  organizedFolder?: string | null;
   status: "downloading" | "paused" | "done" | "error" | "canceled" | "interrupted";
   /** Set only by explicit cancellation, not network/engine AbortErrors. */
   canceledAt?: number;
@@ -244,26 +247,13 @@ export async function completedTorrentDownloadFor(
   fileIdx?: number,
   hint?: { season?: number | null; episode?: number | null },
 ): Promise<DownloadItem | null> {
-  const key = infoHash.trim().toLowerCase();
-  const candidates = [...items.values()]
-    .filter((item) => {
-      if (item.status !== "done") return false;
-      const ref = downloadTorrentRef(item);
-      return ref?.infoHash === key && (fileIdx == null || ref.fileIdx === fileIdx);
-    })
-    .sort((a, b) => b.startedAt - a.startedAt);
-  const episodeMatch =
-    hint?.season != null && hint.episode != null
-      ? candidates.find((item) => item.season === hint.season && item.episode === hint.episode)
-      : null;
-  const match =
-    fileIdx != null
-      ? (candidates[0] ?? null)
-      : hint?.season != null && hint.episode != null
-        ? (episodeMatch ?? null)
-        : candidates.length === 1
-          ? candidates[0]
-          : null;
+  const match = pickCompletedTorrentDownload(
+    items.values(),
+    downloadTorrentRef,
+    infoHash,
+    fileIdx,
+    hint,
+  );
   if (!match) return null;
   return (await exists(match.path).catch(() => false)) ? match : null;
 }
@@ -316,14 +306,16 @@ export async function enqueueDownload(args: EnqueueArgs): Promise<string> {
   if (existing) return existing.id;
   const torrentRef = localEngineStreamRef(url);
   let dir = "";
+  let organizedFolder: string | null = null;
   if (!destinationPath) {
     dir = await resolveDir();
     try {
       const raw = localStorage.getItem("harbor.settings");
       const settings = raw ? (JSON.parse(raw) as { downloadCreateFolders?: boolean }) : null;
-      if (settings?.downloadCreateFolders && dir) {
-        const folderName = sanitizeName(meta.name || "download");
+      const folderName = sanitizeName(meta.name || "download");
+      if (settings?.downloadCreateFolders && dir && folderName) {
         dir = `${dir}${dir.endsWith(sep()) ? "" : sep()}${folderName}`;
+        organizedFolder = dir;
         await mkdir(dir, { recursive: true }).catch(() => {});
       }
     } catch {}
@@ -349,6 +341,7 @@ export async function enqueueDownload(args: EnqueueArgs): Promise<string> {
     torrentInfoHash: torrentRef?.infoHash ?? null,
     torrentFileIdx: torrentRef?.fileIdx ?? null,
     path,
+    organizedFolder,
     status: "downloading",
     receivedBytes: 0,
     totalBytes: null,
@@ -657,6 +650,31 @@ function pathKey(path: string): string {
   return isWindowsDesktop() ? normalized.toLowerCase() : normalized;
 }
 
+async function removeEmptyTitleFolder(item: DownloadItem): Promise<void> {
+  if (item.kind === "ebook" || item.organizedFolder === null) return;
+  const slash = Math.max(item.path.lastIndexOf("/"), item.path.lastIndexOf("\\"));
+  if (slash < 0) return;
+  const folder = item.path.slice(0, slash);
+  const key = pathKey(folder);
+  const root = (await resolveDir().catch(() => "")).replace(/[\\/]+$/, "");
+  if (key === pathKey(root)) return;
+  if (item.organizedFolder !== undefined) {
+    if (key !== pathKey(item.organizedFolder)) return;
+  } else {
+    // Older records have no folder marker. Only recognize the standard title
+    // folder directly under the configured download location.
+    const title = sanitizeName(item.title);
+    if (!root || !title || key !== pathKey(`${root}/${title}`)) return;
+  }
+  if (
+    [...items.values()].some(
+      (other) => other.id !== item.id && pathKey(other.path).startsWith(`${key}/`),
+    )
+  )
+    return;
+  await invoke("download_remove_empty_folder", { folder });
+}
+
 async function checkFileOwnership(id: string, paths: string[], protectedPaths: string[]) {
   const targets = await Promise.all(
     paths.map(async (path) => ({ path, info: await inspectFile(path) })),
@@ -746,6 +764,7 @@ export async function removeDownload(
     items.delete(id);
     releaseDownloadTorrent(current);
     reconcileFromUrl(current.url);
+    await removeEmptyTitleFolder(current).catch(() => {});
   } finally {
     removing.delete(id);
     rebuild();

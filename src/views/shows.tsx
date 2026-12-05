@@ -1,5 +1,13 @@
 import { usePinnedCatalogRows } from "./home/hooks/use-pinned-rows";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import {
+  startTransition,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { BackToTop } from "@/components/back-to-top";
 import { CatalogRows } from "@/components/catalog/catalog-rows";
 import { CatalogCustomizeBar } from "@/components/catalog/customize-bar";
@@ -20,8 +28,8 @@ import { hasPageRowChanges, resetPageRows, usePageRows } from "@/lib/page-rows";
 import { useSettings } from "@/lib/settings";
 import {
   ANIME_CLOUD_ID,
-  cwSortKey,
   isAnimeCwItem,
+  isCwAdvanceSource,
   isCwMember,
   library,
   type LibraryItem,
@@ -34,6 +42,7 @@ import {
   manualWatchedVersion,
   subscribeManualWatched,
 } from "@/lib/manual-watched";
+import { sortCwFinal } from "@/lib/cw-order";
 import { useCwAdvance } from "./home/hooks/use-cw-advance";
 import { useScrollMemory } from "@/lib/view";
 import { buildShowHero, bucketCopy } from "./shows/hero-curation";
@@ -116,7 +125,7 @@ export function Shows({ active = true }: { active?: boolean }) {
               hasMore: !spec.noPaginate && metas.length >= 14,
               fetcher: spec.noPaginate ? undefined : spec.fetcher,
             };
-            setRows((current) => upsertOrdered(current, row, order));
+            startTransition(() => setRows((current) => upsertOrdered(current, row, order)));
             return true;
           }),
         );
@@ -169,7 +178,7 @@ export function Shows({ active = true }: { active?: boolean }) {
             fetcher: listPager(list),
           });
         }
-        setRows(built);
+        startTransition(() => setRows(built));
       }
     })().catch(console.error);
     return () => {
@@ -180,18 +189,15 @@ export function Shows({ active = true }: { active?: boolean }) {
   const localCwVer = useSyncExternalStore(subscribeLocalCw, localCwVersion);
   const continueWatching = useMemo(
     () =>
-      (hideSharedCw ? listLocalCw(true).map(localToLibraryItem) : items)
-        .filter(
+      sortCwFinal(
+        (hideSharedCw ? listLocalCw(true).map(localToLibraryItem) : items).filter(
           (i) =>
             i.type === "series" &&
             !ANIME_CLOUD_ID.test(i._id) &&
-            isCwMember(i) &&
+            (isCwMember(i) || isCwAdvanceSource(i)) &&
             !isCwDismissed(i),
-        )
-        .map((i) => ({ i, k: cwSortKey(i) }))
-        .sort((a, b) => b.k - a.k)
-        .map((e) => e.i)
-        .slice(0, 16),
+        ),
+      ).slice(0, 16),
     [items, cwVersion, hideSharedCw, localCwVer, activeProfile?.id],
   );
 

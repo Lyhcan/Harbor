@@ -5,10 +5,37 @@ import {
   subscribeMusic,
   waitForMusicAudioReady,
 } from "./player";
-import { musicVideoStream, musicVideoStreamKey } from "./video";
+import {
+  musicVideoStream,
+  musicVideoStreamKey,
+  prefetchMusicVideoStreams,
+  setMusicVideoTargetResolver,
+} from "./video";
 import { primeMusicVideoHostPosition, releaseMusicVideoHostSource } from "./video-host";
 import { createMusicVideoSurfaces, type HoldVideo } from "./video-surfaces";
+import { searchMusicVideoPage } from "./video-pages";
+import { clearMusicVideoSessionQuality } from "./video-quality";
+import { queuedVideoStreamTrack } from "./video-queue";
 import type { MusicTrack } from "./types";
+
+/**
+ * A queued song's own id is an audio upload; its "video" is a square art track. Video mode
+ * resolves the official video for it instead, warmed while the previous song plays.
+ */
+setMusicVideoTargetResolver(async (track) => {
+  // An explicitly picked video is already its exact upload. A queued song
+  // searches for its video, including songs from other audio providers.
+  if (track.videoSearch === false || (track.connectorId !== "youtube" && !track.videoSearch))
+    return null;
+  // Ask YouTube for a recording-specific video rather than related songs by the act.
+  const page = await searchMusicVideoPage(
+    `${track.artist} ${track.title} music video`,
+    false,
+  ).catch(() => null);
+  // Only the stream resolver receives YouTube's upload identity. The player
+  // keeps the original queue entry (ID, credits and playlist association).
+  return queuedVideoStreamTrack(track, page?.tracks ?? []);
+});
 
 /**
  * Leaving the watch page unmounts every surface, but the picture is a parked media element
@@ -41,6 +68,7 @@ function resolvableVideo(track: MusicTrack | null | undefined): track is MusicTr
  * loads anything, so by the time a surface asks for the stream it is usually already cached.
  */
 let warmedKey = "";
+let warmedTrackKey = "";
 function warmMusicVideoStream(track: MusicTrack | null | undefined): void {
   if (!resolvableVideo(track)) return;
   const key = musicVideoStreamKey(track);
@@ -49,7 +77,29 @@ function warmMusicVideoStream(track: MusicTrack | null | undefined): void {
   void musicVideoStream(track).catch(() => {});
 }
 
-subscribeMusic(() => warmMusicVideoStream(getMusicState().current));
+/** Warm the videos behind the next songs while the current one plays. */
+function warmQueuedVideos(): void {
+  const state = getMusicState();
+  const next = state.queue
+    .slice(state.queueIndex + 1, state.queueIndex + 2)
+    .filter((track) => track.mediaKind === "video");
+  if (next.length > 0) prefetchMusicVideoStreams(next, next.length);
+}
+
+subscribeMusic(() => {
+  const state = getMusicState();
+  const key = state.current ? `${state.current.connectorId}:${state.current.id}` : "";
+  if (key !== warmedTrackKey) {
+    warmedTrackKey = key;
+    // A quality chosen for one video lasts only for that video.
+    clearMusicVideoSessionQuality();
+  }
+  // Do not extract an unused video while an audio-only track is loading.
+  if (state.current?.mediaKind === "video" || isMusicVideoActive()) {
+    warmMusicVideoStream(state.current);
+    if (state.phase === "playing") warmQueuedVideos();
+  }
+});
 
 export const musicVideoSurfaces = createMusicVideoSurfaces(async (track, signal) => {
   let controls: Awaited<ReturnType<typeof activateMusicVideo>> | undefined;

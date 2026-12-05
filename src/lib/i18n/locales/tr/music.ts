@@ -237,7 +237,7 @@ const music: Record<string, string> = {
   ...musicNowPlaying,
   ...musicVideos,
   ...musicSpotifyLibrary,
-  "music.card.addToQueue": "Sıraya ekle",
+  "music.card.addToQueue": "Dinleme kuyruğuna ekle",
   "music.card.addToPlaylist": "Çalma listesine ekle",
   "music.artwork.save": "Kapak görselini kaydet",
   "music.watch.back": "Müziğe dön",
@@ -294,6 +294,7 @@ const music: Record<string, string> = {
   "music.tab.forYou": "Senin için",
   "music.tab.explore": "Keşfet",
   "music.tab.library": "Kitaplık",
+  "music.tab.sources": "Kaynaklar",
   "music.search.scopeAll": "Tüm kaynaklar",
   "music.hero.startCta": "Kaynakları yönet",
   "music.footer.sourceCount": "{total} kaynaktan {connected} tanesi bağlı",
@@ -493,6 +494,7 @@ const music: Record<string, string> = {
   "Lyrics earlier": "Sözler daha erken",
   "Lyrics later": "Sözler daha geç",
   "Finding lyrics": "Şarkı sözleri aranıyor",
+  "Unsynced lyrics": "Eşzamanlanmamış şarkı sözleri",
   "No lyrics for this track": "Bu parça için söz yok",
   Karaoke: "Karaoke",
   Fullscreen: "Tam ekran",
@@ -613,6 +615,9 @@ const music: Record<string, string> = {
   "music.search.recent": "Son aramalar",
   "music.search.historyEmpty": "Son aramalarınız burada görünecek.",
   "music.search.removeRecent": "{title} öğesini son aramalardan kaldır",
+  "music.audio.videoQuality": "Default video quality",
+  "music.audio.videoQualityHint":
+    "Used for music videos. A quality you pick while watching lasts until the next song.",
 };
 
 export default music;

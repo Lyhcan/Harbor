@@ -1,4 +1,24 @@
 const coverage: Record<string, string> = {
+  "{name} lost connection. Waiting for them to come back…":
+    "{name} hat die Verbindung verloren. Warten auf die Rückkehr…",
+  "When someone drops": "Wenn jemand rausfliegt",
+  "Keep playing": "Weiterspielen",
+  "Always wait": "Immer warten",
+  "Everyone else carries on": "Alle anderen schauen weiter",
+  "Pauses and waits in rooms of up to 3 people":
+    "Pausiert und wartet in Räumen mit bis zu 3 Personen",
+  "Pauses and waits up to 2 minutes for them to rejoin":
+    "Pausiert und wartet bis zu 2 Minuten auf die Rückkehr",
+  "Waiting for {names} to reconnect…": "Warten, bis {names} wieder verbunden sind…",
+  "Rejoin watch party": "Watch-Party wieder beitreten",
+  Rejoin: "Wieder beitreten",
+  "Update your relay to use this": "Aktualisiere dein Relay, um das zu nutzen",
+  "Waiting for {names} to load…": "Warten, bis {names} geladen haben…",
+  "Start when everyone is ready": "Starten, wenn alle bereit sind",
+  "Counts down, then plays for the room": "Zählt herunter und startet dann für den Raum",
+  "Starting in {n}… Cancel": "Start in {n}… Abbrechen",
+  "Starting together in {n}…": "Gemeinsamer Start in {n}…",
+  "Waiting for {name} to load…": "Warten, bis {name} geladen hat…",
   "Waiting for {name}…": "Warte auf {name}…",
   "Keeping the source you were watching.": "Die Quelle, die du gerade ansiehst, wird beibehalten.",
   "Sound descriptions": "Geräuschbeschreibungen",
@@ -912,6 +932,45 @@ const coverage: Record<string, string> = {
   "NYT Books API key": "API-Schlüssel für NYT Books",
   "Choose whether Harbor prefers direct and debrid sources, peer-to-peer torrents, or shows both.":
     "Wähle, ob Harbor direkte und Debrid-Quellen oder Peer-to-Peer-Torrents bevorzugt oder beides anzeigt.",
+  "Save to library": "Save to library",
+  "In library": "In library",
+  "In your library": "In your library",
+  'Right-click any title in Harbor or hit "Save to library" on its detail page to add it here.':
+    'Right-click any title in Harbor or hit "Save to library" on its detail page to add it here.',
+  "Add to all trackers": "Add to all trackers",
+  "Remove from all trackers": "Remove from all trackers",
+  "Remove from all trackers?": "Remove from all trackers?",
+  "This removes the title from every connected tracker. Simkl completed or watching titles stay unchanged; AniList and MyAnimeList list progress may be removed.":
+    "This removes the title from every connected tracker. Simkl completed or watching titles stay unchanged; AniList and MyAnimeList list progress may be removed.",
+  "Updated: {providers}.": "Updated: {providers}.",
+  "No changes were made.": "No changes were made.",
+  "Maps HDR sources to SDR. Works with embedded playback and SDR displays.":
+    "Wandelt HDR-Quellen in SDR um. Funktioniert mit eingebetteter Wiedergabe und SDR-Bildschirmen.",
+  "Uses mpv's native window and automatic Wayland color management (mpv 0.41 or newer recommended). Requires a compatible GPU driver, compositor and HDR-enabled display. X11 falls back to SDR. Restart playback to apply.":
+    "Verwendet das native mpv-Fenster und die automatische Wayland-Farbverwaltung (mpv 0.41 oder neuer empfohlen). Erfordert einen kompatiblen GPU-Treiber, Compositor und einen Bildschirm mit aktiviertem HDR. Unter X11 wird auf SDR zurückgegriffen. Starte die Wiedergabe neu, um die Änderung anzuwenden.",
+  "Watched status": "Gesehen-Status",
+  "Anime watched threshold": "Mindest-Wiedergabeanteil für Anime",
+  "Mark anime episodes watched and sync tracker progress after this much playback.":
+    "Anime-Folgen nach diesem Wiedergabeanteil als gesehen markieren und den Fortschritt der Tracker synchronisieren.",
+  "Movies and series watched threshold": "Mindest-Wiedergabeanteil für Filme und Serien",
+  "Mark movies and series episodes watched and sync tracker progress after this much playback.":
+    "Filme und Serienfolgen nach diesem Wiedergabeanteil als gesehen markieren und den Fortschritt der Tracker synchronisieren.",
+  "Only I control playback": "Nur ich steuere die Wiedergabe",
+  "Guests can't play, pause or skip": "Gäste können nicht abspielen, pausieren oder springen",
+  "{name} locked playback": "{name} hat die Wiedergabe gesperrt",
+  "{name} unlocked playback": "{name} hat die Wiedergabe freigegeben",
+  "Only {name} can control playback": "Nur {name} kann die Wiedergabe steuern",
+  "{name} paused": "{name} hat pausiert",
+  "{name} resumed": "{name} hat fortgesetzt",
+  "{name} skipped to {time}": "{name} ist zu {time} gesprungen",
+  "{name} skipped": "{name} ist gesprungen",
+  React: "Reagieren",
+  Reactions: "Reaktionen",
+  " · loading": " · lädt",
+  " · {n}s behind": " · {n} s zurück",
+  " · {n}s ahead": " · {n} s voraus",
+  "−{n}s": "−{n} s",
+  "+{n}s": "+{n} s",
 };
 
 export default coverage;

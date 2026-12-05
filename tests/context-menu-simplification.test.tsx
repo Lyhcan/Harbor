@@ -105,6 +105,8 @@ function harness() {
     "@/lib/deep-link": { shareDeepLink: (type: string, id: string) => `${type}:${id}` },
     "@/lib/auth": { useAuth: () => ({ user: null }) },
     "@/lib/queue": {
+      useQueueSubscriptions: () => [],
+      toggleQueueSubscription: () => {},
       queueAdd: (meta: { id: string }) => queued.push(meta.id),
       queueIndexOf: (meta: { id: string }) => queued.indexOf(meta.id),
     },
@@ -364,7 +366,7 @@ test("rendered movie menu has no toolbar, image/sharing/waiting tools, or orphan
     assert.deepEqual(h.labels(), [
       "View details",
       "Download",
-      "Add to watchlist",
+      "Save to library",
       "Add to favorites",
       "Add to list",
     ]);
@@ -394,15 +396,39 @@ test("the official queue command remains available on queue-enabled surfaces", a
   };
   try {
     await h.open(target);
-    assert.ok(h.labels().includes("Add to queue"));
+    assert.ok(h.labels().includes("Watching queue"));
+    assert.ok(!h.labels().includes("Add to watching queue"));
+    HTMLElement.prototype.scrollIntoView = () => {};
+    HTMLElement.prototype.getBoundingClientRect = () => ({
+      left: 10,
+      top: 10,
+      right: 250,
+      bottom: 46,
+      width: 240,
+      height: 36,
+      x: 10,
+      y: 10,
+      toJSON: () => ({}),
+    });
+    await React.act(() =>
+      (
+        document.querySelector('[data-context-action="queue:options"]') as HTMLButtonElement
+      ).click(),
+    );
+    assert.ok(h.labels().includes("Add to watching queue"));
     const add = [...document.querySelectorAll<HTMLButtonElement>("button")].find(
-      (button) => button.textContent === "Add to queue",
+      (button) => button.textContent === "Add to watching queue",
     )!;
     await React.act(async () => add.click());
     assert.deepEqual(h.queued, ["queue-movie"]);
     await h.open(target);
+    await React.act(() =>
+      (
+        document.querySelector('[data-context-action="queue:options"]') as HTMLButtonElement
+      ).click(),
+    );
     const existing = [...document.querySelectorAll<HTMLButtonElement>("button")].find(
-      (button) => button.textContent === "In your queue",
+      (button) => button.textContent === "In your watching queue",
     )!;
     assert.ok(existing);
     assert.equal(existing.disabled, true);

@@ -1,6 +1,7 @@
 import { parseImportedArtwork } from "./imported-artwork";
 import { parseHydraOrigin, type HydraOrigin } from "./hydra-import-records";
 import type { GameSummary } from "./types";
+import { durableSetItem } from "@/lib/durable-store";
 export type LaunchConfig = {
   executable: string;
   workingDirectory: string | null;
@@ -386,13 +387,14 @@ export function filterCustomGames(
   visibility: string,
   sort: string,
 ) {
-  const needle = query.trim().toLocaleLowerCase(),
+  // Locale-independent for the same reason as quick-library: tr-TR maps "I" to "ı".
+  const needle = query.trim().toLowerCase(),
     now = Date.now();
   return store.games
     .filter(
       (game) =>
         (visibility === "hidden" ? game.hidden : !game.hidden) &&
-        `${game.name} ${game.linked?.name ?? ""}`.toLocaleLowerCase().includes(needle),
+        `${game.name} ${game.linked?.name ?? ""}`.toLowerCase().includes(needle),
     )
     .sort(
       (a, b) =>
@@ -419,7 +421,7 @@ export function changeCustomLibrary(
       if (new TextEncoder().encode(raw).length > 5 * 1024 * 1024) throw Error("launch_limit");
       const checked = parseCustomLibrary(raw);
       try {
-        localStorage.setItem(key, raw);
+        durableSetItem(key, raw);
       } catch {
         throw Error("launch_store_write");
       }

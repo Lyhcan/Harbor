@@ -6,7 +6,8 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import ts from "typescript";
 import { dedupeCwItems } from "../src/lib/cw-dedupe";
-import type { LibraryItem } from "../src/lib/stremio";
+import { flattenCwSourceMembers } from "../src/lib/cw-members.ts";
+import { resolvedEpisodeCoords as realEpisodeCoords, type LibraryItem } from "../src/lib/stremio";
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
@@ -81,6 +82,7 @@ function harness(seed?: string, onChange = () => {}, options: { nuvio?: boolean 
   const key = (id: string, s?: number, e?: number) => `${id}|${s}|${e}`;
   const mocks: Record<string, unknown> = {
     "./cw-profile": { privateCwProfileId: () => privateProfile },
+    "./cw-members": { flattenCwSourceMembers },
     react: {
       useSyncExternalStore: (subscribe: (notify: () => void) => () => void) => {
         subscribe(onChange);
@@ -343,6 +345,52 @@ test("a far-future provider timestamp cannot block a later rewatch", () => {
   );
 });
 
+function aheadMovie(minutesAhead: number, external?: "trakt" | "simkl"): LibraryItem {
+  const at = new Date(Date.now() + minutesAhead * 60_000).toISOString();
+  return {
+    _id: "tt-movie-ahead",
+    type: "movie",
+    name: "Ahead",
+    removed: false,
+    temp: false,
+    external,
+    _mtime: at,
+    state: { timeOffset: 300_000, duration: 7_500_000, lastWatched: at },
+  };
+}
+
+test("a movie paused beyond the skew tolerance stays dismissed, also after a reload", () => {
+  const h = harness();
+  const movie = aheadMovie(10);
+  h.api.dismissCw(movie, null);
+  assert.equal(h.api.isCwDismissed(movie), true);
+  const reloaded = harness(h.data.get("harbor.cw.dismissed.v1"));
+  assert.equal(reloaded.api.isCwDismissed(movie), true);
+});
+
+test("a grouped card whose member is paused beyond the skew tolerance stays dismissed", () => {
+  const h = harness();
+  const library = aheadMovie(0);
+  const trakt = aheadMovie(60, "trakt");
+  const grouped = { ...library, cwMembers: [library, trakt] } as LibraryItem & {
+    cwMembers: LibraryItem[];
+  };
+  h.api.dismissCw(grouped, null);
+  assert.equal(h.api.isCwDismissed(trakt), true);
+  assert.equal(h.api.isCwDismissed(library), true);
+});
+
+test("playback after a far-ahead dismissal still brings the movie back", () => {
+  const h = harness();
+  const movie = aheadMovie(10);
+  h.api.dismissCw(movie, null);
+  const later = new Date(Date.now() + 20 * 60_000).toISOString();
+  assert.equal(
+    h.api.isCwDismissed({ ...movie, state: { ...movie.state!, lastWatched: later } }),
+    false,
+  );
+});
+
 test("an older tracker episode cannot undo dismissal, while later episodes and fresh rewatches can", () => {
   const h = harness();
   const current = item("simkl");
@@ -387,18 +435,45 @@ function advanceHarness(
   extra: LibraryItem[],
 ) {
   const state = [
-    { privacyOwner: null, profileId: null, simklSession: null, simklEnabled: false },
+    {
+      privacyOwner: null,
+      profileId: null,
+      stremioSourceId: null,
+      stremioAuthKey: null,
+      traktIdentity: "|",
+      nuvioSlot: 1,
+      nuvioAccountId: null,
+      accountProvider: undefined,
+      tmdbKey: "",
+      sources: "00000",
+      simklSession: null,
+      simklEnabled: false,
+    },
     advanced,
     extra,
+    new Set<string>(),
     new Set<string>(),
     0,
   ];
   let slot = 0;
   const mocks: Record<string, unknown> = {
-    "@/lib/profiles": { useProfiles: () => ({ activeProfile: null, profiles: [] }) },
+    "@/lib/profiles": {
+      useProfiles: () => ({ activeProfile: null, profiles: [] }),
+      stremioSourceProfileId: () => null,
+    },
+    "@/lib/auth": { readActiveStremioAuthKey: () => null },
+    "@/lib/active-profile-id": { getNuvioActiveSlot: () => 1 },
+    "@/lib/nuvio/nuvio-client": { getNuvioAccountId: () => null },
+    "@/lib/cw-display-snapshot": {
+      cwDisplayOwnerKey: () => "dismiss-harness",
+      cwEpisodeListScope: () => "dismiss-harness",
+      restoreCwDisplaySnapshot: () => ({ advanced: new Map(), removed: new Set(), extra: [] }),
+      saveCwDisplaySnapshot: () => {},
+    },
     react: {
       useState: () => [state[slot++], () => {}],
       useRef: (current: unknown) => ({ current }),
+      useMemo: (fn: () => unknown) => fn(),
       useEffect: () => {},
       useSyncExternalStore: () => null,
     },
@@ -406,15 +481,21 @@ function advanceHarness(
     "@/lib/settings": {
       useSettings: () => ({ settings: { cwHideCaughtUp: false, cwSources: { simkl: false } } }),
     },
+    "@/lib/watched-threshold": { watchedThreshold: () => 85, watchedThresholdForId: () => 85 },
     "@/lib/providers/jikan": { franchiseDedupKey: (name: string) => name.toLowerCase() },
     "@/lib/cw-anime-identity": {
       dedupeAnimeCw: dedupeWithSameIdentity,
       cwAnimeIdentityKey: (...args: any[]) => animeIdentityHelpers().cwAnimeIdentityKey(...args),
+      cwWarmIdentityKey: (item: any) => JSON.stringify(item),
     },
     "@/lib/cw-dedupe": { dedupeCwItems },
+    "@/lib/cw-order": { sortCwFinal: (items: LibraryItem[]) => items },
     "@/lib/cw-next-display": { cwNextDisplayCoords },
     "@/lib/stremio": {
       isAnimeCwItem: (item: LibraryItem) => /^(kitsu|mal|anilist|anidb):/.test(item._id),
+      isCwMember: () => true,
+      isCwDisplayReady: () => true,
+      resolvedEpisodeCoords: (item: LibraryItem) => realEpisodeCoords(item),
     },
   };
   const output = ts.transpileModule(read("src/views/home/hooks/use-cw-advance.ts"), {
@@ -687,6 +768,7 @@ test("external backfills preserve dismissals and save true remote progress only 
     const session = {};
     const remoteTime = Date.parse("2026-09-13T10:00:00Z");
     const mocks: Record<string, unknown> = {
+      "@/lib/watched-threshold": { watchedThresholdForId: () => 85 },
       "./session": { getSession: () => session },
       "./ids": simklIds,
       "./client": {

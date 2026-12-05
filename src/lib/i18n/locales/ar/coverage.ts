@@ -1,4 +1,22 @@
 const coverage: Record<string, string> = {
+  "{name} lost connection. Waiting for them to come back…": "انقطع اتصال {name}. في انتظار عودته…",
+  "When someone drops": "عند انقطاع أحدهم",
+  "Keep playing": "متابعة التشغيل",
+  "Always wait": "الانتظار دائمًا",
+  "Everyone else carries on": "يتابع الآخرون المشاهدة",
+  "Pauses and waits in rooms of up to 3 people":
+    "يتوقف مؤقتًا وينتظر في الغرف التي تضم 3 أشخاص كحد أقصى",
+  "Pauses and waits up to 2 minutes for them to rejoin": "يتوقف مؤقتًا وينتظر حتى دقيقتين لعودتهم",
+  "Waiting for {names} to reconnect…": "في انتظار إعادة اتصال {names}…",
+  "Rejoin watch party": "العودة إلى جلسة المشاهدة",
+  Rejoin: "العودة",
+  "Update your relay to use this": "حدّث المرحّل لاستخدام هذا",
+  "Waiting for {names} to load…": "في انتظار تحميل {names}…",
+  "Start when everyone is ready": "البدء عندما يكون الجميع جاهزين",
+  "Counts down, then plays for the room": "يعدّ تنازليًا ثم يشغّل للغرفة",
+  "Starting in {n}… Cancel": "البدء خلال {n}… إلغاء",
+  "Starting together in {n}…": "سنبدأ معًا خلال {n}…",
+  "Waiting for {name} to load…": "في انتظار تحميل {name}…",
   "Waiting for {name}…": "في انتظار {name}…",
   "Keeping the source you were watching.": "الإبقاء على المصدر الذي كنت تشاهده.",
   "Sound descriptions": "أوصاف الأصوات",
@@ -648,6 +666,45 @@ const coverage: Record<string, string> = {
   "NYT Books API key": "مفتاح API لخدمة NYT Books",
   "Choose whether Harbor prefers direct and debrid sources, peer-to-peer torrents, or shows both.":
     "اختر ما إذا كان Harbor يفضّل المصادر المباشرة وdebrid أو تورنت الند للند أو يعرض كليهما.",
+  "Save to library": "Save to library",
+  "In library": "In library",
+  "In your library": "In your library",
+  'Right-click any title in Harbor or hit "Save to library" on its detail page to add it here.':
+    'Right-click any title in Harbor or hit "Save to library" on its detail page to add it here.',
+  "Add to all trackers": "Add to all trackers",
+  "Remove from all trackers": "Remove from all trackers",
+  "Remove from all trackers?": "Remove from all trackers?",
+  "This removes the title from every connected tracker. Simkl completed or watching titles stay unchanged; AniList and MyAnimeList list progress may be removed.":
+    "This removes the title from every connected tracker. Simkl completed or watching titles stay unchanged; AniList and MyAnimeList list progress may be removed.",
+  "Updated: {providers}.": "Updated: {providers}.",
+  "No changes were made.": "No changes were made.",
+  "Maps HDR sources to SDR. Works with embedded playback and SDR displays.":
+    "يحوّل مصادر HDR إلى SDR. يعمل مع التشغيل المضمّن وشاشات SDR.",
+  "Uses mpv's native window and automatic Wayland color management (mpv 0.41 or newer recommended). Requires a compatible GPU driver, compositor and HDR-enabled display. X11 falls back to SDR. Restart playback to apply.":
+    "يستخدم نافذة mpv الأصلية وإدارة الألوان التلقائية في Wayland (يوصى باستخدام mpv 0.41 أو أحدث). يتطلب برنامج تشغيل GPU ومركّب عرض متوافقين وشاشة مفعّل فيها HDR. يعود X11 إلى SDR. أعد تشغيل الفيديو لتطبيق التغيير.",
+  "Watched status": "حالة المشاهدة",
+  "Anime watched threshold": "نسبة المشاهدة المطلوبة لحلقات الأنمي",
+  "Mark anime episodes watched and sync tracker progress after this much playback.":
+    "اعتبر حلقات الأنمي مُشاهَدة وزامن تقدّمك في خدمات التتبّع بعد مشاهدة هذه النسبة من الحلقة.",
+  "Movies and series watched threshold": "نسبة المشاهدة المطلوبة للأفلام والمسلسلات",
+  "Mark movies and series episodes watched and sync tracker progress after this much playback.":
+    "اعتبر الأفلام وحلقات المسلسلات مُشاهَدة وزامن تقدّمك في خدمات التتبّع بعد مشاهدة هذه النسبة من العمل.",
+  "Only I control playback": "أنا فقط أتحكم في التشغيل",
+  "Guests can't play, pause or skip": "لا يمكن للضيوف التشغيل أو الإيقاف المؤقت أو التخطي",
+  "{name} locked playback": "قفل {name} التحكم في التشغيل",
+  "{name} unlocked playback": "ألغى {name} قفل التحكم في التشغيل",
+  "Only {name} can control playback": "{name} فقط يمكنه التحكم في التشغيل",
+  "{name} paused": "أوقف {name} التشغيل مؤقتًا",
+  "{name} resumed": "استأنف {name} التشغيل",
+  "{name} skipped to {time}": "انتقل {name} إلى {time}",
+  "{name} skipped": "تخطّى {name} جزءًا",
+  React: "تفاعل",
+  Reactions: "التفاعلات",
+  " · loading": " · جارٍ التحميل",
+  " · {n}s behind": " · متأخر {n} ث",
+  " · {n}s ahead": " · متقدم {n} ث",
+  "−{n}s": "−{n} ث",
+  "+{n}s": "+{n} ث",
 };
 
 export default coverage;

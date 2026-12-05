@@ -9,6 +9,8 @@ mod ytmusic;
 mod binary_lookup;
 mod cast_hls;
 mod cast_subs;
+mod cast_transcode;
+mod child_pipe;
 #[cfg(desktop)]
 mod context_review;
 mod crash_report;
@@ -21,9 +23,13 @@ mod fonts;
 mod gamepad;
 mod http_fetch;
 mod http_redirect;
+#[cfg(test)]
+mod ipc_bindings;
 mod local_lib;
 mod log_privacy;
 mod media_server;
+#[cfg(desktop)]
+mod identity;
 #[cfg(windows)]
 mod native_context_menu;
 #[cfg(windows)]
@@ -67,6 +73,8 @@ mod browser_args;
 #[cfg(desktop)]
 mod native_module;
 #[cfg(desktop)]
+mod startup_trace;
+#[cfg(desktop)]
 mod captions;
 #[cfg(desktop)]
 mod cast;
@@ -76,6 +84,7 @@ mod cast_server;
 mod cf_relay;
 #[cfg(desktop)]
 mod cf_solver;
+mod source_challenge;
 #[cfg(desktop)]
 mod desktop_notify;
 #[cfg(desktop)]
@@ -98,6 +107,8 @@ mod dlna;
 mod dvr;
 #[cfg(desktop)]
 mod external_player;
+#[cfg(desktop)]
+mod fs_scope;
 #[cfg(desktop)]
 mod fullscreen;
 #[cfg(all(desktop, feature = "games"))]
@@ -123,7 +134,16 @@ mod mpv_preload;
 #[cfg(target_os = "linux")]
 mod linux_gamescope;
 #[cfg(target_os = "linux")]
+mod linux_hdr;
+#[cfg(target_os = "linux")]
 mod mpv_render_linux;
+#[cfg(target_os = "linux")]
+mod linux_hdr_embed;
+
+#[cfg(target_os = "linux")]
+pub fn verify_linux_hdr_runtime() -> Result<String, String> {
+    linux_hdr_embed::verify_packaged_runtime()
+}
 #[cfg(target_os = "macos")]
 mod mpv_render_mac;
 #[cfg(desktop)]
@@ -200,20 +220,60 @@ pub(crate) fn release_stremio_scheme(app: &tauri::AppHandle) {
 
 #[cfg(desktop)]
 pub(crate) fn shutdown_services(app: &tauri::AppHandle) {
+    // The user asked to quit; a teardown step that runs past the deadline is not a crash.
+    crash_report::mark_clean_exit();
+    shutdown_stage(1);
     release_stremio_scheme(app);
+    shutdown_stage(2);
     native_module::shutdown();
+    shutdown_stage(3);
     thumbs::shutdown(app);
+    shutdown_stage(4);
     multiview::shutdown(app);
+    shutdown_stage(5);
     dvr::shutdown(app);
+    shutdown_stage(6);
     #[cfg(feature = "music")]
     music::shutdown(app);
+    shutdown_stage(7);
     stream_proxy::shutdown(app);
+    shutdown_stage(8);
     cast_server::stop();
+    shutdown_stage(9);
     torrent_engine::stop();
+    shutdown_stage(10);
     discord_rp::shutdown(app);
     #[cfg(desktop)]
     external_player::shutdown();
-    crash_report::mark_clean_exit();
+    temp_prune::clear_session_playback_cache();
+    shutdown_stage(0);
+}
+
+/// Last teardown step that started, so a stalled shutdown names its blocking service.
+#[cfg(desktop)]
+static SHUTDOWN_STAGE: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+
+#[cfg(desktop)]
+fn shutdown_stage(stage: u8) {
+    SHUTDOWN_STAGE.store(stage, std::sync::atomic::Ordering::Relaxed);
+}
+
+#[cfg(desktop)]
+fn shutdown_stage_name(stage: u8) -> &'static str {
+    match stage {
+        1 => "stremio scheme release",
+        2 => "native modules",
+        3 => "thumbnails",
+        4 => "multiview",
+        5 => "dvr",
+        6 => "music",
+        7 => "stream proxy",
+        8 => "cast server",
+        9 => "torrent engine",
+        10 => "discord/external player",
+        0 => "finished, waiting to exit",
+        _ => "unknown",
+    }
 }
 
 #[cfg(desktop)]
@@ -962,6 +1022,7 @@ pub fn run() {
 
 #[cfg(desktop)]
 pub fn run() {
+    startup_trace::mark_process_start();
     #[cfg(target_os = "linux")]
     linux_gamescope::prepare();
     #[cfg(feature = "music")]
@@ -1090,6 +1151,9 @@ pub fn run() {
         .manage(discord_rp::DiscordState::new())
         .manage(download::DownloadState::new());
 
+    #[cfg(desktop)]
+    let app_builder = app_builder.manage(identity::IdentityState::default());
+
     #[cfg(feature = "music")]
     let app_builder = if install_features::music_enabled() {
         app_builder.manage(music::MusicState::new())
@@ -1122,6 +1186,7 @@ pub fn run() {
                 && matches!(payload.event(), tauri::webview::PageLoadEvent::Finished)
             {
                 let _ = webview.window().show();
+                startup_trace::mark_window_shown();
             }
         })
         .setup(move |app| {
@@ -1133,6 +1198,7 @@ pub fn run() {
                 eprintln!("[harbor::crash-report] initialization failed: {error}");
             }
             thumb_cache::allow_asset_access(app.handle());
+            fs_scope::allow_saved_settings(app.handle());
             proc_guard::init();
             if !cfg!(feature = "context-review") {
                 proc_guard::reap_orphans();
@@ -1299,6 +1365,10 @@ pub fn run() {
                                 std::thread::sleep(std::time::Duration::from_millis(50));
                             }
                             let _ = w.destroy();
+                            // Auxiliary windows can keep the event loop alive after the main
+                            // window is gone, so quit explicitly instead of relying on the
+                            // last-window rule.
+                            w.app_handle().exit(0);
                         });
                     }
                 }
@@ -1327,12 +1397,18 @@ pub fn run() {
                     if let Err(error) = tray_popup::destroy(window.app_handle()) {
                         eprintln!("[harbor::tray] cleanup failed: {error}");
                     }
-                    shutdown_services(window.app_handle());
                 }
                 _ => {}
             }
         })
         .invoke_handler(desktop_invoke_handler(tauri::generate_handler![
+            identity::commands::identity_status,
+            identity::commands::identity_ensure_pack,
+            identity::commands::identity_lookup_batch,
+            identity::commands::identity_entry_bundle,
+            identity::commands::identity_card_hints,
+            identity::commands::identity_window_owners,
+            identity::commands::identity_clear_data,
             #[cfg(feature = "games")]
             games::games_pokemon,
             #[cfg(feature = "games")]
@@ -1823,6 +1899,7 @@ pub fn run() {
             ebook_tts::ebook_tts_voices,
             harbor_flush_done,
             harbor_startup_ready,
+            startup_trace::startup_timeline,
             close_aux_windows,
             desktop_notify::send_clickable_notification,
             installer_handoff::handoff_probe,
@@ -1871,7 +1948,9 @@ pub fn run() {
             web_server::web_serve_stop,
             web_server::web_serve_status,
             web_server::remote_ws_broadcast,
+            web_server::remote_ws_send,
             web_server::remote_ws_client_count,
+            web_server::web_remote_token,
             anime4k::anime4k_download,
             anime4k::anime4k_dir,
             asr_model::asr_ensure_model,
@@ -1887,13 +1966,19 @@ pub fn run() {
             svp::svp_apply,
             settings_store::settings_read,
             settings_store::settings_write,
+            fs_scope::fs_scope_allow,
             settings_store::secrets_read,
             settings_store::secrets_write,
+            settings_store::user_data_read,
+            settings_store::user_data_write,
             media_server::media_server_request,
             proc_mem::harbor_process_memory,
             diagnostics::diagnostics_collect,
             diagnostics::diagnostics_cleanup,
             trailer::fetch_trailer,
+            trailer::search_trailer_videos,
+            trailer::inspect_trailer_video,
+            trailer::probe_trailer_edition,
             trailer::resolve_youtube_stream,
             profile_audio::resolve_profile_audio,
             #[cfg(feature = "music")]
@@ -1902,6 +1987,16 @@ pub fn run() {
             music::music_source_candidates,
             #[cfg(feature = "music")]
             music::music_spotify_status,
+            #[cfg(feature = "music")]
+            music::music_soloist_status,
+            #[cfg(feature = "music")]
+            music::music_soloist_configure,
+            #[cfg(feature = "music")]
+            music::music_soloist_start,
+            #[cfg(feature = "music")]
+            music::music_soloist_stop,
+            #[cfg(feature = "music")]
+            music::music_soloist_set_engine,
             #[cfg(feature = "music")]
             music::music_spotify_connect,
             #[cfg(feature = "music")]
@@ -2071,9 +2166,15 @@ pub fn run() {
             #[cfg(feature = "music")]
             music::music_engine_state,
             #[cfg(feature = "music")]
+            music::trace::music_playback_diagnostics,
+            #[cfg(feature = "music")]
+            music::trace::music_playback_startup_timeout,
+            #[cfg(feature = "music")]
             music::music_home_rows,
             #[cfg(feature = "music")]
             music::music_browse_connector,
+            #[cfg(feature = "music")]
+            music::music_library_rows,
             #[cfg(feature = "music")]
             music::music_album_tracks,
             #[cfg(feature = "music")]
@@ -2084,6 +2185,8 @@ pub fn run() {
             music::music_artist_rows,
             #[cfg(feature = "music")]
             music::music_catalog_playlist_tracks,
+            #[cfg(feature = "music")]
+            music::music_catalog_playlist_page,
             #[cfg(feature = "music")]
             music::music_import_linked_playlist,
             #[cfg(feature = "music")]
@@ -2101,6 +2204,8 @@ pub fn run() {
             #[cfg(feature = "music")]
             music::music_search_video_page,
             #[cfg(feature = "music")]
+            music::music_video_titles,
+            #[cfg(feature = "music")]
             music::music_connections,
             #[cfg(feature = "music")]
             music::music_connect,
@@ -2113,10 +2218,12 @@ pub fn run() {
             temp_prune::temp_usage_bytes,
             temp_prune::temp_clear,
             temp_prune::cleanup_legacy_playback_cache,
+            temp_prune::clear_playback_disk_cache,
             download::download_start,
             download::download_cancel,
             download_files::download_file_info,
             download_files::download_delete_file,
+            download_files::download_remove_empty_folder,
             download_files::harbor_download_dir,
             stream_proxy::proxy_register,
             streams::resolve_playback_redirect,
@@ -2280,6 +2387,10 @@ pub fn run() {
             cast::cast_seek,
             cast::cast_stop,
             cast::cast_status,
+            cast::cast_reload,
+            cast::cast_preview,
+            cast::cast_volume,
+            cast::cast_capabilities,
             cast_server::cast_server_status,
             cast_server::cast_server_restart,
             torrent_engine::torrent_engine_status,
@@ -2326,8 +2437,71 @@ pub fn run() {
         .build(context)
         .expect("error while building tauri application")
         .run(|app_handle, event| {
-            if matches!(event, tauri::RunEvent::Exit) {
-                shutdown_services(app_handle);
+            // Native teardown can block (audio, librespot, torrents). Running it on the window
+            // thread used to leave a hung process with a dead tray icon whenever one step stalled.
+            if let tauri::RunEvent::ExitRequested { api, code, .. } = &event {
+                // Keep preventing exits until cleanup is done, so a second close request cannot
+                // cut native teardown short.
+                if !SHUTDOWN_FINISHED.load(std::sync::atomic::Ordering::SeqCst) {
+                    api.prevent_exit();
+                    if !SHUTDOWN_STARTED.swap(true, std::sync::atomic::Ordering::SeqCst) {
+                        teardown_then_exit(app_handle, code.unwrap_or(0));
+                    }
+                }
             }
         });
+}
+
+#[cfg(desktop)]
+static SHUTDOWN_STARTED: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+#[cfg(desktop)]
+static SHUTDOWN_FINISHED: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+/// Runs native teardown off the window thread, then exits. A stuck step gives up after
+/// `TEARDOWN_DEADLINE` so the process can never outlive the window as an unkillable ghost.
+#[cfg(desktop)]
+fn teardown_then_exit(app: &tauri::AppHandle, code: i32) {
+    use tauri::Manager;
+    const TEARDOWN_DEADLINE: std::time::Duration = std::time::Duration::from_secs(8);
+    // A GUI launch has no console, so a forced exit is recorded beside the app logs too.
+    let stall_log = app.path().app_log_dir().ok().map(|directory| {
+        let _ = std::fs::create_dir_all(&directory);
+        directory.join("shutdown-stall.log")
+    });
+    let app = app.clone();
+    std::thread::spawn(move || {
+        std::thread::spawn(move || {
+            std::thread::sleep(TEARDOWN_DEADLINE);
+            let stage =
+                shutdown_stage_name(SHUTDOWN_STAGE.load(std::sync::atomic::Ordering::Relaxed));
+            eprintln!(
+                "[harbor::shutdown] teardown exceeded {TEARDOWN_DEADLINE:?} at stage '{stage}'; exiting"
+            );
+            if let Some(path) = stall_log {
+                use std::io::Write;
+                let millis = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map(|elapsed| elapsed.as_millis())
+                    .unwrap_or(0);
+                if let Ok(mut file) = std::fs::OpenOptions::new()
+                    .create(true)
+                    .append(true)
+                    .open(path)
+                {
+                    let _ = writeln!(
+                        file,
+                        "{millis} pid={} forced exit: teardown exceeded {}ms at stage '{stage}'",
+                        std::process::id(),
+                        TEARDOWN_DEADLINE.as_millis()
+                    );
+                }
+            }
+            std::process::exit(code);
+        });
+        shutdown_services(&app);
+        SHUTDOWN_FINISHED.store(true, std::sync::atomic::Ordering::SeqCst);
+        app.exit(code);
+    });
 }

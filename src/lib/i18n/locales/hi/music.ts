@@ -233,7 +233,7 @@ const music: Record<string, string> = {
   ...musicNowPlaying,
   ...musicVideos,
   ...musicSpotifyLibrary,
-  "music.card.addToQueue": "कतार में जोड़ें",
+  "music.card.addToQueue": "सुनने की कतार में जोड़ें",
   "music.card.addToPlaylist": "प्लेलिस्ट में जोड़ें",
   "music.artwork.save": "आर्टवर्क सहेजें",
   "music.watch.back": "संगीत पर वापस जाएँ",
@@ -289,6 +289,7 @@ const music: Record<string, string> = {
   "music.tab.forYou": "आपके लिए",
   "music.tab.explore": "खोजें",
   "music.tab.library": "लाइब्रेरी",
+  "music.tab.sources": "स्रोत",
   "music.search.scopeAll": "सभी स्रोत",
   "music.hero.startCta": "स्रोत प्रबंधित करें",
   "music.footer.sourceCount": "{total} में से {connected} जुड़े हैं",
@@ -483,6 +484,7 @@ const music: Record<string, string> = {
   "Lyrics earlier": "लिरिक पहले",
   "Lyrics later": "लिरिक बाद में",
   "Finding lyrics": "बोल खोजे जा रहे हैं",
+  "Unsynced lyrics": "असमन्वित गीत के बोल",
   "No lyrics for this track": "इस ट्रैक के लिए बोल नहीं हैं",
   Karaoke: "कराओके",
   Fullscreen: "पूर्ण स्क्रीन",
@@ -601,6 +603,9 @@ const music: Record<string, string> = {
   "music.search.recent": "हाल की खोजें",
   "music.search.historyEmpty": "आपकी हाल की खोजें यहाँ दिखाई देंगी।",
   "music.search.removeRecent": "हाल की खोजों से {title} हटाएँ",
+  "music.audio.videoQuality": "Default video quality",
+  "music.audio.videoQualityHint":
+    "Used for music videos. A quality you pick while watching lasts until the next song.",
 };
 
 export default music;

@@ -8,6 +8,8 @@ import type { KitsuEpisode } from "@/lib/providers/kitsu";
 import { spoilerMaskFor, type SpoilerMask } from "@/lib/spoilers";
 import { airedOnly } from "../helpers";
 import { animeSeasonKey } from "./anime-season-key";
+import { watchedThreshold } from "@/lib/watched-threshold";
+import type { Settings } from "@/lib/settings/types";
 
 const NO_PROGRESS: EpisodeProgress = { ratio: 0, watched: false, startedAt: 0 };
 
@@ -23,6 +25,9 @@ export function useAnimeProgressMap({
   entrySourceId,
   entryAnilistWatched,
   entryMalWatched,
+  entryAnilistBySource,
+  entryMalBySource,
+  simklBySource,
   mwVersion,
   settings,
 }: {
@@ -37,14 +42,35 @@ export function useAnimeProgressMap({
   entrySourceId?: string | null;
   entryAnilistWatched?: Set<string>;
   entryMalWatched?: Set<string>;
+  entryAnilistBySource?: ReadonlyMap<string, Set<string>>;
+  entryMalBySource?: ReadonlyMap<string, Set<string>>;
+  /** Simkl watched keys per source entry; "" holds the page's own rows. */
+  simklBySource?: ReadonlyMap<string, Set<string>>;
   mwVersion: number;
-  settings: Parameters<typeof spoilerMaskFor>[0];
+  settings: Parameters<typeof spoilerMaskFor>[0] &
+    Pick<Settings, "animeWatchedThreshold" | "nonAnimeWatchedThreshold">;
 }) {
-  const progressById = useMemo(() => {
+  const watchedThresholdValue = watchedThreshold(settings, true, 85);
+  const sourceById = useMemo(() => {
+    const byId = new Map<number, KitsuEpisode>();
+    for (const ep of episodes) {
+      if (!byId.has(ep.id)) byId.set(ep.id, ep);
+    }
+    return byId;
+  }, [episodes]);
+  const progressFor = useMemo(() => {
     const local = createEpisodeProgressSnapshot();
-    const m = new Map<number, EpisodeProgress>();
-    const add = (ep: KitsuEpisode) => {
-      if (m.has(ep.id)) return;
+    const progressById = new Map<number, EpisodeProgress>();
+    const displayById = new Map<number, KitsuEpisode>();
+    for (const ep of displayEpisodes) {
+      if (!displayById.has(ep.id)) displayById.set(ep.id, ep);
+    }
+    return (episode: KitsuEpisode): EpisodeProgress => {
+      const cached = progressById.get(episode.id);
+      if (cached) return cached;
+      // Prefer the source row's coordinates when a season view reuses its episode ID.
+      const ep = sourceById.get(episode.id) ?? displayById.get(episode.id);
+      if (!ep) return NO_PROGRESS;
       const isCurrent = ep.sourceMetaId == null;
       const isEntry = entrySourceId != null && ep.sourceMetaId === entrySourceId;
       const seasonKey = animeSeasonKey(ep);
@@ -56,9 +82,17 @@ export function useAnimeProgressMap({
         ep.imdbId ?? null,
         traktWatched,
         undefined,
-        isCurrent ? anilistWatched : isEntry ? entryAnilistWatched : undefined,
-        undefined,
-        isCurrent ? malWatched : isEntry ? entryMalWatched : undefined,
+        isCurrent
+          ? anilistWatched
+          : isEntry
+            ? entryAnilistWatched
+            : entryAnilistBySource?.get(ep.sourceMetaId ?? ""),
+        simklBySource?.get(ep.sourceMetaId ?? ""),
+        isCurrent
+          ? malWatched
+          : isEntry
+            ? entryMalWatched
+            : entryMalBySource?.get(ep.sourceMetaId ?? ""),
         ep.imdbSeason,
         ep.imdbEpisode,
         pmdbWatched,
@@ -81,7 +115,7 @@ export function useAnimeProgressMap({
           traktWatched,
           undefined,
           anilistWatched,
-          undefined,
+          simklBySource?.get(""),
           malWatched,
           ep.imdbSeason,
           ep.imdbEpisode,
@@ -91,13 +125,11 @@ export function useAnimeProgressMap({
         );
         if (alt.watched || alt.ratio > prog.ratio) prog = alt;
       }
-      m.set(ep.id, prog);
+      progressById.set(ep.id, prog);
+      return prog;
     };
-    for (const ep of episodes) add(ep);
-    for (const ep of displayEpisodes) add(ep);
-    return m;
   }, [
-    episodes,
+    sourceById,
     displayEpisodes,
     metaId,
     trackId,
@@ -108,31 +140,34 @@ export function useAnimeProgressMap({
     entrySourceId,
     entryAnilistWatched,
     entryMalWatched,
+    entryAnilistBySource,
+    entryMalBySource,
+    simklBySource,
     mwVersion,
+    watchedThresholdValue,
   ]);
-
-  const progressFor = (ep: KitsuEpisode) => progressById.get(ep.id) ?? NO_PROGRESS;
 
   const nextUpEp = useMemo(() => {
     const scan = displayEpisodes.length > 0 ? displayEpisodes : episodes;
     for (const ep of scan) {
-      if (!progressById.get(ep.id)?.watched) return ep;
+      if (!progressFor(ep).watched) return ep;
     }
     return null;
-  }, [displayEpisodes, episodes, progressById]);
+  }, [displayEpisodes, episodes, progressFor]);
 
   const nextUpId = nextUpEp ? nextUpEp.id : null;
   const nextUpNum = nextUpEp ? nextUpEp.number : null;
 
   const spoilerFor = (ep: KitsuEpisode): SpoilerMask =>
     spoilerMaskFor(settings, {
-      watched: progressById.get(ep.id)?.watched ?? false,
+      watched: progressFor(ep).watched,
       isNextUp: ep.id === nextUpId,
     });
 
-  const airedDisplay = airedOnly(displayEpisodes, (ep) => ep.airdate);
-  const allWatched =
-    airedDisplay.length > 0 && airedDisplay.every((ep) => progressById.get(ep.id)?.watched);
+  const allWatched = useMemo(() => {
+    const aired = airedOnly(displayEpisodes, (ep) => ep.airdate);
+    return aired.length > 0 && aired.every((ep) => progressFor(ep).watched);
+  }, [displayEpisodes, progressFor]);
 
   return { progressFor, nextUpNum, nextUpId, spoilerFor, allWatched };
 }

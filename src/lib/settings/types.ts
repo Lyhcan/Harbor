@@ -6,6 +6,7 @@ import type { SourceRow } from "@/lib/custom-sources";
 import type { CustomStreamFilter } from "@/lib/streams/custom-filters";
 import type { SourceSort } from "@/lib/streams/source-sort";
 import type { SyncIndicatorPosition } from "@/lib/sync-toast-position";
+import type { ToastPosition } from "@/lib/toast-position";
 import type { FullscreenClockFormat, FullscreenClockStyle } from "@/lib/local-time";
 import type { SubtitleOffsetPosition, SubtitleOffsetSize } from "@/lib/player/subtitle-offset";
 import type { BufferSizeId } from "@/lib/player/buffer-profile";
@@ -259,6 +260,9 @@ export type Settings = {
   screensaverDelayMin: number;
   resumePrompt: boolean;
   resumePlayback: boolean;
+  /** Percent of playback that marks an episode or movie watched; null keeps each service's own cut-off. */
+  animeWatchedThreshold: number | null;
+  nonAnimeWatchedThreshold: number | null;
   keepFullscreenOnExit: boolean;
   fullscreenRestorePosition: boolean;
   contentAdvisoryToast: boolean;
@@ -266,6 +270,9 @@ export type Settings = {
   contentAdvisoryShowIgnore: boolean;
   playerVolumeHud: boolean;
   playerVolumeHudPosition: "center" | "top" | "top-left" | "top-right";
+  playerSpeedWheel: boolean;
+  playerSpeedHud: boolean;
+  playerSpeedHudPosition: "center" | "top" | "top-left" | "top-right";
   customPlaybackSpeeds: number[];
   customSleepMinutes: number[];
   defaultPlaybackSpeed: number;
@@ -275,8 +282,10 @@ export type Settings = {
   showWatchedButton: boolean;
   showPopcornBadge: boolean;
   episodeLayout: "list" | "strip" | "grid";
+  showEpisodeJumper: boolean;
   episodeCardScale: number;
   episodeSort: "oldest" | "newest";
+  episodeAutoScroll: boolean;
   showEpisodeRating: boolean;
   showEpisodeDescription: boolean;
   episodeHiding: boolean;
@@ -321,6 +330,16 @@ export type Settings = {
   togetherCfDeployed: boolean;
   togetherShareCursors: boolean;
   togetherGuestsPick: boolean;
+  /** Host's room starts by itself, after a short cancellable countdown, once everyone is ready. */
+  togetherAutoStart: boolean;
+  /** Only the host can play, pause and seek in the host's room. */
+  togetherHostOnlyControls: boolean;
+  /**
+   * What the host's room does when someone's connection drops: keep playing
+   * (default), pause and wait in rooms of up to 3 people, or always wait.
+   */
+  togetherDropPolicy: "keep-playing" | "auto" | "always";
+  togetherChatHistoryOpen: boolean;
   discordRichPresence: boolean;
   discordHideTitle: boolean;
   discordShowWhenPaused: boolean;
@@ -351,8 +370,6 @@ export type Settings = {
   autoNextStreamOnStallSec: number;
   fullscreenMode: "fullscreen" | "borderless" | "maximized";
   seasonSourceLock: boolean;
-  rememberLastStream: boolean;
-  keepSourceNextEpisode: boolean;
   /** Automatically download the upcoming episode without affecting active playback. */
   autoPreDownloadNextEpisode: boolean;
   /** Show the compact Up Next pre-download event icons. */
@@ -360,6 +377,7 @@ export type Settings = {
   /** Last explicit switch-on time; allows retrying a manually canceled episode. */
   autoPreDownloadNextEpisodeEnabledAt: number;
   playerHdrToSdr: boolean;
+  playerLinuxEmbeddedHdr: boolean;
   playerRtxHdr: boolean;
   playerRtxVsr: boolean;
   playerMacEdr: boolean;
@@ -390,6 +408,11 @@ export type Settings = {
   streamCacheDir: string;
   /** Legacy custom mpv cache folder; only used to clean up old leftovers. */
   playbackCacheDir: string;
+  /** Opt-in: mpv buffers network streams on disk instead of RAM. */
+  playerDiskCache: boolean;
+  /** Parent folder for the disk cache; empty uses the app cache folder. */
+  playerDiskCacheDir: string;
+  playerDiskCacheMaxGb: number;
   remoteStreamServerUrl: string;
   remoteStreamServerStrict: boolean;
   castAlwaysTranscode: boolean;
@@ -403,6 +426,8 @@ export type Settings = {
   mangaUpscaleQuality: "fast" | "best";
   mangaUpscaleAutoDownload: boolean;
   preferredSubLangs: string[];
+  localSubtitleFolder: string;
+  localSubtitleToastPosition: ToastPosition;
   preferredAudioLangs: string[];
   subFontSize: number;
   subFontColor: string;
@@ -447,7 +472,6 @@ export type Settings = {
   autoSyncApplyStructural: boolean;
   autoSyncDrift: boolean;
   subtitleAutoSyncAsr: boolean;
-  subtitleAutoSyncEngine: "automatic" | "moonshine";
   subtitleMoonshineLanguage: string;
   subtitleAutoSyncPivot: boolean;
   subtitleAutoSyncCrowd: boolean;
@@ -487,6 +511,7 @@ export type Settings = {
   posterBaseUrl: string;
   hidePosterTitles: boolean;
   hoverPreviewEnabled: boolean;
+  _hoverPreviewOnByDefault: boolean;
   hoverPreviewPlacement: "over" | "side";
   cardHoverStyle:
     | "none"
@@ -501,6 +526,7 @@ export type Settings = {
   tvCardLogoPos: "center" | "bottomStart" | "bottomEnd" | "off";
   scrollUpTrailer: boolean;
   cardHoverShine: boolean;
+  showPosterFriendRatings: boolean;
   customHoverId: string;
   mdblistKey: string;
   auddKey: string;
@@ -543,6 +569,8 @@ export type Settings = {
   // The "long seek" hotkeys (30s by default).
   seekBackStepLongSec: number;
   seekForwardStepLongSec: number;
+  /** Seconds Save video clip keeps, counting back from the playhead. */
+  clipLengthSec: number;
   // Slow rate the Toggle slow speed hotkey switches to from normal speed.
   halfSpeedRate: number;
   // How much the Speed down / Speed up hotkeys change the rate per press.
@@ -680,6 +708,12 @@ export type Settings = {
   animeOnlyInAnimeRoom: boolean;
   animeCwEnd: "hide" | "timer";
   cwAdvanceNext: boolean;
+  /** Experimental local anime identity pack used for CW grouping and tracker targeting. */
+  animeIdentityEnabled: boolean;
+  /** Opt-in, display-only repair of a checkpoint with proven native episode ownership. */
+  animeIdentityRepairEnabled: boolean;
+  /** Apply the verified anime episode only to live provider scrobbles. */
+  animeIdentityLiveScrobbleEnabled: boolean;
   cwHideCaughtUp: boolean;
   /** Whether Continue Watching may play an episode whose release date is still in the future. */
   cwPlayUnreleased: boolean;

@@ -75,7 +75,7 @@ export function AnimeEpisodeRow({
       data-ep={ep.number}
       data-epid={ep.id}
       data-no-card-ring
-      style={{ contentVisibility: "auto", containIntrinsicSize: "auto 160px" }}
+      style={{ contentVisibility: "auto", containIntrinsicBlockSize: "auto 113px" }}
       onContextMenu={(e) =>
         onContextMenu?.(
           e,
@@ -154,7 +154,7 @@ export function AnimeEpisodeRow({
                   ? `S${partDisplaySeason(meta.id, ep.sourceMetaId) ?? seasonNumber} · E${episodeNumber}`
                   : `E${episodeNumber}`,
                 ep.absoluteNumber && ep.absoluteNumber !== episodeNumber
-                  ? `Abs E${ep.absoluteNumber}`
+                  ? t("Abs E{n}", { n: ep.absoluteNumber })
                   : null,
                 ep.length ? t("{n} min", { n: ep.length }) : null,
                 formatAirDate(ep.airdate) || null,

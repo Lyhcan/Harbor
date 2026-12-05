@@ -1,6 +1,6 @@
 [package]
 name = "harbor"
-version = "1.0.3"
+version = "1.0.4"
 description = "A Stremio client built for adventure"
 edition = "2021"
 
@@ -93,17 +93,23 @@ quick-xml = { version = "=0.38.4", features = ["serialize"] }
 yaml-rust2 = { version = "0.13", default-features = false }
 uuid = { version = "1", features = ["v4"] }
 futures-util = "0.3"
+tokio-tungstenite = { version = "0.28", default-features = false, features = [
+  "connect",
+  "handshake",
+] }
 gilrs = { version = "0.11", default-features = false, features = ["xinput"] }
 libc = "0.2"
+# Same version and features as the vendored librespot-core, so the tree keeps one sysinfo.
+sysinfo = { version = "0.36", default-features = false, features = ["system"] }
 socket2 = "0.5"
+if-addrs = "0.13"
 base64 = "0.22"
 sha2 = "0.10"
 sha1 = "0.10"
 png = "0.17"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "gif", "webp"] }
 hound = "3.5"
-# Edge TTS (ebook_tts/edge.rs): the Read Aloud service is a WebSocket.
-tokio-tungstenite = { version = "0.24", features = ["rustls-tls-webpki-roots"] }
+edge-tts-rust = "0.1.7"
 discord-rich-presence = "1.1"
 rust_cast = { path = "vendor/rust_cast", version = "0.20" }
 mdns-sd = "0.13"
@@ -148,6 +154,7 @@ notify-rust = "4"
 # both halves or Cargo turns reqwest's defaults back on for every target.
 reqwest = { version = "0.12", default-features = false, features = ["native-tls"] }
 rusqlite = { version = "0.32.0", features = ["bundled"] }
+zstd = "0.13"
 async-trait = { version = "0.1", optional = true }
 # Subtitle dictionary lookups: Manatan's MIT Yomitan engine, vendored to share
 # the app's rusqlite (see vendor/manatan-yomitan-server/Cargo.toml).
@@ -197,6 +204,7 @@ windows = { version = "0.62", features = [
   "Win32_System_SystemInformation",
   "Win32_System_LibraryLoader",
   "Win32_System_WinRT",
+  "UI_Notifications",
   "Win32_System_WinRT_Direct3D11",
   "Win32_System_WinRT_Graphics_Capture",
   "Win32_Graphics_Direct3D",
@@ -219,8 +227,10 @@ libpulse-binding = "2.30"
 
 
 [dev-dependencies]
+ts-rs = { version = "12.0.1", features = ["no-serde-warnings"] }
 sevenz-rust2 = { version = "=0.20.2", default-features = false, features = ["compress"] }
 crc32fast = "1"
+tauri = { version = "2.12.0", features = ["test"] }
 
 [profile.dev]
 debug = "line-tables-only"

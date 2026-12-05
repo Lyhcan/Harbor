@@ -241,7 +241,7 @@ const music: Record<string, string> = {
   ...musicNowPlaying,
   ...musicVideos,
   ...musicSpotifyLibrary,
-  "music.card.addToQueue": "Zur Warteschlange hinzufügen",
+  "music.card.addToQueue": "Zur Musikwarteschlange hinzufügen",
   "music.card.addToPlaylist": "Zur Playlist hinzufügen",
   "music.artwork.save": "Cover speichern",
   "music.watch.back": "Zurück zur Musik",
@@ -299,6 +299,7 @@ const music: Record<string, string> = {
   "music.tab.forYou": "Für dich",
   "music.tab.explore": "Entdecken",
   "music.tab.library": "Bibliothek",
+  "music.tab.sources": "Quellen",
   "music.search.scopeAll": "Alle Quellen",
   "music.hero.startCta": "Quellen verwalten",
   "music.footer.sourceCount": "{connected} von {total} verbunden",
@@ -499,6 +500,7 @@ const music: Record<string, string> = {
   "Lyrics earlier": "Text früher",
   "Lyrics later": "Text später",
   "Finding lyrics": "Songtext wird gesucht",
+  "Unsynced lyrics": "Nicht synchronisierter Liedtext",
   "No lyrics for this track": "Kein Songtext für diesen Titel",
   Karaoke: "Karaoke",
   Fullscreen: "Vollbild",
@@ -621,6 +623,9 @@ const music: Record<string, string> = {
   "music.search.recent": "Letzte Suchanfragen",
   "music.search.historyEmpty": "Deine letzten Suchanfragen erscheinen hier.",
   "music.search.removeRecent": "{title} aus den letzten Suchanfragen entfernen",
+  "music.audio.videoQuality": "Default video quality",
+  "music.audio.videoQualityHint":
+    "Used for music videos. A quality you pick while watching lasts until the next song.",
 };
 
 export default music;

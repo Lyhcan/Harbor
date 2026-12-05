@@ -292,7 +292,7 @@ export function CardsTab() {
           label={t("Peek at a title on hover")}
           leading={<Eye size={18} strokeWidth={2} />}
           sub={t(
-            "Rest the cursor on a poster to peek at the rating, story, and quick actions without opening it. Off by default.",
+            "Rest the cursor on a poster to peek at the rating, story, and quick actions without opening it.",
           )}
           value={settings.hoverPreviewEnabled}
           onChange={(v) => update({ hoverPreviewEnabled: v })}
@@ -333,6 +333,13 @@ export function CardsTab() {
             </SettingGroup>
           </Nested>
         )}
+        <ToggleRow
+          label={t("Friends’ ratings on posters")}
+          leading={<Eye size={18} strokeWidth={2} />}
+          sub={t("Show friends who rated a title without hovering.")}
+          value={baseSettings.showPosterFriendRatings}
+          onChange={(v) => update({ showPosterFriendRatings: v })}
+        />
         <ToggleRow
           label={t("Poster shine on hover")}
           leading={<Sparkles size={18} strokeWidth={2} />}

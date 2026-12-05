@@ -28,6 +28,16 @@ function load(): Controls {
     (name: string) => {
       if (name === "@/lib/music/lyrics") return lyrics;
       if (name === "@/lib/i18n") return { useT: () => (key: string) => key };
+      if (name === "@/lib/music/video-quality")
+        return {
+          cycleMusicVideoQuality: () => {},
+          useMusicVideoQuality: () => "auto",
+          MUSIC_VIDEO_QUALITIES: ["auto", "2160", "1080"],
+          setDefaultMusicVideoQuality: () => {},
+          useDefaultMusicVideoQuality: () => "auto",
+          setMusicVideoSessionQuality: () => {},
+        };
+      if (name === "@/components/dropdown") return { Dropdown: () => null };
       if (name === "@/lib/music/appearance")
         return { setMusicAppearance: () => {}, useMusicAppearance: () => ({ immersive: false }) };
       if (name === "@/components/icons/music-icons")
@@ -99,7 +109,7 @@ test("the overlay is keyed per line so the opacity transition restarts, and is h
     /lyricsState === "on" \? musicVideoLyricLine\(lyrics, currentTime\) : null/,
   );
   assert.match(controlsSource, /\{line &&\s*\(?\s*<div className="music-video-subtitle"/);
-  assert.match(controlsSource, /<span key=\{line\.index\}>/);
+  assert.match(controlsSource, /<span key=\{line\.index\} dir="auto">/);
 });
 
 test("the subtitle never eats a click meant for the picture and never shifts layout", () => {

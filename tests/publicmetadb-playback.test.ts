@@ -107,6 +107,9 @@ function harness(
     requestedPages,
     cache: cached,
     async fetch(): Promise<LibraryItem[]> {
+      return (await api.fetchPublicMetaDbPlaybackItems()).items;
+    },
+    async fetchResult() {
       return api.fetchPublicMetaDbPlaybackItems();
     },
     async snapshot() {
@@ -126,6 +129,42 @@ test("PMDB resume ids map to IMDb and keep the TMDB id as an alias", async () =>
   assert.equal(items[0].state?.video_id, "tt3032476:1:1");
   assert.deepEqual(h.mappingCalls, [{ id: 1396, media: "tv" }]);
   assert.equal(h.resumeWrites[0]?.[0], "tt3032476");
+});
+
+test("PMDB keeps a finished series resume point as an advancement input", async () => {
+  const h = harness([
+    resumePoint({ id: "rp-finished", position_ms: 2_640_000, progress: 100 }),
+    resumePoint({
+      id: "rp-nearly",
+      tmdb_id: 1399,
+      season: 2,
+      episode: 6,
+      position_ms: 2_508_000,
+      progress: 95,
+    }),
+    resumePoint({
+      id: "rp-movie",
+      tmdb_id: 550,
+      media_type: "movie",
+      season: undefined,
+      episode: undefined,
+      position_ms: 6_300_000,
+      runtime_ms: 6_300_000,
+      progress: 100,
+    }),
+  ]);
+
+  const items = await h.fetch();
+
+  assert.deepEqual(
+    items.filter((item) => item.type === "series").map((item) => item.state?.episode),
+    [1, 6],
+    "finished series stay for advancement",
+  );
+  assert.ok(
+    items.some((item) => item.type === "movie"),
+    "a finished movie stays as completion evidence",
+  );
 });
 
 test("an unavailable mapping keeps the TMDB item instead of dropping it", async () => {
@@ -271,4 +310,39 @@ test("an absent totalPages makes the snapshot incomplete", async () => {
   const snapshot = await h.snapshot();
 
   assert.equal(snapshot.complete, false);
+});
+
+test("a partial PMDB walk is reported as not fresh", async () => {
+  const h = harness(
+    [],
+    {},
+    {
+      respond: (page) => {
+        if (page === 1) {
+          return {
+            items: [resumePoint()],
+            total: 1,
+            page,
+            perPage: 100,
+            totalPages: 2,
+          };
+        }
+        throw new Error("HTTP 500");
+      },
+    },
+  );
+
+  const result = await h.fetchResult();
+
+  assert.equal(result.fresh, false);
+  assert.equal(result.items.length, 1);
+});
+
+test("a complete PMDB read is reported as fresh", async () => {
+  const h = harness([resumePoint()]);
+
+  const result = await h.fetchResult();
+
+  assert.equal(result.fresh, true);
+  assert.equal(result.items.length, 1);
 });

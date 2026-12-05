@@ -108,6 +108,14 @@ html[data-os="macos"]:not([data-mpv-embed="1"]) #root {
   background: var(--color-canvas);
 }
 
+/* A theme background image paints below body, so the body/#root paint above
+   would hide it. The html canvas stays as the opaque fallback underneath.
+   macOS only: Linux keeps its painted root, where transparency caused ghosting. */
+html[data-harbor-backdrop][data-os="macos"]:not([data-mpv-embed="1"]) body,
+html[data-harbor-backdrop][data-os="macos"]:not([data-mpv-embed="1"]) #root {
+  background: transparent;
+}
+
 /* The mpv surface is a native sibling under the transparent webview, so a
    backdrop-filter inside the player can only sample the webview's own pixels:
    over the video it blurs nothing. It still recomposites the page every frame,
@@ -344,7 +352,9 @@ body {
   opacity: 0;
   pointer-events: none;
 }
-html[data-theme-layout="custom"]:has([data-harbor-bigpicture]) .harbor-bp-proxy {
+/* The chrome bridge sets the flag while a theme supplies its own Big Picture control. Asking with
+   html:has(...) instead makes every DOM change re-check, and then restyle, the whole document. */
+html[data-theme-layout="custom"][data-harbor-bigpicture-slot] .harbor-bp-proxy {
   display: none;
 }
 
@@ -1421,6 +1431,60 @@ main[data-kids="on"]::-webkit-scrollbar-thumb:hover {
 
 .animate-badge-pop {
   animation: harbor-badge-pop 340ms ease-in-out backwards;
+}
+
+/* Direct-message launcher: a slow halo and staggered typing dots keep the
+   control visibly alive without becoming an attention magnet. */
+@keyframes harbor-dm-halo {
+  0%,
+  100% {
+    opacity: 0.14;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.4;
+    transform: scale(1.08);
+  }
+}
+
+.harbor-dm-halo {
+  animation: harbor-dm-halo 3.4s ease-in-out infinite;
+}
+
+@keyframes harbor-dm-dot {
+  0%,
+  55%,
+  100% {
+    opacity: 0.35;
+    transform: translateY(0);
+  }
+  22% {
+    opacity: 1;
+    transform: translateY(-1.3px);
+  }
+}
+
+.harbor-dm-dot {
+  animation: harbor-dm-dot 2.2s ease-in-out infinite;
+}
+
+.harbor-dm-dot-2 {
+  animation-delay: 0.18s;
+}
+
+.harbor-dm-dot-3 {
+  animation-delay: 0.36s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .harbor-dm-halo,
+  .harbor-dm-dot {
+    animation: none;
+  }
+
+  .harbor-dm-dot {
+    opacity: 1;
+  }
 }
 
 @keyframes harbor-menu-in {
@@ -2568,6 +2632,45 @@ main[data-kids="on"]::-webkit-scrollbar-thumb:hover {
 .animate-popover-in {
   animation: popover-in 220ms var(--ease-out) backwards;
   transform-origin: top right;
+}
+
+@keyframes harbor-reaction-rise {
+  0% {
+    opacity: 0;
+    transform: translateY(0) scale(0.6);
+  }
+  12% {
+    opacity: 1;
+    transform: translateY(-24px) scale(1.12);
+  }
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-210px) scale(1);
+  }
+}
+
+@keyframes harbor-reaction-fade {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  12%,
+  75% {
+    opacity: 1;
+  }
+}
+
+.harbor-reaction-rise {
+  animation: harbor-reaction-rise 2800ms var(--ease-out) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .harbor-reaction-rise {
+    animation-name: harbor-reaction-fade;
+  }
 }
 
 @keyframes preview-in {
@@ -4500,6 +4603,17 @@ html[data-theme-card="crunch"][dir="rtl"] .harbor-profile-dropdown {
 .harbor-poster[data-loaded] .harbor-shimmer {
   display: none;
 }
+/* Active scrolling: a 300ms fade and an infinite shimmer cannot be perceived
+   while the content moves, but each fading image becomes a compositing layer and
+   each mounted card starts an animation. The first fast scroll of Home revealed
+   dozens at once and was the largest source of double-vsync frames, so pause both
+   for the duration of the gesture. They return as soon as scrolling settles. */
+html[data-scrolling] .harbor-poster-img {
+  transition: none;
+}
+html[data-scrolling] .harbor-shimmer::after {
+  animation: none;
+}
 /* Idle shimmer off-screen: the poster sets data-idle on its root rather than on the shimmer, so
    the visibility observer can toggle it without a React render. */
 .harbor-poster[data-idle] .harbor-shimmer::after {
@@ -4509,9 +4623,9 @@ html[data-theme-card="crunch"][dir="rtl"] .harbor-profile-dropdown {
   opacity: 1;
   transition: none;
 }
-.harbor-row-track[data-far] {
-  overflow-x: hidden;
-}
+/* Row tracks keep overflow-x: auto for their whole life. Toggling it while rows scroll in and
+   out of view made WebKit add a scrollbar mid-scroll, which crashes the macOS WebContent process
+   (null deref in ScrollAnimationMomentum::updateScrollExtents). */
 /* Discover mounts ~49 rows and shows one. Skipping the rest spares Blink their style, layout
    and paint until they are scrolled near; the auto keyword remembers each real height after
    its first pass, so the scrollbar settles instead of guessing forever. */
@@ -4520,6 +4634,13 @@ html[data-theme-card="crunch"][dir="rtl"] .harbor-profile-dropdown {
   contain-intrinsic-size: auto 280px;
   /* Paint containment must leave room for the outset arrows and card hovers. */
   overflow-clip-margin: 64px;
+}
+/* Keep `auto` when a row becomes near. Switching it to `visible` pulls the row's
+   style, layout and paint into the frame that is already mounting its cards; on
+   Discover's smooth-wheel session that showed as 14% missed frames, against 0.3%
+   with `auto`. */
+.harbor-row-shell[data-row-near] {
+  content-visibility: auto;
 }
 .harbor-preview-img {
   background-color: var(--color-raised);
@@ -7547,9 +7668,13 @@ button.hset-rail-me:hover,
 }
 .music-eq-bars i {
   width: 3px;
-  height: 30%;
+  height: 100%;
   border-radius: 1px;
   background: var(--color-accent);
+  /* Scale rather than height: a height keyframe invalidates layout and paint every frame, while a
+     transform stays on the compositor and keeps running while the main thread is busy. */
+  transform: scaleY(0.22);
+  transform-origin: bottom;
   animation: music-eq-bounce 900ms ease-in-out infinite;
 }
 .music-eq-bars i:nth-child(2) {
@@ -7564,16 +7689,16 @@ button.hset-rail-me:hover,
 @keyframes music-eq-bounce {
   0%,
   100% {
-    height: 22%;
+    transform: scaleY(0.22);
   }
   50% {
-    height: 92%;
+    transform: scaleY(0.92);
   }
 }
 @media (prefers-reduced-motion: reduce) {
   .music-eq-bars i {
     animation: none;
-    height: 55%;
+    transform: scaleY(0.55);
   }
 }
 

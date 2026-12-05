@@ -82,6 +82,11 @@ test("HDR shell mounts with the actual profile, auth and navigation contexts", (
     "./player/hooks/use-player-interaction-lock": { usePlayerInteractionBlocker: () => {} },
     "./player/drag-click-stage": { DragClickStage: () => null },
     "@/components/player/player-interaction-lock": { PlayerInteractionLockControls: () => null },
+    "@/components/player/ai-subtitles-long-video-prompt": { AiSubtitlesLongVideoPrompt: () => null },
+    "@/components/player/ai-subtitles-pill": { AiSubtitlesPill: () => null },
+    "@/components/player/subtitle-menu/ai-subtitles-store": {
+      publishAiSubtitlesHandle: () => () => {},
+    },
     "@/lib/hdr-overlay": { hdrOverlayEmitAction: (...args) => forwarded.push(args) },
     "./player/shell-layer": {
       ShellLayer: () => {
@@ -152,6 +157,13 @@ test("overlay subscribes before requesting props and cancels late listener regis
         "@/lib/hotkeys": { effectiveBinding: () => "ctrl+l" },
         "@/lib/player/mpv-forward": { createForwardingMpvBridge: () => ({}) },
         "./player/hooks/use-player-interaction-lock": { usePlayerInteractionBlocker() {} },
+        "@/components/player/ai-subtitles-long-video-prompt": {
+          AiSubtitlesLongVideoPrompt: () => null,
+        },
+        "@/components/player/ai-subtitles-pill": { AiSubtitlesPill: () => null },
+        "@/components/player/subtitle-menu/ai-subtitles-store": {
+          publishAiSubtitlesHandle: () => () => {},
+        },
         "@/lib/hdr-overlay": {
           onHdrStageProps: () =>
             new Promise((resolve) => {

@@ -1,5 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import {
+  activeScopedProfileId as currentHarborProfileId,
+  activeProfileIsPrimary,
+} from "@/lib/active-profile-id";
+import { getRefractKey, refractEnabled, syncRefractWatchlist } from "@/lib/refract/client";
+import {
   addToWatchlist as traktAdd,
   removeFromWatchlist as traktRemove,
 } from "@/lib/trakt/watchlist";
@@ -11,6 +16,7 @@ import {
 import { stremioIdToSimklTarget } from "@/lib/simkl/ids";
 import { isAuthenticated as simklConnected } from "@/lib/simkl/session";
 import { setItemWithRecovery, freeStorageSpace } from "@/lib/storage-recovery";
+import { durableSetItem, syncDurableStore } from "@/lib/durable-store";
 import {
   ANIME_CLOUD_ID,
   cloudWriteId,
@@ -132,6 +138,7 @@ function migrateLegacy(): void {
       const perKey = KEY_PREFIX + pid;
       if (!localStorage.getItem(perKey)) localStorage.setItem(perKey, legacy);
       localStorage.removeItem(LEGACY_KEY);
+      syncDurableStore();
     }
     const legacyAgg = localStorage.getItem(LEGACY_AGG_KEY);
     if (legacyAgg) {
@@ -245,7 +252,7 @@ function read(): Map<string, LocalEntry> {
 function write(map: Map<string, LocalEntry>) {
   if (isNuvioProviderActive()) {
     try {
-      localStorage.setItem(storeKey(), JSON.stringify(Array.from(map.values())));
+      durableSetItem(storeKey(), JSON.stringify(Array.from(map.values())));
     } catch {}
     for (const s of subs) s();
     return;
@@ -414,7 +421,7 @@ export function setLocalWatchlistAcknowledged(input: WatchlistInput, on: boolean
     if (input.imdbId) map.delete(input.imdbId);
   }
   const payload = JSON.stringify([...map.values()]);
-  localStorage.setItem(key, payload);
+  durableSetItem(key, payload);
   if (localStorage.getItem(key) !== payload) throw new Error("The watchlist was not saved.");
   memoryFallback = null;
   for (const listener of subs) listener();
@@ -450,6 +457,24 @@ export function removeFromWatchlistEntry(input: string | WatchlistInput): void {
   } else {
     void syncWithStremio(input, false);
   }
+}
+
+/** Capture the Refract account before Library removals perform async provider writes. */
+export function prepareRefractLibraryRemoval(input: WatchlistInput): () => void {
+  const key = getRefractKey();
+  if (!key || !refractEnabled() || !activeProfileIsPrimary()) return () => {};
+  const profile = currentHarborProfileId();
+  const isCurrent = () =>
+    getRefractKey() === key &&
+    refractEnabled() &&
+    activeProfileIsPrimary() &&
+    currentHarborProfileId() === profile;
+  return () => {
+    if (!isCurrent()) return;
+    void syncRefractWatchlist(key, input, false, () => {
+      if (!isCurrent()) throw new Error("The Refract account or profile changed.");
+    }).catch(() => {});
+  };
 }
 
 export function toggleWatchlist(input: string | WatchlistInput): boolean {
@@ -493,6 +518,20 @@ export function toggleWatchlist(input: string | WatchlistInput): boolean {
     void syncWithNuvio(input, !has);
   } else {
     void syncWithStremio(input, !has);
+  }
+  const refractKey = getRefractKey();
+  if (refractKey && refractEnabled() && activeProfileIsPrimary()) {
+    const profile = currentHarborProfileId();
+    const target = typeof input === "string" ? { id } : input;
+    void syncRefractWatchlist(refractKey, target, !has, () => {
+      if (
+        getRefractKey() !== refractKey ||
+        !refractEnabled() ||
+        !activeProfileIsPrimary() ||
+        currentHarborProfileId() !== profile
+      )
+        throw new Error("The Refract account or profile changed.");
+    }).catch(() => {});
   }
   return !has;
 }
