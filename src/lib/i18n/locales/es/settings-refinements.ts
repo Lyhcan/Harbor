@@ -832,6 +832,10 @@ const settingsRefinements: Record<string, string> = {
   "Speed pop-up position": "Posición del indicador de velocidad",
   "Show the playback speed when you change it with a shortcut or the speed menu.":
     "Muestra la velocidad de reproducción cuando la cambias con un atajo o el menú de velocidad.",
+  "Action pop-up": "Indicador de acciones",
+  "Action pop-up while watching": "Indicador de acciones durante la reproducción",
+  "Show on-screen confirmation cards for playback actions like seeking, play/pause, subtitles, aspect ratio, zoom, stats, and A-B loop.":
+    "Muestra tarjetas de confirmación en pantalla para acciones de reproducción como avanzar/retroceder, reproducir/pausar, subtítulos, relación de aspecto, zoom, estadísticas y bucle A-B.",
   "This remote isn't paired. Scan the QR code in Harbor's settings on your computer again.":
     "Este mando no está vinculado. Vuelve a escanear el código QR en los ajustes de Harbor en tu ordenador.",
   "Pair {name} with this Harbor?": "¿Vincular {name} con este Harbor?",

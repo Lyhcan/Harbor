@@ -811,6 +811,10 @@ const settingsRefinements: Record<string, string> = {
   "Speed pop-up position": "속도 팝업 위치",
   "Show the playback speed when you change it with a shortcut or the speed menu.":
     "단축키나 속도 메뉴로 재생 속도를 바꿀 때 표시합니다.",
+  "Action pop-up": "동작 팝업",
+  "Action pop-up while watching": "시청 중 동작 팝업",
+  "Show on-screen confirmation cards for playback actions like seeking, play/pause, subtitles, aspect ratio, zoom, stats, and A-B loop.":
+    "탐색, 재생/일시정지, 자막, 화면비, 확대/축소, 통계, A-B 반복 같은 재생 동작의 확인 카드를 화면에 표시합니다.",
   "This remote isn't paired. Scan the QR code in Harbor's settings on your computer again.":
     "이 리모컨은 페어링되지 않았습니다. 컴퓨터의 Harbor 설정에서 QR 코드를 다시 스캔하세요.",
   "Pair {name} with this Harbor?": "{name}을(를) 이 Harbor와 페어링할까요?",

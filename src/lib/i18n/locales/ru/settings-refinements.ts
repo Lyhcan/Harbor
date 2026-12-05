@@ -824,6 +824,10 @@ const settingsRefinements: Record<string, string> = {
   "Speed pop-up position": "Положение индикатора скорости",
   "Show the playback speed when you change it with a shortcut or the speed menu.":
     "Показывать скорость воспроизведения при её изменении сочетанием клавиш или в меню скорости.",
+  "Action pop-up": "Индикатор действий",
+  "Action pop-up while watching": "Индикатор действий при просмотре",
+  "Show on-screen confirmation cards for playback actions like seeking, play/pause, subtitles, aspect ratio, zoom, stats, and A-B loop.":
+    "Показывать экранные карточки подтверждения для действий воспроизведения: перемотки, паузы/воспроизведения, субтитров, соотношения сторон, масштаба, статистики и повтора A-B.",
   "This remote isn't paired. Scan the QR code in Harbor's settings on your computer again.":
     "Этот пульт не сопряжён. Снова отсканируйте QR-код в настройках Harbor на компьютере.",
   "Pair {name} with this Harbor?": "Сопрячь {name} с этим Harbor?",

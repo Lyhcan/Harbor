@@ -273,6 +273,7 @@ export type Settings = {
   playerSpeedWheel: boolean;
   playerSpeedHud: boolean;
   playerSpeedHudPosition: "center" | "top" | "top-left" | "top-right";
+  playerActionHud: boolean;
   customPlaybackSpeeds: number[];
   customSleepMinutes: number[];
   defaultPlaybackSpeed: number;

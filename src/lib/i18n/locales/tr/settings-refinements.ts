@@ -826,6 +826,10 @@ const settingsRefinements: Record<string, string> = {
   "Speed pop-up position": "Hız göstergesinin konumu",
   "Show the playback speed when you change it with a shortcut or the speed menu.":
     "Oynatma hızını kısayol veya hız menüsüyle değiştirdiğinizde gösterir.",
+  "Action pop-up": "Eylem göstergesi",
+  "Action pop-up while watching": "İzlerken eylem göstergesi",
+  "Show on-screen confirmation cards for playback actions like seeking, play/pause, subtitles, aspect ratio, zoom, stats, and A-B loop.":
+    "İleri/geri sarma, oynat/duraklat, altyazı, en-boy oranı, yakınlaştırma, istatistikler ve A-B döngüsü gibi oynatma eylemleri için ekranda onay kartları gösterir.",
   "This remote isn't paired. Scan the QR code in Harbor's settings on your computer again.":
     "Bu kumanda eşlenmemiş. Bilgisayarınızdaki Harbor ayarlarında QR kodunu yeniden tarayın.",
   "Pair {name} with this Harbor?": "{name} bu Harbor ile eşlensin mi?",

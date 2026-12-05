@@ -1104,6 +1104,7 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
   });
   const volumeHudEnabled = settings.playerVolumeHud;
   const speedHudEnabled = settings.playerSpeedHud;
+  const actionHudEnabled = settings.playerActionHud;
   const showVolumeFeedback = useCallback(
     (volume: number, muted: boolean) => {
       if (!volumeHudEnabled) return;
@@ -1157,6 +1158,7 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
 
   const showActionFeedback = useCallback(
     (feedback: ActionFeedback) => {
+      if (!actionHudEnabled) return;
       // One card at a time in the shared slot: an action replaces a volume card still on screen.
       if (volumeIndicatorTimerRef.current != null) {
         window.clearTimeout(volumeIndicatorTimerRef.current);
@@ -1170,8 +1172,11 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
       setSpeedIndicator((current) => (current.visible ? { ...current, visible: false } : current));
       osdFlash(feedback);
     },
-    [osdFlash],
+    [actionHudEnabled, osdFlash],
   );
+  useEffect(() => {
+    if (!actionHudEnabled) hideOsd();
+  }, [actionHudEnabled, hideOsd]);
   // The Anime4K badge already reports the mode, so the card only confirms a change while it is off.
   const flashAnime4k = (on: boolean) => {
     if (settings.playerAnime4kIndicator) return;

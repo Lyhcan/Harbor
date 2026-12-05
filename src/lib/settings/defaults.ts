@@ -189,6 +189,7 @@ export const DEFAULT: Settings = {
   playerSpeedWheel: true,
   playerSpeedHud: true,
   playerSpeedHudPosition: "top",
+  playerActionHud: true,
   customPlaybackSpeeds: [],
   customSleepMinutes: [],
   defaultPlaybackSpeed: 1,

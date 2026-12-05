@@ -822,6 +822,10 @@ const settingsRefinements: Record<string, string> = {
   "Speed pop-up position": "Speed pop-up position",
   "Show the playback speed when you change it with a shortcut or the speed menu.":
     "Show the playback speed when you change it with a shortcut or the speed menu.",
+  "Action pop-up": "Action pop-up",
+  "Action pop-up while watching": "Action pop-up while watching",
+  "Show on-screen confirmation cards for playback actions like seeking, play/pause, subtitles, aspect ratio, zoom, stats, and A-B loop.":
+    "Show on-screen confirmation cards for playback actions like seeking, play/pause, subtitles, aspect ratio, zoom, stats, and A-B loop.",
   "This remote isn't paired. Scan the QR code in Harbor's settings on your computer again.":
     "This remote isn't paired. Scan the QR code in Harbor's settings on your computer again.",
   "Pair {name} with this Harbor?": "Pair {name} with this Harbor?",

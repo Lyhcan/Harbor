@@ -822,6 +822,10 @@ const settingsRefinements: Record<string, string> = {
   "Speed pop-up position": "速度ポップアップの位置",
   "Show the playback speed when you change it with a shortcut or the speed menu.":
     "ショートカットや速度メニューで再生速度を変えたときに表示します。",
+  "Action pop-up": "操作ポップアップ",
+  "Action pop-up while watching": "視聴中の操作ポップアップ",
+  "Show on-screen confirmation cards for playback actions like seeking, play/pause, subtitles, aspect ratio, zoom, stats, and A-B loop.":
+    "シーク、再生/一時停止、字幕、アスペクト比、ズーム、統計、A-Bループなどの再生操作の確認カードを画面に表示します。",
   "This remote isn't paired. Scan the QR code in Harbor's settings on your computer again.":
     "このリモコンはペアリングされていません。パソコンの Harbor の設定にある QR コードをもう一度読み取ってください。",
   "Pair {name} with this Harbor?": "{name} をこの Harbor とペアリングしますか？",

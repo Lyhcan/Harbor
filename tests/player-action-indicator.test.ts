@@ -5,6 +5,9 @@ import * as React from "react";
 import * as jsxRuntime from "react/jsx-runtime";
 import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
+import "./_localstorage-stub.ts";
+import { DEFAULT } from "../src/lib/settings/defaults.ts";
+import { parseStoredSettings } from "../src/lib/settings/load.ts";
 import { hookHarness } from "./helpers/hook-harness.ts";
 
 function loadIndicator() {
@@ -82,4 +85,16 @@ test("a flash shows the card and the timer hides it again", () => {
   osd.flash({ icon: "stats", title: "Stats", value: "On" });
   osd.hide();
   assert.equal(h.render().state.visible, false, "a volume card can take the slot at once");
+});
+
+test("playerActionHud defaults to true and sanitizes non-boolean stored values", () => {
+  assert.equal(DEFAULT.playerActionHud, true);
+  assert.equal(parseStoredSettings(null).settings.playerActionHud, true);
+  assert.equal(parseStoredSettings('{"uiScale":1.2}').settings.playerActionHud, true);
+  assert.equal(parseStoredSettings('{"playerActionHud":false}').settings.playerActionHud, false);
+  assert.equal(parseStoredSettings('{"playerActionHud":true}').settings.playerActionHud, true);
+  for (const value of ["false", 0, null, {}, []]) {
+    const raw = JSON.stringify({ playerActionHud: value });
+    assert.equal(parseStoredSettings(raw).settings.playerActionHud, true, raw);
+  }
 });

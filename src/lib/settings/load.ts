@@ -508,6 +508,10 @@ export function parseStoredSettings(raw: string | null): {
         typeof parsed.playerSeparateCoverTaskbar === "boolean"
           ? parsed.playerSeparateCoverTaskbar
           : DEFAULT.playerSeparateCoverTaskbar,
+      playerActionHud:
+        typeof parsed.playerActionHud === "boolean"
+          ? parsed.playerActionHud
+          : DEFAULT.playerActionHud,
       fullscreenClockEnabled:
         typeof parsed.fullscreenClockEnabled === "boolean"
           ? parsed.fullscreenClockEnabled

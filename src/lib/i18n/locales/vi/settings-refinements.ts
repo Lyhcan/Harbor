@@ -816,6 +816,10 @@ const settingsRefinements: Record<string, string> = {
   "Speed pop-up position": "Vị trí bảng tốc độ",
   "Show the playback speed when you change it with a shortcut or the speed menu.":
     "Hiển thị tốc độ phát khi bạn thay đổi bằng phím tắt hoặc menu tốc độ.",
+  "Action pop-up": "Bảng thao tác",
+  "Action pop-up while watching": "Hiện thông báo thao tác khi xem",
+  "Show on-screen confirmation cards for playback actions like seeking, play/pause, subtitles, aspect ratio, zoom, stats, and A-B loop.":
+    "Hiển thị thẻ xác nhận trên màn hình cho các thao tác phát như tua, phát/tạm dừng, phụ đề, tỷ lệ khung hình, thu phóng, thống kê và lặp A-B.",
   "This remote isn't paired. Scan the QR code in Harbor's settings on your computer again.":
     "Điều khiển này chưa được ghép nối. Hãy quét lại mã QR trong phần cài đặt Harbor trên máy tính.",
   "Pair {name} with this Harbor?": "Ghép nối {name} với Harbor này?",

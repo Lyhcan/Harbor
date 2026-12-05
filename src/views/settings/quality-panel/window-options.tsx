@@ -7,6 +7,7 @@ import { Anchored } from "../player-panel/choice";
 import { FullscreenPreview } from "../fullscreen-preview";
 import { VolumeHudPreview } from "../player-panel/volume-hud-preview";
 import { SpeedHudPreview } from "../player-panel/speed-hud-preview";
+import { ActionHudPreview } from "../player-panel/action-hud-preview";
 
 export function PlayerWindowOptions() {
   const { settings, update } = useSettings();
@@ -110,6 +111,25 @@ export function PlayerWindowOptions() {
               />
             </SettingRow>
           )}
+        </SettingsWorkbench>
+      </Section>
+      <Section title={t("Action pop-up")}>
+        <SettingsWorkbench
+          compact
+          preview={
+            settings.playerActionHud ? (
+              <ActionHudPreview position={settings.playerVolumeHudPosition} />
+            ) : null
+          }
+        >
+          <ToggleRow
+            label={t("Action pop-up while watching")}
+            sub={t(
+              "Show on-screen confirmation cards for playback actions like seeking, play/pause, subtitles, aspect ratio, zoom, stats, and A-B loop.",
+            )}
+            value={settings.playerActionHud}
+            onChange={(v) => update({ playerActionHud: v })}
+          />
         </SettingsWorkbench>
       </Section>
     </>

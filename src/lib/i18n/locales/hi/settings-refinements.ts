@@ -795,6 +795,10 @@ const settingsRefinements: Record<string, string> = {
   "Speed pop-up position": "स्पीड पॉप-अप की स्थिति",
   "Show the playback speed when you change it with a shortcut or the speed menu.":
     "शॉर्टकट या स्पीड मेन्यू से प्लेबैक स्पीड बदलने पर उसे दिखाएँ।",
+  "Action pop-up": "एक्शन पॉप-अप",
+  "Action pop-up while watching": "देखते समय एक्शन पॉप-अप",
+  "Show on-screen confirmation cards for playback actions like seeking, play/pause, subtitles, aspect ratio, zoom, stats, and A-B loop.":
+    "सीक, प्ले/पॉज़, सबटाइटल, आस्पेक्ट रेशियो, ज़ूम, स्टैट्स और A-B लूप जैसी प्लेबैक क्रियाओं के लिए स्क्रीन पर पुष्टि कार्ड दिखाएँ।",
   "This remote isn't paired. Scan the QR code in Harbor's settings on your computer again.":
     "यह रिमोट पेयर नहीं है। अपने कंप्यूटर पर Harbor की सेटिंग्स में QR कोड फिर से स्कैन करें।",
   "Pair {name} with this Harbor?": "{name} को इस Harbor के साथ पेयर करें?",
