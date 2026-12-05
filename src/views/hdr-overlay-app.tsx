@@ -276,6 +276,7 @@ function HdrOverlayChrome() {
         metaId={src.meta.id}
         onMenuOpenChange={(open) => act("hdr-stage://menu-open", { open })}
         onBack={() => act("hdr-stage://back")}
+        onSelectSecondary={(id) => bridgeRef.current?.setSecondarySubtitleTrack(id)}
         onPlayPause={() => act("hdr-stage://play-pause")}
         onSeek={(sec) => act("hdr-stage://seek", { sec })}
         onSeekStep={(delta) => act("hdr-stage://seek-step", { delta })}

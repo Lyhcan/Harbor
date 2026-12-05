@@ -73,7 +73,7 @@ export function SubtitleMenu(props: Props) {
     );
     offs.push(
       listen<{ id: string | null }>("modal://subtitle/secondary", (e) => {
-        setSecondarySub(e.payload.id);
+        (propsRef.current.onSelectSecondary ?? setSecondarySub)(e.payload.id);
       }),
     );
     offs.push(

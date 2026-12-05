@@ -42,6 +42,7 @@ export type TransportStremioProps = {
   onVolume: (v: number) => void;
   onAudio: (id: string) => void;
   onSubtitle: (id: string | null) => void;
+  onSelectSecondary?: (id: string | null) => void;
   onSubDelay: (sec: number) => void;
   onAudioDelay: (sec: number) => void;
   onEnterSync?: () => void;
@@ -108,6 +109,7 @@ export function TransportStremio(p: TransportStremioProps) {
     onVolume,
     onAudio,
     onSubtitle,
+    onSelectSecondary,
     onSubDelay,
     onAudioDelay,
     onEnterSync,
@@ -281,6 +283,7 @@ export function TransportStremio(p: TransportStremioProps) {
     onVolume,
     onAudio,
     onSubtitle,
+    onSelectSecondary,
     onSubDelay,
     onAudioDelay,
     onEnterSync,

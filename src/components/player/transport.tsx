@@ -54,6 +54,7 @@ export function Transport({
   onVolume,
   onAudio,
   onSubtitle,
+  onSelectSecondary,
   onSubDelay,
   onAudioDelay,
   onEnterSync,
@@ -120,6 +121,7 @@ export function Transport({
   onVolume: (v: number) => void;
   onAudio: (id: string) => void;
   onSubtitle: (id: string | null) => void;
+  onSelectSecondary?: (id: string | null) => void;
   onSubDelay: (sec: number) => void;
   onAudioDelay: (sec: number) => void;
   onEnterSync?: () => void;
@@ -279,6 +281,7 @@ export function Transport({
         onVolume={onVolume}
         onAudio={onAudio}
         onSubtitle={onSubtitle}
+        onSelectSecondary={onSelectSecondary}
         onSubDelay={onSubDelay}
         onAudioDelay={onAudioDelay}
         onEnterSync={onEnterSync}
@@ -432,6 +435,7 @@ export function Transport({
     onVolume,
     onAudio,
     onSubtitle,
+    onSelectSecondary,
     onSubDelay,
     onAudioDelay,
     onEnterSync,

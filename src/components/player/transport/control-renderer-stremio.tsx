@@ -143,6 +143,7 @@ export type StremioRenderCtx = {
   onVolume: (v: number) => void;
   onAudio: (id: string) => void;
   onSubtitle: (id: string | null) => void;
+  onSelectSecondary?: (id: string | null) => void;
   onSubDelay: (sec: number) => void;
   onAudioDelay: (sec: number) => void;
   onEnterSync?: () => void;
@@ -505,6 +506,7 @@ export function RenderedStremioControl({
           selectedId={ctx.snap.subtitleTracks.find((t) => t.selected)?.id ?? null}
           delaySec={ctx.snap.subDelaySec}
           onSelect={ctx.onSubtitle}
+          onSelectSecondary={ctx.onSelectSecondary}
           onDelay={ctx.onSubDelay}
           onEnterSync={ctx.onEnterSync}
           onAddSubtitle={ctx.onAddSubtitle}

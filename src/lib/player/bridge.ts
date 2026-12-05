@@ -61,6 +61,7 @@ export type PlayerStatus = "idle" | "loading" | "ready" | "playing" | "paused" |
 export type PlayerSeekPrecision = "exact" | "keyframes";
 
 export type PlayerSnapshot = {
+  mediaRevision?: number;
   status: PlayerStatus;
   positionSec: number;
   durationSec: number;

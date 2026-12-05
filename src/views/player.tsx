@@ -147,6 +147,7 @@ import { useKeyboardNavigation } from "@/lib/keyboard-navigation";
 import { clearOverlayDismiss, dismissedJustNow } from "@/lib/player/overlay-dismiss";
 import { subtitleStreamKey } from "@/lib/subtitles/subtitle-memory";
 import { SUBTITLE_FPS_TRANSITION_FAILED_EVENT } from "@/lib/player/subtitle-fps";
+import { setSecondarySub } from "@/lib/player/secondary-sub";
 import { PlayerInteractionLockControls } from "@/components/player/player-interaction-lock";
 import { usePlayerInteractionLock } from "./player/hooks/use-player-interaction-lock";
 import { isNextAired } from "@/lib/cw-resurface";
@@ -2179,7 +2180,7 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
           seekStep,
           rememberSub: rememberSubChoice,
           setSubtitleTrack: (id) => bridgeRef.current?.setSubtitleTrack(id),
-          setSecondarySubtitleTrack: (id) => bridgeRef.current?.setSecondarySubtitleTrack(id),
+          setSecondarySubtitleTrack: (id) => setSecondarySub(id),
           addSubtitle: (url, lang, title, select, metadata) =>
             bridgeRef.current?.addSubtitle(url, lang, title, select, metadata) ??
             Promise.resolve(false),

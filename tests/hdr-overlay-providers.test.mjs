@@ -205,3 +205,71 @@ test("native handoff is hidden, correlated and uses physical client bounds", () 
     "retry must restart a failed renderer, not show it again",
   );
 });
+
+test("HDR overlay forwards onSelectSecondary through forwarding bridge and player routes it via setSecondarySub", () => {
+  const forwardedSecondary = [];
+  const passthrough = ({ children }) => children;
+  const payload = {
+    stageId: "test-stage",
+    shellId: "default",
+    engine: "mpv",
+    visible: true,
+    fullscreen: false,
+    resolvedImdbId: null,
+    tmdbKey: null,
+    canChangeEpisode: false,
+    hasPrevEp: false,
+    hasNextEp: false,
+    pipMode: false,
+    screenLockEnabled: false,
+    screenLocked: false,
+    screenLockControlsVisible: false,
+    hotkeys: {},
+    snap: { subtitleTracks: [] },
+    src: { url: "fixture.mkv", meta: { id: "tt1", name: "Test" } },
+  };
+  let capturedOnSelectSecondary;
+  const app = load("src/views/hdr-overlay-app.tsx", {
+    react: {
+      ...React,
+      useState: (initial) => React.useState(initial === null ? payload : initial),
+    },
+    "@/lib/auth": { AuthProvider: passthrough },
+    "@/lib/profiles": { CompanionProfilesProvider: passthrough },
+    "@/lib/settings": { SettingsProvider: passthrough },
+    "@/lib/view": { PlayerNavigationProvider: passthrough },
+    "@/lib/hotkeys": { effectiveBinding: () => "ctrl+l" },
+    "@/lib/player/mpv-forward": {
+      createForwardingMpvBridge: () => ({
+        setSecondarySubtitleTrack: (id) => forwardedSecondary.push(id),
+      }),
+    },
+    "./player/hooks/use-player-interaction-lock": { usePlayerInteractionBlocker: () => {} },
+    "./player/drag-click-stage": { DragClickStage: () => null },
+    "@/components/player/player-interaction-lock": { PlayerInteractionLockControls: () => null },
+    "@/components/player/ai-subtitles-long-video-prompt": { AiSubtitlesLongVideoPrompt: () => null },
+    "@/components/player/ai-subtitles-pill": { AiSubtitlesPill: () => null },
+    "@/components/player/subtitle-menu/ai-subtitles-store": {
+      publishAiSubtitlesHandle: () => () => {},
+    },
+    "@/lib/hdr-overlay": { hdrOverlayEmitAction: () => {} },
+    "./player/shell-layer": {
+      ShellLayer: (props) => {
+        capturedOnSelectSecondary = props.onSelectSecondary;
+        return React.createElement("span", null, "ok");
+      },
+    },
+  });
+  renderToString(React.createElement(app.HdrOverlayApp));
+  assert.equal(typeof capturedOnSelectSecondary, "function");
+  capturedOnSelectSecondary("2");
+  capturedOnSelectSecondary(null);
+  assert.deepEqual(forwardedSecondary, ["2", null]);
+
+  const playerSource = read("src/views/player.tsx");
+  assert.match(
+    playerSource,
+    /setSecondarySubtitleTrack:\s*\(id\)\s*=>\s*setSecondarySub\(id\)/,
+    "main player HdrStageBridge handler must route through setSecondarySub",
+  );
+});

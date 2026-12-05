@@ -376,3 +376,98 @@ test("a failed FPS reset blocks the native subtitle switch and allows a retry", 
   await flushBridge();
   assert.deepEqual(h.picks(), [2]);
 });
+
+test("setSecondarySubtitleTrack immediately updates snapshot secondary flag and rolls back safely on rapid failure", async () => {
+  const h = mpvBridgeHarness();
+  await h.bridge.load({ url: "fixture.mkv" });
+  h.emit("track-list", [
+    { type: "sub", id: 1, lang: "en", selected: true },
+    { type: "sub", id: 2, lang: "ar", selected: false },
+    { type: "sub", id: 3, lang: "es", selected: false },
+  ]);
+
+  h.bridge.setSecondarySubtitleTrack("2");
+  await flushBridge();
+  assert.equal(h.snapshot().subtitleTracks.find((t) => t.id === "2")?.secondary, true);
+  assert.equal(h.snapshot().subtitleTracks.find((t) => t.id === "1")?.secondary, false);
+
+  h.bridge.setSecondarySubtitleTrack(null);
+  await flushBridge();
+  assert.equal(
+    h.snapshot().subtitleTracks.some((t) => t.secondary),
+    false,
+  );
+
+  // Rapidly queue "2" (succeeds) then "3" (fails): "3" must roll back secondarySid to "2", not null.
+  const gate = deferred();
+  h.resetWith(() => gate.promise);
+  h.bridge.setSecondarySubtitleTrack("2");
+  h.bridge.setSecondarySubtitleTrack("3");
+  h.writeWith(async (name, value) => {
+    if (name === "secondary-sid" && value === 3) throw new Error("fixture rejection");
+  });
+  gate.resolve();
+  await flushBridge();
+
+  assert.equal(h.snapshot().subtitleTracks.find((t) => t.id === "2")?.secondary, true);
+  assert.deepEqual(h.errors, ["selection-failed"]);
+  // Verify internal secondarySid was preserved as "2" when a track-list without main-selection arrives.
+  h.emit("track-list", [
+    { type: "sub", id: 1, lang: "en", selected: true },
+    { type: "sub", id: 2, lang: "ar", selected: true },
+    { type: "sub", id: 3, lang: "es", selected: false },
+  ]);
+  assert.equal(h.snapshot().subtitleTracks.find((t) => t.id === "2")?.secondary, true);
+  assert.equal(h.snapshot().subtitleTracks.find((t) => t.id === "2")?.selected, false);
+});
+
+test("promoting a secondary subtitle to primary clears its secondary flag immediately", async () => {
+  const h = mpvBridgeHarness();
+  await h.bridge.load({ url: "fixture.mkv" });
+  h.emit("track-list", tracks);
+
+  h.bridge.setSecondarySubtitleTrack("2");
+  await flushBridge();
+  assert.equal(h.snapshot().subtitleTracks.find((t) => t.id === "2")?.secondary, true);
+
+  h.bridge.setSubtitleTrack("2");
+  await flushBridge();
+  const promoted = h.snapshot().subtitleTracks.find((t) => t.id === "2");
+  assert.equal(promoted?.selected, true);
+  assert.equal(promoted?.secondary, false);
+
+  // Subsequent track-list without main-selection must not treat "2" as secondary again.
+  h.emit("track-list", [
+    { type: "sub", id: 1, lang: "en", selected: false },
+    { type: "sub", id: 2, lang: "ar", selected: true },
+  ]);
+  const updated = h.snapshot().subtitleTracks.find((t) => t.id === "2");
+  assert.equal(updated?.selected, true);
+  assert.equal(updated?.secondary, false);
+});
+
+test("mediaRevision increments on same-URL reload and stays unchanged on reloadSubtitleTrack", async () => {
+  const h = mpvBridgeHarness();
+  await h.bridge.load({ url: "fixture.mkv" });
+  const initialRevision = h.snapshot().mediaRevision;
+  assert.equal(typeof initialRevision, "number");
+
+  h.emit("track-list", [
+    {
+      type: "sub",
+      id: 2,
+      lang: "en",
+      external: true,
+      "external-filename": "C:/subs/ai.srt",
+      selected: false,
+    },
+  ]);
+  const reloaded = await h.bridge.reloadSubtitleTrack?.("C:/subs/ai.srt", "2", {
+    title: "AI updated",
+  });
+  assert.equal(reloaded, true);
+  assert.equal(h.snapshot().mediaRevision, initialRevision);
+
+  await h.bridge.load({ url: "fixture.mkv" });
+  assert.equal(h.snapshot().mediaRevision, (initialRevision ?? 0) + 1);
+});

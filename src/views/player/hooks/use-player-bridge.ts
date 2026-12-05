@@ -29,6 +29,7 @@ import { pickBridge } from "../player-utils";
 
 function snapChangedIgnoringClock(a: PlayerSnapshot, b: PlayerSnapshot): boolean {
   return (
+    a.mediaRevision !== b.mediaRevision ||
     a.status !== b.status ||
     a.buffering !== b.buffering ||
     a.firstFrameReady !== b.firstFrameReady ||

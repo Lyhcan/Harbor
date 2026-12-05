@@ -27,6 +27,7 @@ export const ShellLayer = memo(function ShellLayer({
   onSeek,
   onSeekStep,
   rememberSubChoice,
+  onSelectSecondary,
   onEnterSync,
   cropMode,
   onCropMode,
@@ -87,6 +88,7 @@ export const ShellLayer = memo(function ShellLayer({
   onSeek: (sec: number) => void;
   onSeekStep: (delta: number) => void;
   rememberSubChoice: (t: SubChoiceInput | null | undefined) => void;
+  onSelectSecondary?: (id: string | null) => void;
   onEnterSync?: () => void;
   cropMode?: string;
   onCropMode?: (id: string) => void;
@@ -177,6 +179,7 @@ export const ShellLayer = memo(function ShellLayer({
         bridgeRef.current?.setSubtitleTrack(id);
         rememberSubChoice(snapRef.current.subtitleTracks.find((x) => x.id === id));
       }}
+      onSelectSecondary={onSelectSecondary}
       onSubDelay={(s) => {
         bridgeRef.current?.setSubDelay(s);
         writePlayerPrefs(metaId, { subDelaySec: s });

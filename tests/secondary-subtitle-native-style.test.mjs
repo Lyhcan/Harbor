@@ -140,7 +140,13 @@ function hookHarness() {
         }
       },
     },
-    "@/lib/player/secondary-sub": { resetSecondarySub() {}, useSecondarySubChoice: () => "auto" },
+    "@/lib/player/secondary-sub": {
+      clearSecondarySubChoice() {},
+      resetSecondarySub() {
+        return false;
+      },
+      useSecondarySubState: () => ({ choice: "auto", revision: 0 }),
+    },
     "@/lib/player/sub-format": formats,
     "@/lib/subtitles/language": { pickBestTrack },
     "@/lib/player/subs-hidden": { useSubsHidden: () => false },

@@ -1037,6 +1037,7 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
       const reason = String((raw as { reason?: unknown }).reason ?? "");
       snap = mpvFailureSnapshot(snap, reason);
       mediaRevision += 1;
+      snap.mediaRevision = mediaRevision;
       invalidateSubtitleSelections();
       cancelPendingTranslations();
       clearPreparedSubtitles();
@@ -1339,6 +1340,7 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
       loadedMediaHeaders = src.headers;
       selectInitialTracks = src.selectInitialTracks;
       mediaRevision += 1;
+      snap.mediaRevision = mediaRevision;
       invalidateSubtitleSelections();
       cancelPendingTranslations();
       svpFilterFailed = false;
@@ -1582,16 +1584,25 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
           name: "sid",
         });
         if (requestMediaRevision !== mediaRevision) return;
-        confirmPrimarySubtitleVisibility(
+        const primarySid =
           selectedSid === false ||
-            selectedSid === "no" ||
-            selectedSid === "" ||
-            selectedSid == null,
-        );
-        snap.subtitleTracks = snap.subtitleTracks.map((track) => ({
-          ...track,
-          selected: track.id === String(selectedSid),
-        }));
+          selectedSid === "no" ||
+          selectedSid === "" ||
+          selectedSid == null
+            ? null
+            : String(selectedSid);
+        confirmPrimarySubtitleVisibility(primarySid == null);
+        if (primarySid != null && secondarySid === primarySid) {
+          secondarySid = null;
+        }
+        snap.subtitleTracks = snap.subtitleTracks.map((track) => {
+          const isPrimary = primarySid != null && track.id === primarySid;
+          return {
+            ...track,
+            selected: isPrimary,
+            secondary: isPrimary ? false : track.secondary,
+          };
+        });
         emit();
       })
         .catch((error) => {
@@ -1607,11 +1618,10 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
     setSecondarySubtitleTrack(id) {
       clearSubReloadHold(false);
       const requestMediaRevision = mediaRevision;
-      const previousSecondarySid = secondarySid;
       const request = secondarySubtitleSelection.begin(
         requestMediaRevision,
         id ?? "__harbor-secondary-subtitles-off__",
-        previousSecondarySid,
+        secondarySid,
       );
       snap.secondarySubText = "";
       emit();
@@ -1619,6 +1629,7 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
         if (requestMediaRevision !== mediaRevision) return;
         await resetSubtitleFpsBeforeMpvTransition();
         if (requestMediaRevision !== mediaRevision) return;
+        const previousSecondarySid = secondarySid;
         secondarySid = id;
         try {
           await invoke("mpv_set_property", {
@@ -1626,11 +1637,17 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
             value: id == null ? "no" : Number(id) || id,
           });
         } catch (error) {
-          if (secondarySubtitleSelection.isCurrent(request, mediaRevision)) {
+          if (requestMediaRevision === mediaRevision) {
             secondarySid = previousSecondarySid;
           }
           throw error;
         }
+        if (requestMediaRevision !== mediaRevision) return;
+        snap.subtitleTracks = snap.subtitleTracks.map((track) => ({
+          ...track,
+          secondary: id != null && track.id === id,
+        }));
+        emit();
       }).catch((error) => {
         if (secondarySubtitleSelection.isCurrent(request, mediaRevision)) {
           console.warn(
@@ -1839,6 +1856,7 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
       stopGeometryTracking?.();
       stopGeometryTracking = null;
       mediaRevision += 1;
+      snap.mediaRevision = mediaRevision;
       invalidateSubtitleSelections();
       cancelPendingTranslations();
       clearPreparedSubtitles();
