@@ -18,12 +18,12 @@ function BpGamepadWake({ onWake }: { onWake: () => void }) {
   const { settings } = useSettings();
   const wakeRef = useRef(onWake);
   wakeRef.current = onWake;
-  const dz = Math.max(0.05, settings.controllerDeadzone);
+  const dz = Math.max(0.12, settings.controllerDeadzone);
 
   useEffect(() => {
     const pressed = Object.values(live.buttons).some(Boolean);
     // Stick drift streams axis updates forever, so it must not hold off the saver.
-    const moved = Object.values(live.axes).some((v) => Math.abs(v) >= dz);
+    const moved = Object.values(live.axes).some((v) => Math.abs(v) > dz);
     if (pressed || moved) wakeRef.current();
   }, [live, dz]);
 

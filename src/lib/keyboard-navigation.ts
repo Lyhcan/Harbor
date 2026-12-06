@@ -3,6 +3,8 @@ import { isBindingCapture, shouldHandleGlobalKeyboardEvent } from "@/lib/hotkeys
 import { SFX } from "@/lib/sfx";
 import { isModalOverlayOpen, modalOverlayClose } from "@/lib/modal-overlay";
 import { stableCardNavigationRect } from "@/lib/poster-backdrop-expansion";
+import { isBigPictureActive, resetBigPictureToHome } from "@/lib/big-picture";
+import { runBpBack } from "@/views/big-picture/bp-back";
 import { navOwnsFocus } from "./keyboard-navigation/geometry";
 
 export type Dir = "up" | "down" | "left" | "right";
@@ -1633,6 +1635,41 @@ export function dispatchTvNav(
   }
   if (typeof window !== "undefined") {
     window.dispatchEvent(new Event("harbor:user-activity"));
+  }
+
+  if (isBigPictureActive()) {
+    hoveredEl = null;
+    if (action === "home") {
+      if (!repeat) resetBigPictureToHome();
+      return;
+    }
+    if (action === "select") {
+      const init = { key: "Enter", code: "Enter", bubbles: true, cancelable: true, repeat };
+      window.dispatchEvent(new KeyboardEvent("keydown", init));
+      window.dispatchEvent(
+        new KeyboardEvent("keyup", { key: "Enter", code: "Enter", bubbles: true, cancelable: true }),
+      );
+      return;
+    }
+    if (action === "back") {
+      const event = new KeyboardEvent("keydown", {
+        key: "Escape",
+        code: "Escape",
+        bubbles: true,
+        cancelable: true,
+        repeat,
+      });
+      window.dispatchEvent(event);
+      if (!event.defaultPrevented && !repeat) runBpBack();
+      return;
+    }
+    const key = TV_NAV_KEY[action];
+    if (key) {
+      window.dispatchEvent(
+        new KeyboardEvent("keydown", { key, code: key, bubbles: true, cancelable: true, repeat }),
+      );
+    }
+    return;
   }
 
   if (action === "home") {

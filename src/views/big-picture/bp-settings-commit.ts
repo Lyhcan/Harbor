@@ -136,7 +136,7 @@ export function useBpSettingsWriter(): BpSettingsWriter {
         return;
       }
       if (id === "controller") {
-        update({ tvNavigation: on });
+        update({ controllerSupportEnabled: on });
         return;
       }
       if (id === "autoStart") update({ bigPictureAutoStart: on });

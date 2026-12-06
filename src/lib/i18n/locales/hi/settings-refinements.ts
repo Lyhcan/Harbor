@@ -903,6 +903,24 @@ const settingsRefinements: Record<string, string> = {
   "Discard message": "संदेश हटाएँ",
   "This message may already have been delivered. Sending it again can post it twice.":
     "यह संदेश शायद पहले ही पहुँच चुका है। इसे फिर से भेजने पर यह दो बार पोस्ट हो सकता है।",
+  "Left stick": "बायां स्टिक",
+  "What the left stick does while browsing on desktop. In Big Picture it always moves focus when set to Scroll.":
+    "डेस्कटॉप पर ब्राउज़ करते समय बायां स्टिक क्या करता है। Big Picture में स्क्रॉल पर सेट होने पर यह हमेशा फ़ोकस को घुमाता है।",
+  "Right stick": "दायां स्टिक",
+  "What the right stick does while browsing on desktop.":
+    "डेस्कटॉप पर ब्राउज़ करते समय दायां स्टिक क्या करता है।",
+  Scroll: "स्क्रॉल",
+  Cursor: "कर्सर",
+  "Scroll speed": "स्क्रॉल गति",
+  "Maximum speed when scrolling pages with an analog stick.":
+    "एनालॉग स्टिक से पेज स्क्रॉल करते समय अधिकतम गति।",
+  "Scroll curve": "स्क्रॉल वक्र",
+  "How progressive stick scrolling feels. 1.0× is linear; higher values give finer control near the center.":
+    "स्टिक स्क्रॉलिंग कितनी क्रमिक लगती है। 1.0× रैखिक है; अधिक मान केंद्र के पास सूक्ष्म नियंत्रण देते हैं।",
+  "Cursor speed": "कर्सर गति",
+  "How fast the controller cursor moves across the screen.":
+    "कंट्रोलर कर्सर स्क्रीन पर कितनी तेज़ी से चलता है।",
+  "{n} px/s": "{n} px/s",
 };
 
 export default settingsRefinements;

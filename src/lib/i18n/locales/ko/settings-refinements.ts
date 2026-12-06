@@ -918,6 +918,24 @@ const settingsRefinements: Record<string, string> = {
   "Discard message": "메시지 삭제",
   "This message may already have been delivered. Sending it again can post it twice.":
     "이 메시지는 이미 전달되었을 수 있습니다. 다시 보내면 두 번 게시될 수 있습니다.",
+  "Left stick": "왼쪽 스틱",
+  "What the left stick does while browsing on desktop. In Big Picture it always moves focus when set to Scroll.":
+    "데스크톱에서 탐색할 때 왼쪽 스틱의 동작입니다. Big Picture에서는 스크롤로 설정되어 있어도 항상 포커스를 이동합니다.",
+  "Right stick": "오른쪽 스틱",
+  "What the right stick does while browsing on desktop.":
+    "데스크톱에서 탐색할 때 오른쪽 스틱의 동작입니다.",
+  Scroll: "스크롤",
+  Cursor: "커서",
+  "Scroll speed": "스크롤 속도",
+  "Maximum speed when scrolling pages with an analog stick.":
+    "아날로그 스틱으로 페이지를 스크롤할 때의 최대 속도입니다.",
+  "Scroll curve": "스크롤 곡선",
+  "How progressive stick scrolling feels. 1.0× is linear; higher values give finer control near the center.":
+    "스틱 스크롤의 점진적 반응입니다. 1.0×는 선형이며, 값이 높을수록 중앙 부근에서 더 정밀하게 제어할 수 있습니다.",
+  "Cursor speed": "커서 속도",
+  "How fast the controller cursor moves across the screen.":
+    "컨트롤러 커서가 화면에서 움직이는 속도입니다.",
+  "{n} px/s": "{n} px/s",
 };
 
 export default settingsRefinements;

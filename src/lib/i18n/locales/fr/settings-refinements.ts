@@ -946,6 +946,24 @@ const settingsRefinements: Record<string, string> = {
   "Discard message": "Supprimer le message",
   "This message may already have been delivered. Sending it again can post it twice.":
     "Ce message a peut-être déjà été distribué. Le renvoyer peut le publier deux fois.",
+  "Left stick": "Stick gauche",
+  "What the left stick does while browsing on desktop. In Big Picture it always moves focus when set to Scroll.":
+    "Ce que fait le stick gauche lors de la navigation sur le bureau. En mode Big Picture, il déplace toujours le focus lorsqu'il est réglé sur Défilement.",
+  "Right stick": "Stick droit",
+  "What the right stick does while browsing on desktop.":
+    "Ce que fait le stick droit lors de la navigation sur le bureau.",
+  Scroll: "Défilement",
+  Cursor: "Curseur",
+  "Scroll speed": "Vitesse de défilement",
+  "Maximum speed when scrolling pages with an analog stick.":
+    "Vitesse maximale lors du défilement des pages avec un stick analogique.",
+  "Scroll curve": "Courbe de défilement",
+  "How progressive stick scrolling feels. 1.0× is linear; higher values give finer control near the center.":
+    "Progressivité du défilement au stick. 1.0× est linéaire ; des valeurs plus élevées offrent un contrôle plus fin près du centre.",
+  "Cursor speed": "Vitesse du curseur",
+  "How fast the controller cursor moves across the screen.":
+    "Vitesse de déplacement du curseur de la manette à l'écran.",
+  "{n} px/s": "{n} px/s",
 };
 
 export default settingsRefinements;

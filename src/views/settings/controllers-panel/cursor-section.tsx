@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, RotateCcw, Upload } from "../icons";
 import { GamepadCursor } from "@/components/gamepad-cursor";
-import { fillStyle } from "@/components/slider";
+import { fillStyle, SliderReset } from "@/components/slider";
+import { DEFAULT } from "@/lib/settings/defaults";
+import {
+  CONTROLLER_CURSOR_SPEED_MAX,
+  CONTROLLER_CURSOR_SPEED_MIN,
+} from "@/lib/gamepad/sticks";
 import {
   CONTROLLER_CURSOR_PRESETS,
   CONTROLLER_CURSOR_SIZE_MAX,
@@ -209,6 +214,40 @@ export function CursorSection() {
                   {t("Reset size")}
                 </SButton>
               )}
+            </div>
+          </SettingRow>
+
+          <SettingRow
+            wide
+            label={t("Cursor speed")}
+            desc={t("How fast the controller cursor moves across the screen.")}
+          >
+            <div className="flex h-11 w-full max-w-[520px] items-center gap-4">
+              <input
+                type="range"
+                aria-label={t("Cursor speed")}
+                min={CONTROLLER_CURSOR_SPEED_MIN}
+                max={CONTROLLER_CURSOR_SPEED_MAX}
+                step={50}
+                value={settings.controllerCursorSpeed}
+                onChange={(e) =>
+                  update({ controllerCursorSpeed: parseInt(e.target.value, 10) })
+                }
+                className="harbor-slider min-w-0 flex-1"
+                style={fillStyle(
+                  settings.controllerCursorSpeed,
+                  CONTROLLER_CURSOR_SPEED_MIN,
+                  CONTROLLER_CURSOR_SPEED_MAX,
+                  50,
+                )}
+              />
+              <span className="w-[78px] shrink-0 text-end text-[15.5px] font-medium tabular-nums text-ink">
+                {t("{n} px/s", { n: settings.controllerCursorSpeed })}
+              </span>
+              <SliderReset
+                show={settings.controllerCursorSpeed !== DEFAULT.controllerCursorSpeed}
+                onReset={() => update({ controllerCursorSpeed: DEFAULT.controllerCursorSpeed })}
+              />
             </div>
           </SettingRow>
 

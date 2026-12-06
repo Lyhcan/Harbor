@@ -937,6 +937,24 @@ const settingsRefinements: Record<string, string> = {
   "Discard message": "Mesajı at",
   "This message may already have been delivered. Sending it again can post it twice.":
     "Bu mesaj zaten iletilmiş olabilir. Yeniden göndermek mesajın iki kez paylaşılmasına neden olabilir.",
+  "Left stick": "Sol çubuk",
+  "What the left stick does while browsing on desktop. In Big Picture it always moves focus when set to Scroll.":
+    "Masaüstünde gezinirken sol çubuğun ne yapacağını belirler. Big Picture'da Kaydır seçiliyken her zaman odağı taşır.",
+  "Right stick": "Sağ çubuk",
+  "What the right stick does while browsing on desktop.":
+    "Masaüstünde gezinirken sağ çubuğun ne yapacağını belirler.",
+  Scroll: "Kaydır",
+  Cursor: "İmleç",
+  "Scroll speed": "Kaydırma hızı",
+  "Maximum speed when scrolling pages with an analog stick.":
+    "Analog çubukla sayfaları kaydırırken maksimum hız.",
+  "Scroll curve": "Kaydırma eğrisi",
+  "How progressive stick scrolling feels. 1.0× is linear; higher values give finer control near the center.":
+    "Çubukla kaydırmanın kademeli tepkisi. 1.0× doğrusaldır; daha yüksek değerler merkeze yakın daha hassas kontrol sağlar.",
+  "Cursor speed": "İmleç hızı",
+  "How fast the controller cursor moves across the screen.":
+    "Oyun kumandası imlecinin ekranda ne kadar hızlı hareket edeceği.",
+  "{n} px/s": "{n} px/sn",
 };
 
 export default settingsRefinements;

@@ -277,6 +277,7 @@ export function BpPlayerShell({
         ref={rootRef}
         data-bp-root
         data-bp-player-surface
+        data-bp-player-chrome={phase}
         role="application"
         aria-label={t("Player controls")}
         className="pointer-events-none fixed inset-0 z-[910] text-ink"

@@ -941,6 +941,24 @@ const settingsRefinements: Record<string, string> = {
     "لم يتمكن Harbor من العثور على ملف هذه الحلقة في هذا المصدر. اختر مصدرًا آخر.",
   "Your debrid couldn't serve the selected file from this source. Pick another source.":
     "لم تتمكن خدمة الديبريد من تقديم الملف المحدد من هذا المصدر. اختر مصدرًا آخر.",
+  "Left stick": "عصا التحكم اليسرى",
+  "What the left stick does while browsing on desktop. In Big Picture it always moves focus when set to Scroll.":
+    "ما تفعله عصا التحكم اليسرى أثناء التصفح على سطح المكتب. في وضع Big Picture تحرّك التركيز دائمًا عند ضبطها على التمرير.",
+  "Right stick": "عصا التحكم اليمنى",
+  "What the right stick does while browsing on desktop.":
+    "ما تفعله عصا التحكم اليمنى أثناء التصفح على سطح المكتب.",
+  Scroll: "تمرير",
+  Cursor: "المؤشر",
+  "Scroll speed": "سرعة التمرير",
+  "Maximum speed when scrolling pages with an analog stick.":
+    "السرعة القصوى عند تمرير الصفحات باستخدام عصا التحكم التناظرية.",
+  "Scroll curve": "منحنى التمرير",
+  "How progressive stick scrolling feels. 1.0× is linear; higher values give finer control near the center.":
+    "مدى تدرّج التمرير بعصا التحكم. القيمة 1.0× خطية؛ القيم الأعلى تمنح تحكمًا أدق قرب المركز.",
+  "Cursor speed": "سرعة المؤشر",
+  "How fast the controller cursor moves across the screen.":
+    "مدى سرعة حركة مؤشر وحدة التحكم عبر الشاشة.",
+  "{n} px/s": "{n} بكسل/ث",
 };
 
 export default settingsRefinements;

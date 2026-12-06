@@ -1,0 +1,123 @@
+const SCROLLABLE_OVERFLOW = /(auto|scroll|overlay)/;
+const MODAL_SELECTORS =
+  '.hb-lookup-popup, [data-harbor-context-layer], [role="dialog"][aria-modal="true"], [role="dialog"], [data-tv-focus-scope]:not([data-harbor-player])';
+
+function isElementHidden(el: HTMLElement): boolean {
+  if (!el.isConnected) return true;
+  if (el.closest("[hidden], [inert], [aria-hidden='true'], [data-layer-inactive], .hidden")) {
+    return true;
+  }
+  const style = getComputedStyle(el);
+  return style.display === "none" || style.visibility === "hidden";
+}
+
+export function isVerticallyScrollable(el: HTMLElement | null): boolean {
+  if (!el || !el.isConnected) return false;
+  if (el.closest("[hidden], [inert], [data-layer-inactive], .hidden")) return false;
+  if (el.scrollHeight <= el.clientHeight + 1) return false;
+
+  const style = getComputedStyle(el);
+  if (style.display === "none" || style.visibility === "hidden") return false;
+
+  if (el === document.scrollingElement) {
+    return /(auto|scroll|overlay|visible)/.test(style.overflowY);
+  }
+  // Explicitly require scrollable overflowY so horizontal shelf rows with
+  // overflow-y: hidden (even if scrollHeight slightly exceeds clientHeight)
+  // are never captured as vertical scroll targets.
+  return SCROLLABLE_OVERFLOW.test(style.overflowY);
+}
+
+function findScrollableAncestor(
+  start: HTMLElement | null,
+  boundary?: HTMLElement | null,
+): HTMLElement | null {
+  let el: HTMLElement | null = start;
+  while (el && el !== document.documentElement) {
+    if (el === document.body && !boundary) break;
+    if (isVerticallyScrollable(el)) return el;
+    if (boundary && el === boundary) break;
+    el = el.parentElement;
+  }
+  return null;
+}
+
+function findScrollableDescendant(container: HTMLElement): HTMLElement | null {
+  if (isVerticallyScrollable(container)) return container;
+  let best: HTMLElement | null = null;
+  let bestSlack = 0;
+  for (const el of container.querySelectorAll<HTMLElement>("*")) {
+    if (!isVerticallyScrollable(el)) continue;
+    const slack = el.scrollHeight - el.clientHeight;
+    if (slack > bestSlack) {
+      bestSlack = slack;
+      best = el;
+    }
+  }
+  return best;
+}
+
+export function findActiveScrollModal(): HTMLElement | null {
+  if (typeof document === "undefined") return null;
+  const candidates = Array.from(document.querySelectorAll<HTMLElement>(MODAL_SELECTORS)).filter(
+    (el) => !isElementHidden(el),
+  );
+  return candidates.length > 0 ? candidates[candidates.length - 1]! : null;
+}
+
+export type ResolveScrollTargetOptions = {
+  pointerVisible: boolean;
+  pointerHit?: HTMLElement | null;
+  pointerX: number;
+  pointerY: number;
+  inPlayer: boolean;
+  activeElement?: Element | null;
+};
+
+export function resolveScrollTarget(opts: ResolveScrollTargetOptions): HTMLElement | null {
+  if (typeof document === "undefined") return null;
+
+  if (opts.pointerVisible) {
+    const hit =
+      opts.pointerHit && opts.pointerHit.isConnected
+        ? opts.pointerHit
+        : (document.elementFromPoint(opts.pointerX, opts.pointerY) as HTMLElement | null);
+    if (hit) {
+      const underPointer = findScrollableAncestor(hit);
+      if (underPointer) return underPointer;
+    }
+  }
+
+  const modal = findActiveScrollModal();
+  if (modal) {
+    if (opts.activeElement instanceof HTMLElement && modal.contains(opts.activeElement)) {
+      const fromActive = findScrollableAncestor(opts.activeElement, modal);
+      if (fromActive) return fromActive;
+    }
+    const inModal = findScrollableDescendant(modal);
+    if (inModal) return inModal;
+    if (opts.inPlayer) return null;
+  }
+
+  // Respect the player during clean playback: without a visible cursor over a
+  // scrollable area or an open scrollable modal/popup, never scroll behind it.
+  if (opts.inPlayer) return null;
+
+  if (
+    opts.activeElement instanceof HTMLElement &&
+    opts.activeElement !== document.body &&
+    opts.activeElement !== document.documentElement
+  ) {
+    const fromFocus = findScrollableAncestor(opts.activeElement);
+    if (fromFocus) return fromFocus;
+  }
+
+  const activeMain = document.querySelector<HTMLElement>(".harbor-layer-active main");
+  if (activeMain && !isElementHidden(activeMain)) {
+    const mainScroller = findScrollableDescendant(activeMain);
+    if (mainScroller) return mainScroller;
+  }
+
+  const root = document.scrollingElement;
+  return root instanceof HTMLElement && isVerticallyScrollable(root) ? root : null;
+}

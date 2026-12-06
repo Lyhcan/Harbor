@@ -942,6 +942,24 @@ const settingsRefinements: Record<string, string> = {
   "Discard message": "Descartar mensaje",
   "This message may already have been delivered. Sending it again can post it twice.":
     "Es posible que este mensaje ya se haya entregado. Enviarlo de nuevo puede publicarlo dos veces.",
+  "Left stick": "Joystick izquierdo",
+  "What the left stick does while browsing on desktop. In Big Picture it always moves focus when set to Scroll.":
+    "Qué hace el joystick izquierdo al navegar en el escritorio. En Big Picture siempre mueve el foco cuando está en Desplazar.",
+  "Right stick": "Joystick derecho",
+  "What the right stick does while browsing on desktop.":
+    "Qué hace el joystick derecho al navegar en el escritorio.",
+  Scroll: "Desplazar",
+  Cursor: "Cursor",
+  "Scroll speed": "Velocidad de desplazamiento",
+  "Maximum speed when scrolling pages with an analog stick.":
+    "Velocidad máxima al desplazar páginas con un joystick analógico.",
+  "Scroll curve": "Curva de desplazamiento",
+  "How progressive stick scrolling feels. 1.0× is linear; higher values give finer control near the center.":
+    "Qué tan progresivo se siente el desplazamiento con el joystick. 1.0× es lineal; valores mayores dan más precisión cerca del centro.",
+  "Cursor speed": "Velocidad del cursor",
+  "How fast the controller cursor moves across the screen.":
+    "Qué tan rápido se mueve el cursor del mando por la pantalla.",
+  "{n} px/s": "{n} px/s",
 };
 
 export default settingsRefinements;

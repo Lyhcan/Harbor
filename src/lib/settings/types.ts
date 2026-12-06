@@ -1,5 +1,6 @@
 import type { CalendarPosterSize } from "@/lib/calendar";
 import type { ControllerCursorId } from "@/lib/gamepad/cursor";
+import type { ControllerStickRole } from "@/lib/gamepad/sticks";
 import type { ThemeSettings } from "@/lib/theme";
 import type { CustomList } from "@/lib/lists/types";
 import type { SourceRow } from "@/lib/custom-sources";
@@ -229,6 +230,10 @@ export type Settings = {
   controllerSupportEnabled: boolean;
   controllerBackgroundInput: boolean;
   controllerDeadzone: number;
+  controllerLeftStickRole: ControllerStickRole;
+  controllerRightStickRole: ControllerStickRole;
+  controllerScrollSpeed: number;
+  controllerScrollCurve: number;
   controllerCursorSpeed: number;
   controllerCursor: ControllerCursorId;
   controllerCursorImage: string;

@@ -28,11 +28,16 @@ import { isGamepadCaptured } from "./capture";
 import { publishGamepads } from "./store";
 import { resetLiveGamepad, setLiveAxis, setLiveButton } from "./live";
 import { pushTouch, resetTouch } from "./touchpad";
-import { isPlayStationPad, startWebGamepadSource } from "./web-source";
+import { startWebGamepadSource } from "./web-source";
+import {
+  DIGITAL_STICK_DEADZONE_FLOOR,
+  effectiveStickRole,
+  resolveDominantStickDir,
+  type StickDir,
+} from "./sticks";
 import type { GamepadEventPayload, GamepadInfo, GpAxis, GpButton } from "./protocol";
 import {
   NAV_ARROW,
-  NAV_AXIS,
   NAV_BUTTON,
   NAV_REPEATABLE,
   PLAYER_AXIS,
@@ -46,11 +51,17 @@ const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window
 const CONTROLLER_ACTIVITY = "harbor:controller-activity";
 const DPAD = new Set<GpButton>(["dup", "ddown", "dleft", "dright"]);
 
-function controlsUp(): boolean {
+function isTenFootPlayerMounted(): boolean {
   return (
-    typeof document !== "undefined" &&
-    document.documentElement.hasAttribute("data-player-chrome-visible")
+    typeof document !== "undefined" && document.querySelector("[data-bp-player-surface]") !== null
   );
+}
+
+function controlsUp(): boolean {
+  if (typeof document === "undefined") return false;
+  const bpPlayer = document.querySelector("[data-bp-player-surface]");
+  if (bpPlayer) return bpPlayer.getAttribute("data-bp-player-chrome") === "up";
+  return document.documentElement.hasAttribute("data-player-chrome-visible");
 }
 
 function synthKey({ key, code }: PlayerKey): void {
@@ -102,8 +113,23 @@ function publishMerged(): void {
   publishGamepads([...nativePads, ...webPads]);
 }
 
-function seedList(): void {
-  void invoke<GamepadInfo[]>("gamepad_list")
+function upsertNativePad(pad: GamepadInfo): void {
+  const idx = nativePads.findIndex((p) => p.id === pad.id);
+  if (idx >= 0) {
+    nativePads = nativePads.map((p, i) => (i === idx ? pad : p));
+  } else {
+    nativePads = [...nativePads, pad];
+  }
+  publishMerged();
+}
+
+function removeNativePad(id: number): void {
+  nativePads = nativePads.filter((p) => p.id !== id);
+  publishMerged();
+}
+
+function seedList(): Promise<void> {
+  return invoke<GamepadInfo[]>("gamepad_list")
     .then((list) => {
       nativePads = list ?? [];
       publishMerged();
@@ -133,11 +159,15 @@ export function useGamepad(): void {
     deadzone: settings.controllerDeadzone,
     repeatMs: settings.controllerRepeatMs,
     initialDelayMs: settings.controllerInitialDelayMs,
+    leftStickRole: settings.controllerLeftStickRole,
+    rightStickRole: settings.controllerRightStickRole,
   });
   cfgRef.current = {
     deadzone: settings.controllerDeadzone,
     repeatMs: settings.controllerRepeatMs,
     initialDelayMs: settings.controllerInitialDelayMs,
+    leftStickRole: settings.controllerLeftStickRole,
+    rightStickRole: settings.controllerRightStickRole,
   };
 
   const playerRef = useRef(!!player);
@@ -157,7 +187,9 @@ export function useGamepad(): void {
     if (!isTauri || !enabled) return;
 
     const repeats = new Map<string, { delay: number | null; interval: number | null }>();
-    const axisDir = new Map<GpAxis, "neg" | "pos" | null>();
+    const padAxes = new Map<number, Record<GpAxis, number>>();
+    const stickDir = new Map<string, StickDir | null>();
+    const heldModifiersByPad = new Map<number, Map<GpButton, boolean>>();
 
     const stopRepeat = (id: string) => {
       const r = repeats.get(id);
@@ -184,6 +216,29 @@ export function useGamepad(): void {
     };
     const stopAll = () => {
       for (const id of [...repeats.keys()]) stopRepeat(id);
+    };
+
+    const stopPad = (padId: number) => {
+      const btnPrefix = `btn:${padId}:`;
+      const stickPrefix = `stick:${padId}:`;
+      for (const key of [...repeats.keys()]) {
+        if (key.startsWith(btnPrefix) || key.startsWith(stickPrefix)) {
+          stopRepeat(key);
+        }
+      }
+      padAxes.delete(padId);
+      stickDir.delete(`${padId}:left`);
+      stickDir.delete(`${padId}:right`);
+      heldModifiersByPad.delete(padId);
+    };
+
+    const clearTransientInput = () => {
+      stopAll();
+      padAxes.clear();
+      stickDir.clear();
+      heldModifiersByPad.clear();
+      resetLiveGamepad();
+      resetTouch();
     };
 
     const contentOverlayOpen = () =>
@@ -216,11 +271,13 @@ export function useGamepad(): void {
         if (plain && button === "south" && !lookupMode() && pointerShown()) return;
         const id = padAction(pad, "normal", chord);
         const isDefault = plain && isDefaultPadBinding(pad, "normal", chord);
+        const bpSurface =
+          isTenFootPlayerMounted() || (isBigPictureActive() && !desktopUiRef.current);
         const modalDecision = resolvePlayerPadModalRouting({
           button,
           plain,
           isDefault,
-          context: readPlayerPadContext(isBigPictureActive() && !desktopUiRef.current),
+          context: readPlayerPadContext(bpSurface),
         });
         if (modalDecision.kind === "bp-dialog-arrow") {
           window.dispatchEvent(new Event(CONTROLLER_ACTIVITY));
@@ -287,56 +344,29 @@ export function useGamepad(): void {
       }
     };
 
-    // While picking a word the sticks move between words and scroll the popup.
-    const LOOKUP_AXIS: Partial<Record<GpAxis, { neg: LookupCommand; pos: LookupCommand }>> = {
-      lx: { neg: "prevWord", pos: "nextWord" },
-      ly: { neg: "prevLine", pos: "nextLine" },
-      ry: { neg: "scrollUp", pos: "scrollDown" },
-    };
-
-    const fireAxis = (axis: GpAxis, dir: "neg" | "pos", repeat = false) => {
-      if (isGamepadCaptured()) return;
-      const lookupAxis = lookupMode() ? LOOKUP_AXIS[axis] : undefined;
-      if (lookupAxis) {
-        window.dispatchEvent(new Event(CONTROLLER_ACTIVITY));
-        sendLookupCommand(lookupAxis[dir], axis === "ry" ? 0.5 : 1);
-        return;
-      }
-      if (playerRef.current && !contentOverlayOpen()) {
-        // The left stick scrolls the popup under the pointer instead.
-        if (axis === "ly" && pointerOnLookup()) return;
-        window.dispatchEvent(new Event(CONTROLLER_ACTIVITY));
-        // Moving around the controls starts from the focused one, not from
-        // where the pointer last was, and A then presses it.
-        if (axis === "lx" || axis === "ly") window.dispatchEvent(new Event(POINTER_YIELD_EVENT));
-        // Big Picture's own player chrome moves on the arrow keys, which the
-        // D-pad used to press there.
-        const arrow =
-          isBigPictureActive() && !desktopUiRef.current ? NAV_AXIS[axis]?.[dir] : undefined;
-        if (arrow && (axis === "lx" || axis === "ly")) {
-          if (!keyboardNav(arrow)) synthKey(NAV_ARROW[arrow as keyof typeof NAV_ARROW]);
-          return;
-        }
-        if (!axisNavigates(axis)) {
-          const key = PLAYER_AXIS[axis]?.[dir];
-          if (key) synthKey(key);
-          return;
-        }
-      }
-      const nav = NAV_AXIS[axis]?.[dir];
-      // In the player the left stick is what moves around the on-screen
-      // keyboard, since the D-pad keeps its actions there.
-      if (nav && !(playerRef.current && keyboardNav(nav))) dispatchTvNav(nav, repeat);
+    const LOOKUP_DIR_CMD: Record<StickDir, LookupCommand> = {
+      left: "prevWord",
+      right: "nextWord",
+      up: "prevLine",
+      down: "nextLine",
     };
 
     // A shoulder or trigger that a binding combines with waits for its
     // release: alone it does its own job then, held with another button it
     // forms the chord. One no binding combines with acts on press, as before.
-    const heldModifiers = new Map<GpButton, boolean>();
+    const getHeldModifiers = (padId: number) => {
+      let map = heldModifiersByPad.get(padId);
+      if (!map) {
+        map = new Map<GpButton, boolean>();
+        heldModifiersByPad.set(padId, map);
+      }
+      return map;
+    };
 
-    const onButton = (button: GpButton, pressed: boolean) => {
+    const onButton = (padId: number, button: GpButton, pressed: boolean) => {
+      const heldModifiers = getHeldModifiers(padId);
       if (!pressed) {
-        stopRepeat(`btn:${button}`);
+        stopRepeat(`btn:${padId}:${button}`);
         if (heldModifiers.has(button)) {
           const used = heldModifiers.get(button);
           heldModifiers.delete(button);
@@ -357,71 +387,188 @@ export function useGamepad(): void {
         playerRef.current && !contentOverlayOpen()
           ? PLAYER_REPEATABLE.has(button)
           : NAV_REPEATABLE.has(button);
-      if (repeatable) startRepeat(`btn:${button}`, (r) => fireButton(button, r, chord));
+      if (repeatable) startRepeat(`btn:${padId}:${button}`, (r) => fireButton(button, r, chord));
       else fireButton(button, false, chord);
     };
 
-    const axisNavigates = (axis: GpAxis) =>
-      !playerRef.current ||
-      contentOverlayOpen() ||
-      (controlsUp() && !!NAV_AXIS[axis] && axis !== "ry");
-    // In the player the left stick also brings the hidden controls up, since
-    // it is what moves around them.
-    const axisWakes = (axis: GpAxis) => playerRef.current && (axis === "lx" || axis === "ly");
-
-    // In the player the right stick is only the pointer, when there is one.
-    const pointerAxis = (axis: GpAxis) =>
-      playerRef.current && cursorRef.current && (axis === "rx" || axis === "ry");
-
-    const onAxis = (axis: GpAxis, value: number) => {
-      const mapped =
-        (lookupMode() ? LOOKUP_AXIS[axis] : undefined) ??
-        (pointerAxis(axis)
-          ? undefined
-          : axisNavigates(axis) || axisWakes(axis)
-            ? NAV_AXIS[axis]
-            : PLAYER_AXIS[axis]);
-      const dz = Math.max(0.05, cfgRef.current.deadzone);
-      const dir: "neg" | "pos" | null = !mapped
-        ? null
-        : value <= -dz
-          ? "neg"
-          : value >= dz
-            ? "pos"
-            : null;
-      if ((axisDir.get(axis) ?? null) === dir) return;
-      axisDir.set(axis, dir);
-      stopRepeat(`axis:${axis}`);
-      if (dir) startRepeat(`axis:${axis}`, (r) => fireAxis(axis, dir, r));
+    const getPadAxes = (padId: number): Record<GpAxis, number> => {
+      let ax = padAxes.get(padId);
+      if (!ax) {
+        ax = { lx: 0, ly: 0, rx: 0, ry: 0 };
+        padAxes.set(padId, ax);
+      }
+      return ax;
     };
 
+    const clearStickRepeat = (stickKey: string, repeatKey: string) => {
+      if ((stickDir.get(stickKey) ?? null) !== null) {
+        stickDir.set(stickKey, null);
+      }
+      stopRepeat(repeatKey);
+    };
+
+    const onAxis = (padId: number, axis: GpAxis, value: number) => {
+      const axes = getPadAxes(padId);
+      axes[axis] = value;
+
+      const side: "left" | "right" = axis === "lx" || axis === "ly" ? "left" : "right";
+      const x = side === "left" ? axes.lx : axes.rx;
+      const y = side === "left" ? axes.ly : axes.ry;
+      const stickKey = `${padId}:${side}`;
+      const repeatKey = `stick:${padId}:${side}`;
+      const prevDir = stickDir.get(stickKey) ?? null;
+      const dz = cfgRef.current.deadzone;
+
+      if (lookupMode()) {
+        if (side === "left") {
+          const dir = resolveDominantStickDir(x, y, dz, prevDir);
+          if (dir === prevDir) return;
+          stickDir.set(stickKey, dir);
+          stopRepeat(repeatKey);
+          if (dir) {
+            startRepeat(repeatKey, () => {
+              if (isGamepadCaptured()) return;
+              window.dispatchEvent(new Event(CONTROLLER_ACTIVITY));
+              sendLookupCommand(LOOKUP_DIR_CMD[dir], 1);
+            });
+          }
+          return;
+        }
+        const threshold = Math.max(Math.max(0, dz), DIGITAL_STICK_DEADZONE_FLOOR);
+        const dir: StickDir | null = Math.abs(y) > threshold ? (y < 0 ? "up" : "down") : null;
+        if (dir === prevDir) return;
+        stickDir.set(stickKey, dir);
+        stopRepeat(repeatKey);
+        if (dir) {
+          startRepeat(repeatKey, () => {
+            if (isGamepadCaptured()) return;
+            window.dispatchEvent(new Event(CONTROLLER_ACTIVITY));
+            sendLookupCommand(dir === "up" ? "scrollUp" : "scrollDown", 0.5);
+          });
+        }
+        return;
+      }
+
+      const inBp = isBigPictureActive();
+      const configuredRole =
+        side === "left" ? cfgRef.current.leftStickRole : cfgRef.current.rightStickRole;
+      const effRole = effectiveStickRole(side, configuredRole, inBp);
+
+      if (playerRef.current && !contentOverlayOpen()) {
+        if (cursorRef.current && effRole === "cursor") {
+          clearStickRepeat(stickKey, repeatKey);
+          return;
+        }
+        if (side === "left") {
+          if (!inBp && configuredRole === "off") {
+            clearStickRepeat(stickKey, repeatKey);
+            return;
+          }
+          if (pointerOnLookup() && Math.abs(y) >= Math.abs(x)) {
+            clearStickRepeat(stickKey, repeatKey);
+            return;
+          }
+          const dir = resolveDominantStickDir(x, y, dz, prevDir);
+          if (dir === prevDir) return;
+          stickDir.set(stickKey, dir);
+          stopRepeat(repeatKey);
+          if (dir) {
+            startRepeat(repeatKey, (r) => {
+              if (isGamepadCaptured()) return;
+              window.dispatchEvent(new Event(CONTROLLER_ACTIVITY));
+              window.dispatchEvent(new Event(POINTER_YIELD_EVENT));
+              if (isTenFootPlayerMounted() || (inBp && !desktopUiRef.current)) {
+                if (!keyboardNav(dir)) synthKey(NAV_ARROW[dir]);
+                return;
+              }
+              if (!keyboardNav(dir) && controlsUp()) {
+                dispatchTvNav(dir, r);
+              }
+            });
+          }
+          return;
+        }
+        // Right stick inside player when cursor is disabled keeps legacy volume control on Y.
+        if (!cursorRef.current && configuredRole !== "off") {
+          const threshold = Math.max(Math.max(0, dz), DIGITAL_STICK_DEADZONE_FLOOR);
+          const dir: StickDir | null = Math.abs(y) > threshold ? (y < 0 ? "up" : "down") : null;
+          if (dir === prevDir) return;
+          stickDir.set(stickKey, dir);
+          stopRepeat(repeatKey);
+          if (dir) {
+            const key = PLAYER_AXIS.ry?.[dir === "up" ? "neg" : "pos"];
+            if (key) {
+              startRepeat(repeatKey, () => {
+                if (isGamepadCaptured()) return;
+                window.dispatchEvent(new Event(CONTROLLER_ACTIVITY));
+                synthKey(key);
+              });
+            }
+          }
+          return;
+        }
+        clearStickRepeat(stickKey, repeatKey);
+        return;
+      }
+
+      // Browsing (Desktop or Big Picture, or content overlay open).
+      // Only sticks whose effective role is "navigate" may drive focus navigation.
+      if (effRole !== "navigate") {
+        clearStickRepeat(stickKey, repeatKey);
+        return;
+      }
+
+      const dir = resolveDominantStickDir(x, y, dz, prevDir);
+      if (dir === prevDir) return;
+      stickDir.set(stickKey, dir);
+      stopRepeat(repeatKey);
+      if (dir) {
+        startRepeat(repeatKey, (r) => {
+          if (isGamepadCaptured()) return;
+          if (!keyboardNav(dir)) dispatchTvNav(dir, r);
+        });
+      }
+    };
+
+    const onFocusLoss = () => {
+      if (!backgroundInputRef.current) clearTransientInput();
+    };
+    const onVisibilityChange = () => {
+      if (document.hidden && !backgroundInputRef.current) clearTransientInput();
+    };
+    window.addEventListener("blur", onFocusLoss);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+
     let unlisten: (() => void) | undefined;
+    let stopWebSource: (() => void) | undefined;
     let cancelled = false;
 
     void invoke("gamepad_set_enabled", { enabled: true }).catch(() => {});
-    seedList();
 
     void listen<GamepadEventPayload>("gamepad://event", (event) => {
       const p = event.payload;
       switch (p.kind) {
         case "connected":
-          seedList();
+          upsertNativePad({ id: p.id, name: p.name, hid: !!p.hid });
+          void seedList();
           break;
         case "disconnected":
-          resetLiveGamepad();
-          resetTouch();
-          seedList();
+          stopPad(p.id);
+          resetLiveGamepad(p.id);
+          resetTouch(p.id);
+          removeNativePad(p.id);
+          void seedList();
           break;
         case "touch":
-          pushTouch(p.x, p.y, p.touching);
+          pushTouch(p.x, p.y, p.touching, p.id);
           break;
         case "button":
-          setLiveButton(p.button, p.pressed);
-          onButton(p.button, p.pressed);
+          setLiveButton(p.button, p.pressed, p.id);
+          onButton(p.id, p.button, p.pressed);
           break;
         case "axis":
-          setLiveAxis(p.axis, p.value);
-          onAxis(p.axis, p.value);
+          setLiveAxis(p.axis, p.value, p.id);
+          onAxis(p.id, p.axis, p.value);
           break;
       }
     }).then((raw) => {
@@ -430,33 +577,45 @@ export function useGamepad(): void {
       else unlisten = safe;
     });
 
-    const stopWebSource = startWebGamepadSource({
-      onButton: (button, isPressed) => {
-        setLiveButton(button, isPressed);
-        onButton(button, isPressed);
-      },
-      onAxis: (axis, value) => {
-        setLiveAxis(axis, value);
-        onAxis(axis, value);
-      },
-      onPads: (pads) => {
-        webPads = pads;
-        publishMerged();
-      },
-      inputAllowed: () => backgroundInputRef.current || document.hasFocus(),
-      // A PlayStation pad Harbor reads itself (gamepad/playstation.rs)
-      // would otherwise press every button twice.
-      skip: (pad) => nativePads.some((p) => p.hid) && isPlayStationPad(pad.id),
+    // Wait for initial native pad list before polling WebView Gamepad API so
+    // Windows XInput/PlayStation deduplication never races on startup.
+    void seedList().finally(() => {
+      if (cancelled) return;
+      stopWebSource = startWebGamepadSource({
+        onButton: (id, button, isPressed) => {
+          setLiveButton(button, isPressed, id);
+          onButton(id, button, isPressed);
+        },
+        onAxis: (id, axis, value) => {
+          setLiveAxis(axis, value, id);
+          onAxis(id, axis, value);
+        },
+        onDisconnect: (id) => {
+          stopPad(id);
+          resetLiveGamepad(id);
+          resetTouch(id);
+        },
+        onPads: (pads) => {
+          webPads = pads;
+          publishMerged();
+        },
+        inputAllowed: () => backgroundInputRef.current || document.hasFocus(),
+        getNativePads: () => nativePads,
+      });
     });
 
     return () => {
       cancelled = true;
+      window.removeEventListener("blur", onFocusLoss);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       stopAll();
-      heldModifiers.clear();
-      stopWebSource();
-      axisDir.clear();
+      padAxes.clear();
+      stickDir.clear();
+      heldModifiersByPad.clear();
+      stopWebSource?.();
       webPads = [];
       resetLiveGamepad();
+      resetTouch();
       unlisten?.();
       void invoke("gamepad_set_enabled", { enabled: false }).catch(() => {});
     };

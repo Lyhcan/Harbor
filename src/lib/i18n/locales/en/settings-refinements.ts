@@ -950,6 +950,24 @@ const settingsRefinements: Record<string, string> = {
     "Harbor couldn't find this episode's file in this source. Pick another source.",
   "Your debrid couldn't serve the selected file from this source. Pick another source.":
     "Your debrid couldn't serve the selected file from this source. Pick another source.",
+  "Left stick": "Left stick",
+  "What the left stick does while browsing on desktop. In Big Picture it always moves focus when set to Scroll.":
+    "What the left stick does while browsing on desktop. In Big Picture it always moves focus when set to Scroll.",
+  "Right stick": "Right stick",
+  "What the right stick does while browsing on desktop.":
+    "What the right stick does while browsing on desktop.",
+  Scroll: "Scroll",
+  Cursor: "Cursor",
+  "Scroll speed": "Scroll speed",
+  "Maximum speed when scrolling pages with an analog stick.":
+    "Maximum speed when scrolling pages with an analog stick.",
+  "Scroll curve": "Scroll curve",
+  "How progressive stick scrolling feels. 1.0× is linear; higher values give finer control near the center.":
+    "How progressive stick scrolling feels. 1.0× is linear; higher values give finer control near the center.",
+  "Cursor speed": "Cursor speed",
+  "How fast the controller cursor moves across the screen.":
+    "How fast the controller cursor moves across the screen.",
+  "{n} px/s": "{n} px/s",
 };
 
 export default settingsRefinements;

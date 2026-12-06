@@ -25,7 +25,7 @@ export type GpAxis = "lx" | "ly" | "rx" | "ry";
 export type GamepadInfo = { id: number; name: string; hid?: boolean };
 
 export type GamepadEventPayload =
-  | { kind: "connected"; id: number; name: string }
+  | { kind: "connected"; id: number; name: string; hid?: boolean }
   | { kind: "disconnected"; id: number }
   | { kind: "button"; id: number; button: GpButton; pressed: boolean }
   | { kind: "axis"; id: number; axis: GpAxis; value: number }

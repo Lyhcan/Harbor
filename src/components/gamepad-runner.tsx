@@ -1,17 +1,26 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { GamepadCursor } from "@/components/gamepad-cursor";
+import { isBigPictureActive } from "@/lib/big-picture";
 import { tvHover } from "@/lib/keyboard-navigation";
 import { useGamepadCapture } from "@/lib/gamepad/capture";
-import { useLiveGamepad } from "@/lib/gamepad/live";
+import { liveAxes, useLiveButtons } from "@/lib/gamepad/live";
 import { useGamepads } from "@/lib/gamepad/store";
 import { useGamepad } from "@/lib/gamepad/use-gamepad";
 import {
   POINTER_SHOWN_ATTR,
   POINTER_YIELD_EVENT,
   isLookupTarget,
+  pointerOnLookup,
   pointerShown,
 } from "@/lib/gamepad/pointer-target";
+import { resolveScrollTarget } from "@/lib/gamepad/scroll-target";
+import {
+  computeAnalogCursorVector,
+  computeAnalogScrollVelocity,
+  effectiveStickRole,
+  stepSubpixelScroll,
+} from "@/lib/gamepad/sticks";
 import { takeTouchDelta } from "@/lib/gamepad/touchpad";
 import { padAction } from "@/lib/gamepad/bindings";
 import { useSettings } from "@/lib/settings";
@@ -52,16 +61,31 @@ const isTextField = (el: unknown): el is TextField =>
 
 export function GamepadRunner() {
   useGamepad();
-  const live = useLiveGamepad();
+  const buttons = useLiveButtons();
   const { settings } = useSettings();
   const cursor = useRef<HTMLDivElement>(null);
   const position = useRef({ x: innerWidth / 2, y: innerHeight / 2 });
-  const axes = useRef(live.axes);
   const active = useRef(false);
-  const cursorEnabled = useRef(settings.controllerCursorEnabled);
-  cursorEnabled.current = settings.controllerCursorEnabled;
-  const cursorHideMs = useRef(settings.controllerCursorHideMs);
-  cursorHideMs.current = settings.controllerCursorHideMs;
+  const settingsRef = useRef({
+    deadzone: settings.controllerDeadzone,
+    cursorSpeed: settings.controllerCursorSpeed,
+    cursorEnabled: settings.controllerCursorEnabled,
+    cursorHideMs: settings.controllerCursorHideMs,
+    leftStickRole: settings.controllerLeftStickRole,
+    rightStickRole: settings.controllerRightStickRole,
+    scrollSpeed: settings.controllerScrollSpeed,
+    scrollCurve: settings.controllerScrollCurve,
+  });
+  settingsRef.current = {
+    deadzone: settings.controllerDeadzone,
+    cursorSpeed: settings.controllerCursorSpeed,
+    cursorEnabled: settings.controllerCursorEnabled,
+    cursorHideMs: settings.controllerCursorHideMs,
+    leftStickRole: settings.controllerLeftStickRole,
+    rightStickRole: settings.controllerRightStickRole,
+    scrollSpeed: settings.controllerScrollSpeed,
+    scrollCurve: settings.controllerScrollCurve,
+  };
   const lastActivity = useRef(0);
   const hovered = useRef<HTMLElement>(null);
   const hoverPath = useRef<HTMLElement[]>([]);
@@ -71,7 +95,6 @@ export function GamepadRunner() {
   const captured = useGamepadCapture();
   const capturedRef = useRef(captured);
   capturedRef.current = captured;
-  axes.current = live.axes;
 
   // Mirroring every :hover rule means walking every rule in every stylesheet. These styles
   // only do anything once a pad is driving hover, and re-running the walk per inserted
@@ -118,38 +141,75 @@ export function GamepadRunner() {
     let frame = 0;
     let previous = performance.now();
     let refreshHover = false;
-    const refresh = () => {
-      refreshHover = true;
+    let scrollRemainder = 0;
+    let scrollCacheDirty = true;
+    let scrollCacheResolved = false;
+    let cachedScrollTarget: HTMLElement | null = null;
+    let cachedInPlayer = false;
+    let lastNullResolveAt = 0;
+    let cachedActiveEl: Element | null = null;
+    let cachedPointerHit: HTMLElement | null = null;
+    let cachedPointerShown = false;
+
+    const invalidateScrollCache = () => {
+      scrollCacheDirty = true;
     };
-    window.addEventListener("blur", refresh);
+    const onBlur = () => {
+      refreshHover = true;
+      scrollRemainder = 0;
+      cachedScrollTarget = null;
+      scrollCacheResolved = false;
+      lastNullResolveAt = 0;
+      scrollCacheDirty = true;
+    };
+
+    window.addEventListener("blur", onBlur);
+    document.addEventListener("focusin", invalidateScrollCache, true);
+
     const tick = (now: number) => {
       const dt = Math.min((now - previous) / 1000, 0.05);
       previous = now;
       if (capturedRef.current) {
         takeTouchDelta();
+        scrollRemainder = 0;
         showPointer(cursor.current, false);
         frame = requestAnimationFrame(tick);
         return;
       }
-      const { ly, rx, ry } = axes.current;
-      const deadzone = settings.controllerDeadzone;
-      const x = Math.abs(rx) < deadzone ? 0 : rx;
-      const y = Math.abs(ry) < deadzone ? 0 : ry;
+
+      const s = settingsRef.current;
+      const ax = liveAxes();
+      const inBp = isBigPictureActive();
+      const leftRole = effectiveStickRole("left", s.leftStickRole, inBp);
+      const rightRole = effectiveStickRole("right", s.rightStickRole, inBp);
+
+      let cursorVec = { x: 0, y: 0 };
+      if (s.cursorEnabled) {
+        if (leftRole === "cursor") {
+          const v = computeAnalogCursorVector(ax.lx, ax.ly, s.deadzone);
+          if (Math.hypot(v.x, v.y) > Math.hypot(cursorVec.x, cursorVec.y)) cursorVec = v;
+        }
+        if (rightRole === "cursor") {
+          const v = computeAnalogCursorVector(ax.rx, ax.ry, s.deadzone);
+          if (Math.hypot(v.x, v.y) > Math.hypot(cursorVec.x, cursorVec.y)) cursorVec = v;
+        }
+      }
+
       const touch = takeTouchDelta();
-      const touchScale =
-        innerWidth * TOUCH_GAIN * (settings.controllerCursorSpeed / DEFAULT_CURSOR_SPEED);
+      const touchScale = innerWidth * TOUCH_GAIN * (s.cursorSpeed / DEFAULT_CURSOR_SPEED);
       const tx = touch.x * touchScale;
       const ty = touch.y * touchScale * TOUCH_ASPECT;
-      if (cursorEnabled.current && (x || y || tx || ty)) {
+
+      if (s.cursorEnabled && (cursorVec.x !== 0 || cursorVec.y !== 0 || tx !== 0 || ty !== 0)) {
         active.current = true;
         lastActivity.current = now;
         position.current.x = Math.max(
           0,
-          Math.min(innerWidth, position.current.x + x * settings.controllerCursorSpeed * dt + tx),
+          Math.min(innerWidth, position.current.x + cursorVec.x * s.cursorSpeed * dt + tx),
         );
         position.current.y = Math.max(
           0,
-          Math.min(innerHeight, position.current.y + y * settings.controllerCursorSpeed * dt + ty),
+          Math.min(innerHeight, position.current.y + cursorVec.y * s.cursorSpeed * dt + ty),
         );
         const hit = document.elementFromPoint(
           position.current.x,
@@ -202,49 +262,111 @@ export function GamepadRunner() {
           tvHover((hovered.current = target));
         }
       }
+
+      const bpPlayerSurface = document.querySelector("[data-bp-player-surface]");
+      const inPlayer =
+        bpPlayerSurface !== null ||
+        document.documentElement.hasAttribute("data-player-chrome-mounted");
+      const playerChromeHidden = bpPlayerSurface
+        ? bpPlayerSurface.getAttribute("data-bp-player-chrome") !== "up"
+        : document.documentElement.hasAttribute("data-player-chrome-mounted") &&
+          !document.documentElement.hasAttribute("data-player-chrome-visible");
+
       // Over a subtitle or its popup the pointer stays visible when the
       // player controls hide, as the mouse cursor does while reading.
       showPointer(
         cursor.current,
-        cursorEnabled.current &&
+        s.cursorEnabled &&
           active.current &&
-          now - lastActivity.current < cursorHideMs.current &&
-          (!(
-            document.documentElement.hasAttribute("data-player-chrome-mounted") &&
-            !document.documentElement.hasAttribute("data-player-chrome-visible")
-          ) ||
-            hoverPath.current.some(isLookupTarget)),
+          now - lastActivity.current < s.cursorHideMs &&
+          (!playerChromeHidden || hoverPath.current.some(isLookupTarget)),
       );
       cursor.current?.style.setProperty(
         "transform",
         `translate(${position.current.x}px,${position.current.y}px) translate(-50%,-50%)`,
       );
-      // In the player the left stick moves around the controls, so it only
-      // scrolls under a pointer that is on screen (the dictionary popup).
-      const inPlayer = document.documentElement.hasAttribute("data-player-chrome-mounted");
-      if (Math.abs(ly) >= deadzone && (!inPlayer || pointerShown())) {
-        let el = document.elementFromPoint(
-          position.current.x,
-          position.current.y,
-        ) as HTMLElement | null;
-        while (
-          el &&
-          el !== document.body &&
-          (!/(auto|scroll)/.test(getComputedStyle(el).overflowY) ||
-            el.scrollHeight <= el.clientHeight)
-        )
-          el = el.parentElement;
-        (el ?? document.scrollingElement)?.scrollBy({ top: ly * 600 * dt });
+
+      let scrollRaw = 0;
+      if (leftRole === "scroll" && rightRole === "scroll") {
+        scrollRaw = Math.abs(ax.ly) >= Math.abs(ax.ry) ? ax.ly : ax.ry;
+      } else if (leftRole === "scroll") {
+        scrollRaw = ax.ly;
+      } else if (rightRole === "scroll") {
+        scrollRaw = ax.ry;
+      } else if (inPlayer && pointerOnLookup()) {
+        scrollRaw = ax.ly;
       }
+
+      const velocity = computeAnalogScrollVelocity(
+        scrollRaw,
+        s.deadzone,
+        s.scrollSpeed,
+        s.scrollCurve,
+      );
+
+      if (velocity === 0) {
+        scrollRemainder = 0;
+        cachedScrollTarget = null;
+        scrollCacheResolved = false;
+        cachedInPlayer = false;
+        lastNullResolveAt = 0;
+        cachedActiveEl = null;
+        cachedPointerHit = null;
+        cachedPointerShown = false;
+        scrollCacheDirty = true;
+      } else {
+        const isPointerShown = pointerShown();
+        const pointerHit = isPointerShown ? (hoverPath.current[0] ?? null) : null;
+        const activeEl = document.activeElement;
+        const targetStillLive =
+          cachedScrollTarget === null
+            ? now - lastNullResolveAt < 250
+            : cachedScrollTarget.isConnected &&
+              !cachedScrollTarget.closest("[hidden], [inert], [data-layer-inactive], .hidden");
+        const cacheValid =
+          !scrollCacheDirty &&
+          scrollCacheResolved &&
+          targetStillLive &&
+          cachedInPlayer === inPlayer &&
+          cachedActiveEl === activeEl &&
+          cachedPointerShown === isPointerShown &&
+          (!isPointerShown || cachedPointerHit === pointerHit);
+
+        if (!cacheValid) {
+          cachedScrollTarget = resolveScrollTarget({
+            pointerVisible: isPointerShown,
+            pointerHit,
+            pointerX: position.current.x,
+            pointerY: position.current.y,
+            inPlayer,
+            activeElement: activeEl,
+          });
+          scrollCacheResolved = true;
+          cachedInPlayer = inPlayer;
+          lastNullResolveAt = cachedScrollTarget === null ? now : 0;
+          cachedActiveEl = activeEl;
+          cachedPointerHit = pointerHit;
+          cachedPointerShown = isPointerShown;
+          scrollCacheDirty = false;
+        }
+
+        const step = stepSubpixelScroll(scrollRemainder, velocity, dt);
+        scrollRemainder = step.nextRemainder;
+        if (cachedScrollTarget && step.deltaPx !== 0) {
+          cachedScrollTarget.scrollBy({ top: step.deltaPx, behavior: "instant" });
+        }
+      }
+
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
     return () => {
       cancelAnimationFrame(frame);
-      window.removeEventListener("blur", refresh);
+      window.removeEventListener("blur", onBlur);
+      document.removeEventListener("focusin", invalidateScrollCache, true);
       document.documentElement.removeAttribute(POINTER_SHOWN_ATTR);
     };
-  }, [pads.length, settings.controllerDeadzone, settings.controllerCursorSpeed]);
+  }, [pads.length]);
 
   // Yield the pointer to the mouse/keyboard, and in the player to the left
   // stick. Only real user input counts: the runner dispatches synthetic events
@@ -285,9 +407,9 @@ export function GamepadRunner() {
   // an action in Hotkeys.
   const touchClick =
     settings.controllerTouchpadPointer &&
-    !!live.buttons.touchpad &&
+    !!buttons.touchpad &&
     !padAction(settings.gamepadHotkeys, "normal", "touchpad");
-  const clickPressed = !!live.buttons.south || touchClick;
+  const clickPressed = !!buttons.south || touchClick;
   useEffect(() => {
     if (captured || !clickPressed) return;
     const selectedField =
@@ -367,12 +489,12 @@ export function GamepadRunner() {
   }, [clickPressed, captured]);
 
   useEffect(() => {
-    if (!captured && live.buttons.west && keyboard) typeInto(keyboard, "Backspace");
-  }, [live.buttons.west, keyboard, captured]);
+    if (!captured && buttons.west && keyboard) typeInto(keyboard, "Backspace");
+  }, [buttons.west, keyboard, captured]);
 
   useEffect(() => {
-    if (!captured && live.buttons.north && keyboard) typeInto(keyboard, " ");
-  }, [live.buttons.north, keyboard, captured]);
+    if (!captured && buttons.north && keyboard) typeInto(keyboard, " ");
+  }, [buttons.north, keyboard, captured]);
 
   useEffect(() => {
     if (!keyboard) return;
@@ -411,12 +533,12 @@ export function GamepadRunner() {
   useEffect(() => {
     if (
       !captured &&
-      live.buttons.west &&
+      buttons.west &&
       !keyboard &&
       document.documentElement.hasAttribute("data-player-chrome-mounted")
     )
       document.querySelector<HTMLElement>("[data-player-subtitles]")?.click();
-  }, [live.buttons.west, keyboard, captured]);
+  }, [buttons.west, keyboard, captured]);
 
   return createPortal(
     <>

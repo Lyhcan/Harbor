@@ -937,6 +937,24 @@ const settingsRefinements: Record<string, string> = {
   "Discard message": "Descartar mensagem",
   "This message may already have been delivered. Sending it again can post it twice.":
     "Esta mensagem pode já ter sido entregue. Enviá-la novamente pode publicá-la duas vezes.",
+  "Left stick": "Analógico esquerdo",
+  "What the left stick does while browsing on desktop. In Big Picture it always moves focus when set to Scroll.":
+    "O que o analógico esquerdo faz ao navegar no modo desktop. No Big Picture ele sempre move o foco quando definido como Rolar.",
+  "Right stick": "Analógico direito",
+  "What the right stick does while browsing on desktop.":
+    "O que o analógico direito faz ao navegar no modo desktop.",
+  Scroll: "Rolar",
+  Cursor: "Cursor",
+  "Scroll speed": "Velocidade de rolagem",
+  "Maximum speed when scrolling pages with an analog stick.":
+    "Velocidade máxima ao rolar páginas com um analógico.",
+  "Scroll curve": "Curva de rolagem",
+  "How progressive stick scrolling feels. 1.0× is linear; higher values give finer control near the center.":
+    "Quão progressiva é a rolagem pelo analógico. 1.0× é linear; valores maiores dão controle mais fino perto do centro.",
+  "Cursor speed": "Velocidade do cursor",
+  "How fast the controller cursor moves across the screen.":
+    "Quão rápido o cursor do controle se move pela tela.",
+  "{n} px/s": "{n} px/s",
 };
 
 export default settingsRefinements;

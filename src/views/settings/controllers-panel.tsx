@@ -6,7 +6,16 @@ import { Gamepad2 } from "./icons";
 import { useSettings } from "@/lib/settings";
 import { useT } from "@/lib/i18n";
 import { useGamepads } from "@/lib/gamepad/store";
-import { ROW_DESC, Section, ToggleRow } from "./shared";
+import {
+  CONTROLLER_DEADZONE_MAX,
+  CONTROLLER_DEADZONE_MIN,
+  CONTROLLER_SCROLL_CURVE_MAX,
+  CONTROLLER_SCROLL_CURVE_MIN,
+  CONTROLLER_SCROLL_SPEED_MAX,
+  CONTROLLER_SCROLL_SPEED_MIN,
+  type ControllerStickRole,
+} from "@/lib/gamepad/sticks";
+import { ROW_DESC, Section, Segmented, ToggleRow } from "./shared";
 import { SettingGroup, SettingRow } from "./kit";
 import { ButtonGlyph, type GlyphKind } from "./controllers-panel/button-glyphs";
 import { ControllerPreview } from "./controllers-panel/controller-preview";
@@ -32,6 +41,13 @@ const PLAYER_MAP: MapRow[] = [
 ];
 
 type Tab = "setup" | "mapping";
+
+const STICK_ROLE_OPTIONS: ReadonlyArray<{ value: ControllerStickRole; label: string }> = [
+  { value: "scroll", label: "Scroll" },
+  { value: "navigate", label: "Move focus" },
+  { value: "cursor", label: "Cursor" },
+  { value: "off", label: "Off" },
+];
 
 export function ControllersPanel() {
   const [tab, setTab] = useState<Tab>("setup");
@@ -147,18 +163,66 @@ export function ControllersPanel() {
               "Fine-tune how far you push the stick before it registers and how quickly held directions repeat.",
             )}
           >
+            <SettingRow
+              wide
+              label={t("Left stick")}
+              desc={t(
+                "What the left stick does while browsing on desktop. In Big Picture it always moves focus when set to Scroll.",
+              )}
+            >
+              <Segmented
+                value={settings.controllerLeftStickRole}
+                options={STICK_ROLE_OPTIONS}
+                onChange={(v) => update({ controllerLeftStickRole: v })}
+              />
+            </SettingRow>
+            <SettingRow
+              wide
+              label={t("Right stick")}
+              desc={t("What the right stick does while browsing on desktop.")}
+            >
+              <Segmented
+                value={settings.controllerRightStickRole}
+                options={STICK_ROLE_OPTIONS}
+                onChange={(v) => update({ controllerRightStickRole: v })}
+              />
+            </SettingRow>
+            <SliderRow
+              label={t("Scroll speed")}
+              sub={t("Maximum speed when scrolling pages with an analog stick.")}
+              min={CONTROLLER_SCROLL_SPEED_MIN}
+              max={CONTROLLER_SCROLL_SPEED_MAX}
+              step={50}
+              value={settings.controllerScrollSpeed}
+              display={t("{n} px/s", { n: settings.controllerScrollSpeed })}
+              resetTo={DEFAULT.controllerScrollSpeed}
+              onChange={(v) => update({ controllerScrollSpeed: v })}
+            />
+            <SliderRow
+              label={t("Scroll curve")}
+              sub={t(
+                "How progressive stick scrolling feels. 1.0× is linear; higher values give finer control near the center.",
+              )}
+              min={CONTROLLER_SCROLL_CURVE_MIN}
+              max={CONTROLLER_SCROLL_CURVE_MAX}
+              step={0.1}
+              value={settings.controllerScrollCurve}
+              display={`${settings.controllerScrollCurve.toFixed(1)}×`}
+              resetTo={DEFAULT.controllerScrollCurve}
+              onChange={(v) => update({ controllerScrollCurve: Math.round(v * 10) / 10 })}
+            />
             <SliderRow
               label={t("Deadzone")}
               sub={t(
                 "How far you push the stick before Harbor reacts. Raise it if the focus drifts on its own.",
               )}
-              min={0.05}
-              max={0.6}
-              step={0.05}
+              min={CONTROLLER_DEADZONE_MIN}
+              max={CONTROLLER_DEADZONE_MAX}
+              step={0.01}
               value={settings.controllerDeadzone}
               display={`${Math.round(settings.controllerDeadzone * 100)}%`}
               resetTo={DEFAULT.controllerDeadzone}
-              onChange={(v) => update({ controllerDeadzone: v })}
+              onChange={(v) => update({ controllerDeadzone: Math.round(v * 100) / 100 })}
             />
             <SliderRow
               label={t("Repeat speed")}
@@ -241,7 +305,7 @@ function SliderRow({
           className="harbor-slider min-w-0 flex-1"
           style={fillStyle(value, min, max, step)}
         />
-        <span className="w-[64px] shrink-0 text-end text-[15.5px] font-medium tabular-nums text-ink">
+        <span className="w-[78px] shrink-0 text-end text-[15.5px] font-medium tabular-nums text-ink">
           {display}
         </span>
         {resetTo !== undefined && (

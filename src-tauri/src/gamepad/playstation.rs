@@ -306,6 +306,7 @@ mod hid_windows {
                     GamepadEventPayload::Connected {
                         id: HID_PAD_ID,
                         name: name.to_string(),
+                        hid: true,
                     },
                 );
             }

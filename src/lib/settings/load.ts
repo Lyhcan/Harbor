@@ -35,6 +35,13 @@ import {
   sanitizeControllerCursorImage,
   sanitizeControllerCursorSize,
 } from "@/lib/gamepad/cursor";
+import {
+  sanitizeControllerCursorSpeed,
+  sanitizeControllerDeadzone,
+  sanitizeControllerScrollCurve,
+  sanitizeControllerScrollSpeed,
+  sanitizeControllerStickRole,
+} from "@/lib/gamepad/sticks";
 
 const RETIRED_GEMINI = new Set([
   "gemini-2.0-flash",
@@ -517,6 +524,18 @@ export function parseStoredSettings(raw: string | null): {
           ? parsed.fullscreenClockEnabled
           : DEFAULT.fullscreenClockEnabled,
       controllerCursor: sanitizeControllerCursor(parsed.controllerCursor),
+      controllerDeadzone: sanitizeControllerDeadzone(parsed.controllerDeadzone),
+      controllerLeftStickRole: sanitizeControllerStickRole(
+        parsed.controllerLeftStickRole,
+        DEFAULT.controllerLeftStickRole,
+      ),
+      controllerRightStickRole: sanitizeControllerStickRole(
+        parsed.controllerRightStickRole,
+        DEFAULT.controllerRightStickRole,
+      ),
+      controllerScrollSpeed: sanitizeControllerScrollSpeed(parsed.controllerScrollSpeed),
+      controllerScrollCurve: sanitizeControllerScrollCurve(parsed.controllerScrollCurve),
+      controllerCursorSpeed: sanitizeControllerCursorSpeed(parsed.controllerCursorSpeed),
       screensaverStyle:
         parsed.screensaverStyle === "catBoat" ||
         parsed.screensaverStyle === "halloween" ||

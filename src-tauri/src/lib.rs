@@ -1277,6 +1277,7 @@ pub fn run() {
                 let handle = app.handle().clone();
                 std::thread::spawn(move || discord_rp::run_loop(handle));
             }
+            gamepad::init_window_focus(&app.handle());
             gamepad::spawn(app.handle().clone());
             #[cfg(desktop)]
             if let Err(e) = tray::build(&app.handle()) {
@@ -1286,6 +1287,16 @@ pub fn run() {
         })
         .on_window_event(|window, event| {
             use tauri::Manager;
+
+            match event {
+                tauri::WindowEvent::Focused(focused) => {
+                    gamepad::set_window_focus_state(window.label(), *focused);
+                }
+                tauri::WindowEvent::Destroyed => {
+                    gamepad::remove_window_focus(window.label());
+                }
+                _ => {}
+            }
 
             #[cfg(target_os = "linux")]
             if window.label() == pip_window::PIP_LABEL {
@@ -1374,7 +1385,6 @@ pub fn run() {
                 }
                 tauri::WindowEvent::Focused(focused) => {
                     use tauri::Emitter;
-                    gamepad::set_window_focused(*focused);
                     if *focused
                         && (pip::window_pip_is_active(window.app_handle())
                             || tray::always_on_top_pref())

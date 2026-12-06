@@ -923,6 +923,24 @@ const settingsRefinements: Record<string, string> = {
   "Discard message": "Bỏ tin nhắn",
   "This message may already have been delivered. Sending it again can post it twice.":
     "Tin nhắn này có thể đã được gửi đến. Gửi lại có thể khiến nó bị đăng hai lần.",
+  "Left stick": "Cần trái",
+  "What the left stick does while browsing on desktop. In Big Picture it always moves focus when set to Scroll.":
+    "Chức năng của cần trái khi duyệt trên máy tính. Ở chế độ Big Picture, cần này luôn di chuyển tiêu điểm khi đặt thành Cuộn.",
+  "Right stick": "Cần phải",
+  "What the right stick does while browsing on desktop.":
+    "Chức năng của cần phải khi duyệt trên máy tính.",
+  Scroll: "Cuộn",
+  Cursor: "Con trỏ",
+  "Scroll speed": "Tốc độ cuộn",
+  "Maximum speed when scrolling pages with an analog stick.":
+    "Tốc độ tối đa khi cuộn trang bằng cần analog.",
+  "Scroll curve": "Đường cong cuộn",
+  "How progressive stick scrolling feels. 1.0× is linear; higher values give finer control near the center.":
+    "Độ mượt tăng tiến khi cuộn bằng cần. 1.0× là tuyến tính; giá trị cao hơn cho điều khiển tinh hơn gần tâm.",
+  "Cursor speed": "Tốc độ con trỏ",
+  "How fast the controller cursor moves across the screen.":
+    "Tốc độ con trỏ tay cầm di chuyển trên màn hình.",
+  "{n} px/s": "{n} px/giây",
 };
 
 export default settingsRefinements;

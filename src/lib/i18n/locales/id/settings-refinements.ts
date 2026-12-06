@@ -933,6 +933,24 @@ const settingsRefinements: Record<string, string> = {
   "Discard message": "Buang pesan",
   "This message may already have been delivered. Sending it again can post it twice.":
     "Pesan ini mungkin sudah terkirim. Mengirimnya lagi dapat membuatnya terkirim dua kali.",
+  "Left stick": "Stik kiri",
+  "What the left stick does while browsing on desktop. In Big Picture it always moves focus when set to Scroll.":
+    "Fungsi stik kiri saat menjelajah di desktop. Di Big Picture, stik ini selalu memindahkan fokus saat diatur ke Gulir.",
+  "Right stick": "Stik kanan",
+  "What the right stick does while browsing on desktop.":
+    "Fungsi stik kanan saat menjelajah di desktop.",
+  Scroll: "Gulir",
+  Cursor: "Kursor",
+  "Scroll speed": "Kecepatan gulir",
+  "Maximum speed when scrolling pages with an analog stick.":
+    "Kecepatan maksimum saat menggulir halaman dengan stik analog.",
+  "Scroll curve": "Kurva gulir",
+  "How progressive stick scrolling feels. 1.0× is linear; higher values give finer control near the center.":
+    "Seberapa progresif guliran stik terasa. 1.0× bersifat linear; nilai lebih tinggi memberi kontrol lebih halus di dekat tengah.",
+  "Cursor speed": "Kecepatan kursor",
+  "How fast the controller cursor moves across the screen.":
+    "Seberapa cepat kursor pengontrol bergerak di layar.",
+  "{n} px/s": "{n} px/d",
 };
 
 export default settingsRefinements;

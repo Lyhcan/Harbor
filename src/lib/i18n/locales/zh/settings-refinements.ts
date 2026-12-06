@@ -875,6 +875,24 @@ const settingsRefinements: Record<string, string> = {
   "Discard message": "丢弃消息",
   "This message may already have been delivered. Sending it again can post it twice.":
     "这条消息可能已经送达。再次发送可能会导致重复发布。",
+  "Left stick": "左摇杆",
+  "What the left stick does while browsing on desktop. In Big Picture it always moves focus when set to Scroll.":
+    "桌面浏览时左摇杆的功能。在大屏幕模式下，即使设为滚动也会始终移动焦点。",
+  "Right stick": "右摇杆",
+  "What the right stick does while browsing on desktop.":
+    "桌面浏览时右摇杆的功能。",
+  Scroll: "滚动",
+  Cursor: "光标",
+  "Scroll speed": "滚动速度",
+  "Maximum speed when scrolling pages with an analog stick.":
+    "使用模拟摇杆滚动页面时的最大速度。",
+  "Scroll curve": "滚动曲线",
+  "How progressive stick scrolling feels. 1.0× is linear; higher values give finer control near the center.":
+    "摇杆滚动的渐进手感。1.0× 为线性；更高数值可在中心附近提供更精细的控制。",
+  "Cursor speed": "光标速度",
+  "How fast the controller cursor moves across the screen.":
+    "手柄光标在屏幕上移动的速度。",
+  "{n} px/s": "{n} 像素/秒",
 };
 
 export default settingsRefinements;

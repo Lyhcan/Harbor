@@ -935,6 +935,24 @@ const settingsRefinements: Record<string, string> = {
   "Discard message": "Удалить сообщение",
   "This message may already have been delivered. Sending it again can post it twice.":
     "Возможно, это сообщение уже доставлено. Повторная отправка может опубликовать его дважды.",
+  "Left stick": "Левый стик",
+  "What the left stick does while browsing on desktop. In Big Picture it always moves focus when set to Scroll.":
+    "Действие левого стика при просмотре на рабочем столе. В режиме Big Picture при выборе «Прокрутка» он всегда перемещает фокус.",
+  "Right stick": "Правый стик",
+  "What the right stick does while browsing on desktop.":
+    "Действие правого стика при просмотре на рабочем столе.",
+  Scroll: "Прокрутка",
+  Cursor: "Курсор",
+  "Scroll speed": "Скорость прокрутки",
+  "Maximum speed when scrolling pages with an analog stick.":
+    "Максимальная скорость прокрутки страниц аналоговым стиком.",
+  "Scroll curve": "Кривая прокрутки",
+  "How progressive stick scrolling feels. 1.0× is linear; higher values give finer control near the center.":
+    "Плавность отклика прокрутки стиком. 1.0× — линейная; более высокие значения дают более точный контроль около центра.",
+  "Cursor speed": "Скорость курсора",
+  "How fast the controller cursor moves across the screen.":
+    "Насколько быстро курсор геймпада движется по экрану.",
+  "{n} px/s": "{n} пикс/с",
 };
 
 export default settingsRefinements;

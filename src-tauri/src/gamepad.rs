@@ -1,22 +1,28 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
-use gilrs::{Axis, Button, Event, EventType, GamepadId, Gilrs};
+use gilrs::ev::filter::{axis_dpad_to_button, Filter, Jitter};
+use gilrs::{Axis, Button, EventType, GamepadId, Gilrs, GilrsBuilder};
 
 mod playstation;
 use serde::Serialize;
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
 
 const EVENT_NAME: &str = "gamepad://event";
 const DPAD_THRESHOLD: f32 = 0.5;
 
 static GAMEPAD_ENABLED: AtomicBool = AtomicBool::new(true);
 static WINDOW_FOCUSED: AtomicBool = AtomicBool::new(true);
+static FOCUSED_WINDOWS: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
 static BACKGROUND_INPUT: AtomicBool = AtomicBool::new(false);
 static TOUCHPAD_POINTER: AtomicBool = AtomicBool::new(false);
 static GAMEPADS: OnceLock<Mutex<Vec<GamepadInfo>>> = OnceLock::new();
+
+fn focused_windows() -> &'static Mutex<HashSet<String>> {
+    FOCUSED_WINDOWS.get_or_init(|| Mutex::new(HashSet::new()))
+}
 
 fn gamepads() -> &'static Mutex<Vec<GamepadInfo>> {
     GAMEPADS.get_or_init(|| Mutex::new(Vec::new()))
@@ -38,6 +44,8 @@ enum GamepadEventPayload {
     Connected {
         id: u32,
         name: String,
+        #[serde(skip_serializing_if = "std::ops::Not::not")]
+        hid: bool,
     },
     Disconnected {
         id: u32,
@@ -351,7 +359,14 @@ fn handle_event(
         EventType::Connected => {
             let name = gilrs.gamepad(id).name().to_string();
             upsert(gid, &name);
-            emit(app, GamepadEventPayload::Connected { id: gid, name });
+            emit(
+                app,
+                GamepadEventPayload::Connected {
+                    id: gid,
+                    name,
+                    hid: false,
+                },
+            );
         }
         EventType::Disconnected => {
             remove(gid);
@@ -435,7 +450,11 @@ fn seed(gilrs: &Gilrs) {
 }
 
 fn run(app: AppHandle) {
-    let mut gilrs = match Gilrs::new() {
+    let mut gilrs = match GilrsBuilder::new()
+        .with_default_filters(false)
+        .set_update_state(false)
+        .build()
+    {
         Ok(g) => g,
         Err(e) => {
             eprintln!("[harbor::gamepad] init failed: {e}");
@@ -443,10 +462,23 @@ fn run(app: AppHandle) {
         }
     };
     seed(&gilrs);
+    // Keep D-pad axis->button mapping and light ADC jitter filtering, while
+    // dropping gilrs's hardcoded XInput deadzone so user deadzones down to 0%
+    // reach the frontend. update_state is disabled above so update() runs
+    // after Jitter rather than mutating cached axis values beforehand.
+    let jitter = Jitter { threshold: 0.004 };
     let mut dpad: HashMap<u32, DpadLatch> = HashMap::new();
     loop {
-        while let Some(Event { id, event, .. }) = gilrs.next_event() {
-            handle_event(&app, &gilrs, id, event, &mut dpad);
+        while let Some(ev) = gilrs
+            .next_event()
+            .filter_ev(&axis_dpad_to_button, &mut gilrs)
+            .filter_ev(&jitter, &mut gilrs)
+        {
+            if ev.is_dropped() {
+                continue;
+            }
+            gilrs.update(&ev);
+            handle_event(&app, &gilrs, ev.id, ev.event, &mut dpad);
         }
         std::thread::sleep(Duration::from_millis(8));
     }
@@ -477,8 +509,34 @@ pub fn gamepad_set_touchpad_pointer(enabled: bool) {
     TOUCHPAD_POINTER.store(enabled, Ordering::SeqCst);
 }
 
-pub fn set_window_focused(focused: bool) {
-    WINDOW_FOCUSED.store(focused, Ordering::SeqCst);
+fn update_focused_window_set(set: &mut HashSet<String>, label: &str, focused: bool) -> bool {
+    if focused {
+        set.insert(label.to_string());
+    } else {
+        set.remove(label);
+    }
+    !set.is_empty()
+}
+
+pub fn init_window_focus(app: &AppHandle) {
+    let mut set = focused_windows().lock().unwrap();
+    set.clear();
+    for (label, window) in app.webview_windows() {
+        if window.is_focused().unwrap_or(false) {
+            set.insert(label);
+        }
+    }
+    WINDOW_FOCUSED.store(!set.is_empty(), Ordering::SeqCst);
+}
+
+pub fn set_window_focus_state(label: &str, focused: bool) {
+    let mut set = focused_windows().lock().unwrap();
+    let any = update_focused_window_set(&mut set, label, focused);
+    WINDOW_FOCUSED.store(any, Ordering::SeqCst);
+}
+
+pub fn remove_window_focus(label: &str) {
+    set_window_focus_state(label, false);
 }
 
 #[cfg(test)]
@@ -554,5 +612,27 @@ mod tests {
             assert_eq!(map_axis_code(raw), None, "raw {raw} must not map");
             assert_eq!(hat_axis_code(raw), None, "raw {raw} must not map");
         }
+    }
+
+    #[test]
+    fn tracks_focus_across_multiple_harbor_windows() {
+        use std::collections::HashSet;
+
+        let mut set = HashSet::new();
+        assert!(super::update_focused_window_set(&mut set, "main", true));
+        // Moving focus to a PiP/player window keeps Harbor focused even if
+        // main's blur arrives after the secondary window's focus event.
+        assert!(super::update_focused_window_set(
+            &mut set,
+            "harbor-video-pip",
+            true
+        ));
+        assert!(super::update_focused_window_set(&mut set, "main", false));
+        // Destroying or blurring the remaining window drops focus cleanly.
+        assert!(!super::update_focused_window_set(
+            &mut set,
+            "harbor-video-pip",
+            false
+        ));
     }
 }

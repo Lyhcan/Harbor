@@ -2,6 +2,14 @@ import {
   DEFAULT_CONTROLLER_CURSOR_HIDE_MS,
   DEFAULT_CONTROLLER_CURSOR_SIZE,
 } from "@/lib/gamepad/cursor";
+import {
+  DEFAULT_CONTROLLER_CURSOR_SPEED,
+  DEFAULT_CONTROLLER_DEADZONE,
+  DEFAULT_CONTROLLER_LEFT_STICK_ROLE,
+  DEFAULT_CONTROLLER_RIGHT_STICK_ROLE,
+  DEFAULT_CONTROLLER_SCROLL_CURVE,
+  DEFAULT_CONTROLLER_SCROLL_SPEED,
+} from "@/lib/gamepad/sticks";
 import { DEFAULT_THEME } from "@/lib/theme";
 import { DEFAULT_FULLSCREEN_CLOCK_SIZE_PX } from "@/lib/local-time";
 import { AUTO_DISPLAY } from "@/lib/monitors";
@@ -145,8 +153,12 @@ export const DEFAULT: Settings = {
   remoteControlEnabled: false,
   controllerSupportEnabled: true,
   controllerBackgroundInput: false,
-  controllerDeadzone: 0.35,
-  controllerCursorSpeed: 900,
+  controllerDeadzone: DEFAULT_CONTROLLER_DEADZONE,
+  controllerLeftStickRole: DEFAULT_CONTROLLER_LEFT_STICK_ROLE,
+  controllerRightStickRole: DEFAULT_CONTROLLER_RIGHT_STICK_ROLE,
+  controllerScrollSpeed: DEFAULT_CONTROLLER_SCROLL_SPEED,
+  controllerScrollCurve: DEFAULT_CONTROLLER_SCROLL_CURVE,
+  controllerCursorSpeed: DEFAULT_CONTROLLER_CURSOR_SPEED,
   controllerCursor: "dot",
   controllerCursorImage: "",
   controllerCursorSize: DEFAULT_CONTROLLER_CURSOR_SIZE,

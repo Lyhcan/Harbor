@@ -401,7 +401,7 @@ export function bpSettingsControls(
       kind: "options",
       id: "controller",
       label: t("Controller navigation"),
-      value: boolValue(s.tvNavigation),
+      value: boolValue(s.controllerSupportEnabled),
       options: onOff(t),
     },
     {

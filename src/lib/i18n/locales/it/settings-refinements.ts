@@ -939,6 +939,24 @@ const settingsRefinements: Record<string, string> = {
   "Discard message": "Elimina messaggio",
   "This message may already have been delivered. Sending it again can post it twice.":
     "Questo messaggio potrebbe essere già stato recapitato. Inviarlo di nuovo può pubblicarlo due volte.",
+  "Left stick": "Levetta sinistra",
+  "What the left stick does while browsing on desktop. In Big Picture it always moves focus when set to Scroll.":
+    "Cosa fa la levetta sinistra durante la navigazione su desktop. In Big Picture sposta sempre la selezione quando è impostata su Scorrimento.",
+  "Right stick": "Levetta destra",
+  "What the right stick does while browsing on desktop.":
+    "Cosa fa la levetta destra durante la navigazione su desktop.",
+  Scroll: "Scorrimento",
+  Cursor: "Cursore",
+  "Scroll speed": "Velocità di scorrimento",
+  "Maximum speed when scrolling pages with an analog stick.":
+    "Velocità massima durante lo scorrimento delle pagine con una levetta analogica.",
+  "Scroll curve": "Curva di scorrimento",
+  "How progressive stick scrolling feels. 1.0× is linear; higher values give finer control near the center.":
+    "Quanto è progressivo lo scorrimento con la levetta. 1,0× è lineare; valori più alti offrono un controllo più preciso vicino al centro.",
+  "Cursor speed": "Velocità del cursore",
+  "How fast the controller cursor moves across the screen.":
+    "Quanto velocemente il cursore del controller si muove sullo schermo.",
+  "{n} px/s": "{n} px/s",
 };
 
 export default settingsRefinements;

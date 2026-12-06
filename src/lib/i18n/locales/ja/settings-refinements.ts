@@ -931,6 +931,24 @@ const settingsRefinements: Record<string, string> = {
   "Discard message": "メッセージを破棄",
   "This message may already have been delivered. Sending it again can post it twice.":
     "このメッセージはすでに届いている可能性があります。もう一度送信すると二重に投稿されることがあります。",
+  "Left stick": "左スティック",
+  "What the left stick does while browsing on desktop. In Big Picture it always moves focus when set to Scroll.":
+    "デスクトップで閲覧するときの左スティックの動作。Big Pictureでは「スクロール」設定時でも常にフォーカス移動になります。",
+  "Right stick": "右スティック",
+  "What the right stick does while browsing on desktop.":
+    "デスクトップで閲覧するときの右スティックの動作。",
+  Scroll: "スクロール",
+  Cursor: "カーソル",
+  "Scroll speed": "スクロール速度",
+  "Maximum speed when scrolling pages with an analog stick.":
+    "アナログスティックでページをスクロールする際の最大速度。",
+  "Scroll curve": "スクロールカーブ",
+  "How progressive stick scrolling feels. 1.0× is linear; higher values give finer control near the center.":
+    "スティックスクロールの加速特性。1.0×はリニア、値が大きいほど中央付近で細かな操作が可能になります。",
+  "Cursor speed": "カーソル速度",
+  "How fast the controller cursor moves across the screen.":
+    "コントローラーカーソルが画面上を移動する速さ。",
+  "{n} px/s": "{n} px/秒",
 };
 
 export default settingsRefinements;
