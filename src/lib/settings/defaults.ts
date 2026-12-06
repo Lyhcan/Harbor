@@ -3,6 +3,11 @@ import {
   DEFAULT_CONTROLLER_CURSOR_SIZE,
 } from "@/lib/gamepad/cursor";
 import {
+  DEFAULT_FOCUS_OUTLINE_COLOR,
+  DEFAULT_FOCUS_OUTLINE_STYLE,
+  DEFAULT_FOCUS_OUTLINE_THICKNESS,
+} from "@/lib/gamepad/focus-ring";
+import {
   DEFAULT_CONTROLLER_CURSOR_SPEED,
   DEFAULT_CONTROLLER_DEADZONE,
   DEFAULT_CONTROLLER_LEFT_STICK_ROLE,
@@ -168,6 +173,9 @@ export const DEFAULT: Settings = {
   controllerKeyboardSize: 100,
   controllerRepeatMs: 140,
   controllerInitialDelayMs: 400,
+  controllerFocusOutlineThickness: DEFAULT_FOCUS_OUTLINE_THICKNESS,
+  controllerFocusOutlineStyle: DEFAULT_FOCUS_OUTLINE_STYLE,
+  controllerFocusOutlineColor: DEFAULT_FOCUS_OUTLINE_COLOR,
   trailerQuality: "auto",
   autoplayTrailerQuality: "auto",
   detailTrailerAutoplay: false,

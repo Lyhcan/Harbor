@@ -325,7 +325,21 @@ export function hoverPreviewPanelLeave(): void {
 }
 
 export function setHoverPreviewPanel(el: HTMLElement | null): void {
+  if (panelEl === el) return;
   panelEl = el;
+  emit();
+}
+
+export function getActiveHoverPreviewPanel(focusedEl: HTMLElement): HTMLElement | null {
+  if (!open || !panelEl || !panelEl.isConnected) return null;
+  if (
+    open.el === focusedEl ||
+    focusedEl.contains(open.el) ||
+    open.el.contains(focusedEl)
+  ) {
+    return panelEl;
+  }
+  return null;
 }
 
 export function closeHoverPreview(mode: "soft" | "hard" = "hard"): void {

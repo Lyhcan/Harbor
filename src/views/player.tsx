@@ -746,6 +746,7 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     // Keep it opt-in so standard player hotkeys remain the default.
     enabled:
       settings.tvNavigation && settings.playerTvNavigation && !screenLocked && !src.pipDocked,
+    remoteBackEnabled: !screenLocked && !src.pipDocked,
     wrap: true,
     arrows: chromeVisible && !pipMode,
     onBack: () => {

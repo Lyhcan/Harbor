@@ -36,6 +36,11 @@ import {
   sanitizeControllerCursorSize,
 } from "@/lib/gamepad/cursor";
 import {
+  sanitizeFocusOutlineColor,
+  sanitizeFocusOutlineStyle,
+  sanitizeFocusOutlineThickness,
+} from "@/lib/gamepad/focus-ring";
+import {
   sanitizeControllerCursorSpeed,
   sanitizeControllerDeadzone,
   sanitizeControllerScrollCurve,
@@ -556,6 +561,11 @@ export function parseStoredSettings(raw: string | null): {
           ? parsed.controllerTouchpadPointer
           : DEFAULT.controllerTouchpadPointer,
       controllerCursorHideMs: sanitizeControllerCursorHideMs(parsed.controllerCursorHideMs),
+      controllerFocusOutlineThickness: sanitizeFocusOutlineThickness(
+        parsed.controllerFocusOutlineThickness,
+      ),
+      controllerFocusOutlineStyle: sanitizeFocusOutlineStyle(parsed.controllerFocusOutlineStyle),
+      controllerFocusOutlineColor: sanitizeFocusOutlineColor(parsed.controllerFocusOutlineColor),
       fullscreenClockFormat: sanitizeFullscreenClockFormat(parsed.fullscreenClockFormat),
       fullscreenClockStyle: sanitizeFullscreenClockStyle(parsed.fullscreenClockStyle),
       fullscreenClockShowSeconds:

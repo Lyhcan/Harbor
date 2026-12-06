@@ -47,6 +47,7 @@ export function NavArrow({
   return (
     <button
       type="button"
+      data-tv-skip="true"
       onClick={onClick}
       aria-label={label}
       tabIndex={tabIndex}
@@ -94,6 +95,7 @@ export function RailChevron({
     >
       <button
         type="button"
+        data-tv-skip="true"
         onClick={onClick}
         aria-label={label}
         tabIndex={visible ? 0 : -1}

@@ -349,7 +349,7 @@ aside[data-harbor-sidebar]::after {
   box-shadow: 0 2px 0 var(--kw-btn-drop) !important;
 }
 
-:is(button, a):is(.bg-accent, .bg-ink):not([role="switch"]):not(.h-1\\.5):not(.size-1\\.5):not(.h-3):not(.h-2):not(.w-\\[3px\\]):focus-visible {
+html:not([data-focus-ring-overlay="on"]) :is(button, a):is(.bg-accent, .bg-ink):not([role="switch"]):not(.h-1\\.5):not(.size-1\\.5):not(.h-3):not(.h-2):not(.w-\\[3px\\]):focus-visible {
   outline: 3px solid var(--kw-pink) !important;
   outline-offset: 3px !important;
 }
@@ -694,7 +694,8 @@ input[type="radio"] {
   box-shadow: 0 2px 0 var(--kw-pink-hot-drop) !important;
 }
 
-[role="switch"]:not(.hset-row):focus-visible, .hset-row:focus-visible .hset-switch {
+html:not([data-focus-ring-overlay="on"]) [role="switch"]:not(.hset-row):focus-visible,
+html:not([data-focus-ring-overlay="on"]) .hset-row:focus-visible .hset-switch {
   outline: 3px solid var(--kw-pink) !important;
   outline-offset: 3px !important;
 }
@@ -866,8 +867,8 @@ button.group\\/edge:active > span {
   animation: none;
 }
 
-[data-focused-card]:is(:focus-visible, [data-tv-focused="true"]) .harbor-poster,
-button.group:focus-visible .harbor-poster {
+html:not([data-focus-ring-overlay="on"]) [data-focused-card]:is(:focus-visible, [data-tv-focused="true"]) .harbor-poster,
+html:not([data-focus-ring-overlay="on"]) button.group:focus-visible .harbor-poster {
   border-color: #f0a0b8 !important;
   box-shadow: 0 0 0 3px rgba(240, 160, 184, 0.6), 0 8px 14px rgba(190, 160, 140, 0.42) !important;
 }

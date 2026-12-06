@@ -91,6 +91,7 @@ export function MinUIDock() {
       <FloatingTop />
       <div
         aria-hidden={chromeHidden}
+        data-tv-bottom-chrome
         data-tv-focus-scope={editing || undefined}
         className={`pointer-events-none fixed inset-x-0 bottom-0 z-[60] flex items-end justify-center transition-opacity duration-300 ${chromeHidden ? "opacity-0" : "opacity-100"}`}
         style={{

@@ -1,6 +1,8 @@
 import { ArrowDownUp, Check, CheckCheck, ChevronDown, EyeOff } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useT } from "@/lib/i18n";
+import { pushBackHandler } from "@/lib/back-intercept";
+import { advanceFocus, useTvFocusScope } from "@/lib/keyboard-navigation";
 
 type Sort = "oldest" | "newest";
 
@@ -27,18 +29,33 @@ function SortMenu({ sort, onSort }: { sort: Sort; onSort: (s: Sort) => void }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useTvFocusScope(open, menuRef);
 
   useEffect(() => {
     if (!open) return;
+    const closeAndRestore = () => {
+      setOpen(false);
+      window.requestAnimationFrame(() => {
+        if (btnRef.current?.isConnected) advanceFocus(btnRef.current);
+      });
+    };
     const onDown = (e: MouseEvent) => {
       if (!ref.current?.contains(e.target as Node)) setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape") closeAndRestore();
     };
+    const unbindBack = pushBackHandler(() => {
+      closeAndRestore();
+      return true;
+    });
     document.addEventListener("mousedown", onDown);
     document.addEventListener("keydown", onKey);
     return () => {
+      unbindBack();
       document.removeEventListener("mousedown", onDown);
       document.removeEventListener("keydown", onKey);
     };
@@ -47,6 +64,7 @@ function SortMenu({ sort, onSort }: { sort: Sort; onSort: (s: Sort) => void }) {
   return (
     <div ref={ref} className="relative">
       <button
+        ref={btnRef}
         onClick={() => setOpen((v) => !v)}
         aria-label={sort === "newest" ? t("Newest") : t("Oldest")}
         className="flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-white/[0.06] px-2.5 text-[13px] font-medium text-ink transition-colors hover:bg-white/[0.10] xl:gap-2 xl:ps-3.5 xl:pe-3"
@@ -59,13 +77,21 @@ function SortMenu({ sort, onSort }: { sort: Sort; onSort: (s: Sort) => void }) {
         />
       </button>
       {open && (
-        <div className="animate-fade-in absolute end-0 top-full z-30 mt-2 w-40 overflow-hidden rounded-lg border border-edge bg-elevated py-1.5 shadow-[0_18px_44px_-12px_rgba(0,0,0,0.6)]">
+        <div
+          ref={menuRef}
+          data-tv-focus-scope="true"
+          className="animate-fade-in absolute end-0 top-full z-30 mt-2 w-40 overflow-hidden rounded-lg border border-edge bg-elevated py-1.5 shadow-[0_18px_44px_-12px_rgba(0,0,0,0.6)]"
+        >
           {(["oldest", "newest"] as const).map((s) => (
             <button
               key={s}
+              data-tv-initial-focus={sort === s ? "" : undefined}
               onClick={() => {
                 onSort(s);
                 setOpen(false);
+                window.requestAnimationFrame(() => {
+                  if (btnRef.current?.isConnected) advanceFocus(btnRef.current);
+                });
               }}
               className={`flex w-full items-center justify-between px-4 py-2.5 text-start text-[13px] transition-colors ${
                 sort === s ? "bg-ink/10 text-ink" : "text-ink-muted hover:bg-raised hover:text-ink"

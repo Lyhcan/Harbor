@@ -63,6 +63,7 @@ export function WindowControlButton({
   const button = (
     <button
       type="button"
+      data-tv-skip="true"
       data-tauri-drag-region="false"
       aria-label={label}
       onClick={onClick}
@@ -91,6 +92,7 @@ export function WindowControlButton({
   return (
     <button
       type="button"
+      data-tv-skip="true"
       data-tauri-drag-region="false"
       aria-label={label}
       onClick={onClick}

@@ -893,6 +893,23 @@ const settingsRefinements: Record<string, string> = {
   "How fast the controller cursor moves across the screen.":
     "手柄光标在屏幕上移动的速度。",
   "{n} px/s": "{n} 像素/秒",
+  "Focus outline": "焦点轮廓",
+  "Customize the focus outline shown when navigating with a controller or keyboard.":
+    "自定义使用手柄或键盘导航时显示的焦点轮廓。",
+  "Focused item preview": "焦点项目预览",
+  "Focus outline thickness": "焦点轮廓粗细",
+  "Border thickness of the controller and keyboard focus outline.":
+    "手柄与键盘焦点轮廓的边框粗细。",
+  "Focus outline style": "焦点轮廓样式",
+  "Choose a double contrast halo, a clean ring, or a soft outer glow.":
+    "选择双层高对比度光环、简洁描边或柔和外发光效果。",
+  Double: "双层",
+  Glow: "发光",
+  "Focus outline color": "焦点轮廓颜色",
+  "Follow your active theme accent color or force a high-contrast black and white outline.":
+    "跟随当前主题强调色，或强制使用高对比度黑白轮廓。",
+  "Theme accent": "主题强调色",
+  "High contrast": "高对比度",
 };
 
 export default settingsRefinements;

@@ -427,6 +427,9 @@ export function AddonsView({ active = true }: { active?: boolean }) {
         </div>
         {tab === "browse" && (
           <div
+            inert={!filtersOpen}
+            aria-hidden={!filtersOpen}
+            data-tv-skip={!filtersOpen ? "true" : undefined}
             className={`grid transition-[grid-template-rows,opacity,margin-top] duration-300 ease-out ${
               filtersOpen ? "mt-4 grid-rows-[1fr] opacity-100" : "mt-0 grid-rows-[0fr] opacity-0"
             }`}

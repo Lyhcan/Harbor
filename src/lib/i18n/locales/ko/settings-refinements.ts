@@ -936,6 +936,23 @@ const settingsRefinements: Record<string, string> = {
   "How fast the controller cursor moves across the screen.":
     "컨트롤러 커서가 화면에서 움직이는 속도입니다.",
   "{n} px/s": "{n} px/s",
+  "Focus outline": "포커스 윤곽선",
+  "Customize the focus outline shown when navigating with a controller or keyboard.":
+    "컨트롤러나 키보드로 탐색할 때 표시되는 포커스 윤곽선을 사용자 설정합니다.",
+  "Focused item preview": "포커스 항목 미리 보기",
+  "Focus outline thickness": "포커스 윤곽선 두께",
+  "Border thickness of the controller and keyboard focus outline.":
+    "컨트롤러와 키보드 포커스 윤곽선의 테두리 두께입니다.",
+  "Focus outline style": "포커스 윤곽선 스타일",
+  "Choose a double contrast halo, a clean ring, or a soft outer glow.":
+    "이중 대비 후광, 깔끔한 링, 부드러운 외부 광채 중에서 선택하세요.",
+  Double: "이중선",
+  Glow: "광채",
+  "Focus outline color": "포커스 윤곽선 색상",
+  "Follow your active theme accent color or force a high-contrast black and white outline.":
+    "활성 테마 강조 색상을 따르거나 고대비 흑백 윤곽선을 강제 적용합니다.",
+  "Theme accent": "테마 강조색",
+  "High contrast": "고대비",
 };
 
 export default settingsRefinements;

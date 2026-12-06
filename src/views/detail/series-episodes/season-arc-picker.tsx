@@ -2,6 +2,8 @@ import { ChevronDown } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useT } from "@/lib/i18n";
+import { pushBackHandler } from "@/lib/back-intercept";
+import { advanceFocus, useTvFocusScope } from "@/lib/keyboard-navigation";
 import { seasonPill } from "@/lib/season-name";
 import { NewBadge } from "../badges";
 
@@ -52,21 +54,34 @@ export function SeasonArcPicker({
   const mainItems = items.filter((i) => !i.extra);
   const extraItems = items.filter((i) => i.extra);
 
+  useTvFocusScope(open, menuRef);
+
   useEffect(() => {
     if (!menu) return;
     const close = () => setMenu(null);
+    const closeAndRestore = () => {
+      setMenu(null);
+      window.requestAnimationFrame(() => {
+        if (btnRef.current?.isConnected) advanceFocus(btnRef.current);
+      });
+    };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") close();
+      if (e.key === "Escape") closeAndRestore();
     };
     const onScroll = (e: Event) => {
       if (menuRef.current?.contains(e.target as Node)) return;
       close();
     };
+    const unbindBack = pushBackHandler(() => {
+      closeAndRestore();
+      return true;
+    });
     window.addEventListener("mousedown", close);
     window.addEventListener("keydown", onKey);
     window.addEventListener("scroll", onScroll, true);
     window.addEventListener("resize", close);
     return () => {
+      unbindBack();
       window.removeEventListener("mousedown", close);
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("scroll", onScroll, true);
@@ -96,9 +111,13 @@ export function SeasonArcPicker({
     return (
       <button
         key={item.key}
+        data-tv-initial-focus={isActive ? "" : undefined}
         onClick={() => {
           onSelect(item.key);
           setMenu(null);
+          window.requestAnimationFrame(() => {
+            if (btnRef.current?.isConnected) advanceFocus(btnRef.current);
+          });
         }}
         className={`flex w-full items-center justify-between gap-3 px-4 py-2.5 text-start transition-colors ${
           isActive ? "bg-ink/10 text-ink" : "text-ink hover:bg-raised"
@@ -157,6 +176,7 @@ export function SeasonArcPicker({
         createPortal(
           <div
             ref={menuRef}
+            data-tv-focus-scope="true"
             onMouseDown={(e) => e.stopPropagation()}
             style={{ right: menu.right, top: menu.top, bottom: menu.bottom }}
             className="animate-fade-in fixed z-[200] w-72 overflow-hidden rounded-lg border border-edge bg-elevated py-1.5 shadow-[0_18px_44px_-12px_rgba(0,0,0,0.6)]"

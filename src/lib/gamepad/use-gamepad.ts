@@ -22,7 +22,13 @@ import {
   type PadMode,
 } from "./bindings";
 import { runPadAction } from "./dispatch";
-import { POINTER_YIELD_EVENT, pointerOnLookup, pointerShown } from "./pointer-target";
+import {
+  POINTER_YIELD_EVENT,
+  hidePhysicalCursor,
+  pointerOnLookup,
+  pointerShown,
+  showPhysicalCursor,
+} from "./pointer-target";
 import { readPlayerPadContext, resolvePlayerPadModalRouting } from "./routing";
 import { isGamepadCaptured } from "./capture";
 import { publishGamepads } from "./store";
@@ -375,6 +381,7 @@ export function useGamepad(): void {
         return;
       }
       if (isGamepadCaptured()) return;
+      hidePhysicalCursor();
       const { pad } = bindRef.current;
       const modifier = PAD_MODIFIERS.find((m) => m !== button && heldModifiers.has(m));
       if (!modifier && PAD_MODIFIERS.includes(button) && modifierInUse(pad, padMode(), button)) {
@@ -420,6 +427,9 @@ export function useGamepad(): void {
       const dz = cfgRef.current.deadzone;
 
       if (lookupMode()) {
+        if (!isGamepadCaptured() && Math.hypot(x, y) > Math.max(dz, 0.15)) {
+          hidePhysicalCursor();
+        }
         if (side === "left") {
           const dir = resolveDominantStickDir(x, y, dz, prevDir);
           if (dir === prevDir) return;
@@ -453,6 +463,14 @@ export function useGamepad(): void {
       const configuredRole =
         side === "left" ? cfgRef.current.leftStickRole : cfgRef.current.rightStickRole;
       const effRole = effectiveStickRole(side, configuredRole, inBp);
+
+      if (
+        !isGamepadCaptured() &&
+        Math.hypot(x, y) > Math.max(dz, 0.15) &&
+        (effRole !== "off" || (playerRef.current && !contentOverlayOpen()))
+      ) {
+        hidePhysicalCursor();
+      }
 
       if (playerRef.current && !contentOverlayOpen()) {
         if (cursorRef.current && effRole === "cursor") {
@@ -560,6 +578,7 @@ export function useGamepad(): void {
           void seedList();
           break;
         case "touch":
+          if (p.touching && !isGamepadCaptured()) hidePhysicalCursor();
           pushTouch(p.x, p.y, p.touching, p.id);
           break;
         case "button":
@@ -617,6 +636,7 @@ export function useGamepad(): void {
       resetLiveGamepad();
       resetTouch();
       unlisten?.();
+      showPhysicalCursor();
       void invoke("gamepad_set_enabled", { enabled: false }).catch(() => {});
     };
   }, [enabled]);

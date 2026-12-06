@@ -602,6 +602,7 @@ function WinBtn({
   return (
     <button
       type="button"
+      data-tv-skip="true"
       onClick={onClick}
       aria-label={label}
       title={label}

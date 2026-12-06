@@ -941,6 +941,23 @@ const settingsRefinements: Record<string, string> = {
   "How fast the controller cursor moves across the screen.":
     "Tốc độ con trỏ tay cầm di chuyển trên màn hình.",
   "{n} px/s": "{n} px/giây",
+  "Focus outline": "Viền tiêu điểm",
+  "Customize the focus outline shown when navigating with a controller or keyboard.":
+    "Tùy chỉnh viền tiêu điểm hiển thị khi điều hướng bằng tay cầm hoặc bàn phím.",
+  "Focused item preview": "Xem trước mục được chọn",
+  "Focus outline thickness": "Độ dày viền tiêu điểm",
+  "Border thickness of the controller and keyboard focus outline.":
+    "Độ dày đường viền tiêu điểm cho tay cầm và bàn phím.",
+  "Focus outline style": "Kiểu viền tiêu điểm",
+  "Choose a double contrast halo, a clean ring, or a soft outer glow.":
+    "Chọn quầng tương phản kép, vòng gọn gàng hoặc phát sáng dịu bên ngoài.",
+  Double: "Kép",
+  Glow: "Phát sáng",
+  "Focus outline color": "Màu viền tiêu điểm",
+  "Follow your active theme accent color or force a high-contrast black and white outline.":
+    "Theo màu nhấn của giao diện hiện tại hoặc dùng viền đen trắng độ tương phản cao.",
+  "Theme accent": "Màu giao diện",
+  "High contrast": "Tương phản cao",
 };
 
 export default settingsRefinements;

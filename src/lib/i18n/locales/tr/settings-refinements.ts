@@ -955,6 +955,23 @@ const settingsRefinements: Record<string, string> = {
   "How fast the controller cursor moves across the screen.":
     "Oyun kumandası imlecinin ekranda ne kadar hızlı hareket edeceği.",
   "{n} px/s": "{n} px/sn",
+  "Focus outline": "Odak çerçevesi",
+  "Customize the focus outline shown when navigating with a controller or keyboard.":
+    "Kumanda veya klavyeyle gezinirken gösterilen odak çerçevesini özelleştirin.",
+  "Focused item preview": "Odaklanılan öğe önizlemesi",
+  "Focus outline thickness": "Odak çerçevesi kalınlığı",
+  "Border thickness of the controller and keyboard focus outline.":
+    "Kumanda ve klavye odak çerçevesinin kenar kalınlığı.",
+  "Focus outline style": "Odak çerçevesi stili",
+  "Choose a double contrast halo, a clean ring, or a soft outer glow.":
+    "Çift kontrastlı hale, sade halka veya yumuşak dış parlama seçin.",
+  Double: "Çift",
+  Glow: "Parlama",
+  "Focus outline color": "Odak çerçevesi rengi",
+  "Follow your active theme accent color or force a high-contrast black and white outline.":
+    "Etkin tema vurgu rengini izleyin veya yüksek kontrastlı siyah-beyaz çerçeve kullanın.",
+  "Theme accent": "Tema vurgusu",
+  "High contrast": "Yüksek kontrast",
 };
 
 export default settingsRefinements;

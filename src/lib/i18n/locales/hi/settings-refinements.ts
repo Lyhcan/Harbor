@@ -921,6 +921,23 @@ const settingsRefinements: Record<string, string> = {
   "How fast the controller cursor moves across the screen.":
     "कंट्रोलर कर्सर स्क्रीन पर कितनी तेज़ी से चलता है।",
   "{n} px/s": "{n} px/s",
+  "Focus outline": "फ़ोकस आउटलाइन",
+  "Customize the focus outline shown when navigating with a controller or keyboard.":
+    "कंट्रोलर या कीबोर्ड से नेविगेट करते समय दिखने वाली फ़ोकस आउटलाइन को कस्टमाइज़ करें।",
+  "Focused item preview": "फ़ोकस किए गए आइटम का पूर्वावलोकन",
+  "Focus outline thickness": "फ़ोकस आउटलाइन की मोटाई",
+  "Border thickness of the controller and keyboard focus outline.":
+    "कंट्रोलर और कीबोर्ड फ़ोकस आउटलाइन की बॉर्डर मोटाई।",
+  "Focus outline style": "फ़ोकस आउटलाइन शैली",
+  "Choose a double contrast halo, a clean ring, or a soft outer glow.":
+    "दोहरा कंट्रास्ट हेलो, साफ़ रिंग या हल्की बाहरी चमक चुनें।",
+  Double: "दोहरा",
+  Glow: "चमक",
+  "Focus outline color": "फ़ोकस आउटलाइन का रंग",
+  "Follow your active theme accent color or force a high-contrast black and white outline.":
+    "अपनी सक्रिय थीम का एक्सेंट रंग अपनाएं या हाई-कंट्रास्ट काला और सफ़ेद आउटलाइन चुनें।",
+  "Theme accent": "थीम रंग",
+  "High contrast": "उच्च कंट्रास्ट",
 };
 
 export default settingsRefinements;

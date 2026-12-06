@@ -3186,7 +3186,7 @@ html[data-theme-card="stremio"] button.group:not([data-no-card-ring]):hover > .r
   transition-delay: 0ms;
 }
 
-html:not([data-input-modality="pointer"])
+html:not([data-input-modality="pointer"]):not([data-focus-ring-overlay="on"])
   [data-focused-card]:is(:focus-visible, [data-tv-focused="true"])
   .harbor-poster {
   box-shadow:
@@ -4370,7 +4370,7 @@ html[data-theme-layout="minui"] .anime-award-banner-logo {
   outline: none !important;
 }
 
-html:not([data-input-modality="pointer"])
+html:not([data-input-modality="pointer"]):not([data-focus-ring-overlay="on"])
   :is(button, a, select, summary, input, textarea, [tabindex]):focus-visible:not(
     :where(
       [data-profile-picker][role="dialog"][tabindex="-1"],
@@ -4385,6 +4385,39 @@ html:not([data-input-modality="pointer"])
   ) {
   outline: 2px solid var(--color-accent) !important;
   outline-offset: 2px;
+}
+
+html[data-focus-ring-overlay="on"][data-input-modality="keys"] :focus-visible {
+  outline: none !important;
+}
+
+html[data-gamepad-cursor-hide="on"],
+html[data-gamepad-cursor-hide="on"] * {
+  cursor: none !important;
+}
+
+html[data-gamepad-cursor-hide="on"]:not([data-gamepad-pointer])
+  button.group:not([data-no-card-ring]):hover
+  .harbor-card-ring::after,
+html[data-focus-ring-overlay="on"][data-input-modality="keys"]:not([data-gamepad-pointer])
+  button.group[data-tv-focused="true"]:not([data-no-card-ring]):hover
+  .harbor-card-ring::after,
+html[data-gamepad-cursor-hide="on"]:not([data-gamepad-pointer])[data-theme-card="stremio"]
+  button.group:not([data-no-card-ring]):hover
+  .harbor-poster::after,
+html[data-focus-ring-overlay="on"][data-input-modality="keys"]:not([data-gamepad-pointer])[data-theme-card="stremio"]
+  button.group[data-tv-focused="true"]:not([data-no-card-ring]):hover
+  .harbor-poster::after {
+  content: none !important;
+  box-shadow: none !important;
+}
+
+html[data-focus-ring-overlay="on"][data-input-modality="keys"]
+  :is([data-continue-card-trigger], button.group:has(> [data-preview-anchor])):focus-visible,
+html[data-gamepad-pointer]
+  :is([data-continue-card-trigger], button.group:has(> [data-preview-anchor])):focus-visible {
+  --tw-ring-shadow: 0 0 #0000 !important;
+  box-shadow: none !important;
 }
 
 /* A plugin's row gives its items a poster, and its own page may name a backdrop; either way that
@@ -5704,7 +5737,7 @@ textarea.hset-field {
   box-shadow: inset 0 0 0 1px var(--color-edge);
 }
 
-html:not([data-input-modality="pointer"]) [data-settings-search-field]:has(input:focus-visible) {
+html:not([data-input-modality="pointer"]):not([data-focus-ring-overlay="on"]) [data-settings-search-field]:has(input:focus-visible) {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
@@ -7397,12 +7430,12 @@ button.hset-rail-me:hover,
   border-radius: var(--poster-radius, 12px) !important;
 }
 
-[data-tv-search-nav-focused="true"] {
+html:not([data-focus-ring-overlay="on"]) [data-tv-search-nav-focused="true"] {
   outline: 2px solid var(--color-accent) !important;
   outline-offset: 2px;
 }
 
-[data-tv-search-editing-focused="true"] {
+html:not([data-focus-ring-overlay="on"]) [data-tv-search-editing-focused="true"] {
   outline: 2px solid var(--color-accent) !important;
   outline-offset: 2px;
 }
@@ -7625,11 +7658,11 @@ button.hset-rail-me:hover,
   opacity: 1 !important;
 }
 
-[data-tv-search-nav-focused="true"] {
+html:not([data-focus-ring-overlay="on"]) [data-tv-search-nav-focused="true"] {
   outline: 2px solid var(--color-accent) !important;
   outline-offset: 2px;
 }
-[data-tv-search-editing-focused="true"] {
+html:not([data-focus-ring-overlay="on"]) [data-tv-search-editing-focused="true"] {
   outline: 2px solid var(--color-accent) !important;
   outline-offset: 2px;
 }

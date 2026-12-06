@@ -1,5 +1,6 @@
 import type { CalendarPosterSize } from "@/lib/calendar";
 import type { ControllerCursorId } from "@/lib/gamepad/cursor";
+import type { FocusOutlineColor, FocusOutlineStyle } from "@/lib/gamepad/focus-ring";
 import type { ControllerStickRole } from "@/lib/gamepad/sticks";
 import type { ThemeSettings } from "@/lib/theme";
 import type { CustomList } from "@/lib/lists/types";
@@ -245,6 +246,9 @@ export type Settings = {
   controllerKeyboardSize: number;
   controllerRepeatMs: number;
   controllerInitialDelayMs: number;
+  controllerFocusOutlineThickness: number;
+  controllerFocusOutlineStyle: FocusOutlineStyle;
+  controllerFocusOutlineColor: FocusOutlineColor;
   trailerQuality: "auto" | "360p" | "720p" | "1080p" | "best";
   autoplayTrailerQuality: Settings["trailerQuality"];
   detailTrailerAutoplay: boolean;

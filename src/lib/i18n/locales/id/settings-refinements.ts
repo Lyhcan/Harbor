@@ -951,6 +951,23 @@ const settingsRefinements: Record<string, string> = {
   "How fast the controller cursor moves across the screen.":
     "Seberapa cepat kursor pengontrol bergerak di layar.",
   "{n} px/s": "{n} px/d",
+  "Focus outline": "Garis tepi fokus",
+  "Customize the focus outline shown when navigating with a controller or keyboard.":
+    "Sesuaikan garis tepi fokus yang ditampilkan saat menavigasi dengan pengontrol atau keyboard.",
+  "Focused item preview": "Pratinjau item yang difokuskan",
+  "Focus outline thickness": "Ketebalan garis tepi fokus",
+  "Border thickness of the controller and keyboard focus outline.":
+    "Ketebalan batas garis tepi fokus untuk pengontrol dan keyboard.",
+  "Focus outline style": "Gaya garis tepi fokus",
+  "Choose a double contrast halo, a clean ring, or a soft outer glow.":
+    "Pilih halo kontras ganda, cincin bersih, atau cahaya luar yang lembut.",
+  Double: "Ganda",
+  Glow: "Cahaya",
+  "Focus outline color": "Warna garis tepi fokus",
+  "Follow your active theme accent color or force a high-contrast black and white outline.":
+    "Ikuti warna aksen tema aktif atau gunakan garis tepi hitam dan putih berkontras tinggi.",
+  "Theme accent": "Aksen tema",
+  "High contrast": "Kontras tinggi",
 };
 
 export default settingsRefinements;

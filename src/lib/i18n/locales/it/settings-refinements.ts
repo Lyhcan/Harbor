@@ -957,6 +957,23 @@ const settingsRefinements: Record<string, string> = {
   "How fast the controller cursor moves across the screen.":
     "Quanto velocemente il cursore del controller si muove sullo schermo.",
   "{n} px/s": "{n} px/s",
+  "Focus outline": "Bordo di messa a fuoco",
+  "Customize the focus outline shown when navigating with a controller or keyboard.":
+    "Personalizza il bordo di messa a fuoco mostrato durante la navigazione con controller o tastiera.",
+  "Focused item preview": "Anteprima elemento selezionato",
+  "Focus outline thickness": "Spessore del bordo di messa a fuoco",
+  "Border thickness of the controller and keyboard focus outline.":
+    "Spessore del bordo di evidenziazione per controller e tastiera.",
+  "Focus outline style": "Stile del bordo di messa a fuoco",
+  "Choose a double contrast halo, a clean ring, or a soft outer glow.":
+    "Scegli un doppio alone ad alto contrasto, un anello pulito o un bagliore esterno morbido.",
+  Double: "Doppio",
+  Glow: "Bagliore",
+  "Focus outline color": "Colore del bordo di messa a fuoco",
+  "Follow your active theme accent color or force a high-contrast black and white outline.":
+    "Segui il colore principale del tema attivo oppure forza un bordo bianco e nero ad alto contrasto.",
+  "Theme accent": "Colore del tema",
+  "High contrast": "Alto contrasto",
 };
 
 export default settingsRefinements;

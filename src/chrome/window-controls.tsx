@@ -67,6 +67,7 @@ function Ctl({
   return (
     <button
       type="button"
+      data-tv-skip="true"
       aria-label={label}
       title={label}
       onClick={onClick}

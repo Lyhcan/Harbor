@@ -138,6 +138,7 @@ import { RemoteHostMount } from "@/lib/remote/host-mount";
 import { RemoteOpenBridge } from "@/lib/remote/remote-open-bridge";
 import { PlayOnModal } from "@/components/play-on-modal";
 import { ControllerConnectedToast } from "@/components/controller-connected-toast";
+import { FocusRingOverlay } from "@/components/focus-ring-overlay";
 import { GamepadRunner } from "@/components/gamepad-runner";
 import { ProfileIdentitySync } from "@/lib/profile-identity-sync";
 import { HarborAvatarSync } from "@/components/harbor-avatar-sync";
@@ -644,6 +645,7 @@ export function App({ onReady }: { onReady?: () => void }) {
                                                       </AfterFirstPaint>
                                                       <PlayOnModal />
                                                       <GamepadRunner />
+                                                      <FocusRingOverlay />
                                                       <ControllerConnectedToast />
                                                       <AfterFirstPaint>
                                                         <DiscordPresence />
@@ -1145,6 +1147,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
 
   useKeyboardNavigation({
     enabled: settings.tvNavigation && !player && !picker && !bigPicture,
+    remoteBackEnabled: !bigPicture,
     wrap: false,
     onBack: handleTvBack,
     onBackToNav: handleTvBackToNav,

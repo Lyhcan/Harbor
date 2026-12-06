@@ -959,6 +959,23 @@ const settingsRefinements: Record<string, string> = {
   "How fast the controller cursor moves across the screen.":
     "مدى سرعة حركة مؤشر وحدة التحكم عبر الشاشة.",
   "{n} px/s": "{n} بكسل/ث",
+  "Focus outline": "إطار التركيز",
+  "Customize the focus outline shown when navigating with a controller or keyboard.":
+    "خصّص إطار التركيز الذي يظهر عند التنقل باستخدام وحدة التحكم أو لوحة المفاتيح.",
+  "Focused item preview": "معاينة العنصر المحدّد",
+  "Focus outline thickness": "سُمك إطار التركيز",
+  "Border thickness of the controller and keyboard focus outline.":
+    "سُمك حافة إطار التركيز لوحدة التحكم ولوحة المفاتيح.",
+  "Focus outline style": "نمط إطار التركيز",
+  "Choose a double contrast halo, a clean ring, or a soft outer glow.":
+    "اختر هالة مزدوجة عالية التباين، أو حلقة واضحة، أو توهّجًا خارجيًا ناعمًا.",
+  Double: "مزدوج",
+  Glow: "توهّج",
+  "Focus outline color": "لون إطار التركيز",
+  "Follow your active theme accent color or force a high-contrast black and white outline.":
+    "اتبع لون السمة النشطة أو فرض إطارًا باللونين الأبيض والأسود عالي التباين.",
+  "Theme accent": "لون السمة",
+  "High contrast": "تباين عالٍ",
 };
 
 export default settingsRefinements;

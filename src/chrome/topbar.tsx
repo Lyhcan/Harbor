@@ -142,6 +142,7 @@ export function Topbar({ connecting = false }: { connecting?: boolean } = {}) {
     IS_TAURI && !settings.useNativeTitleBar && settings.hybridTitleBar && !fullscreen;
   return (
     <header
+      data-tv-top-chrome
       data-cleannav={settings.topbarAppearance === "transparent" ? "on" : undefined}
       className={`pointer-events-none fixed inset-x-0 top-0 ${connecting ? "z-[130]" : "z-[55]"} h-20`}
     >

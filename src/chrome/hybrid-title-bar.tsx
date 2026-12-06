@@ -19,6 +19,8 @@ export function HybridTitleBar({ suppressed = false }: { suppressed?: boolean })
   return (
     <div
       data-tauri-drag-region
+      data-tv-top-chrome
+      data-hybrid-title-bar
       className="fixed inset-x-0 top-0 z-[140] h-9 select-none border-b border-edge-soft/70 bg-canvas/80 backdrop-blur-md"
     >
       <div className="absolute left-0 top-0 flex h-full items-center">
@@ -161,6 +163,7 @@ function WinBtn({
     <div className="group/ctl relative flex h-full">
       <button
         type="button"
+        data-tv-skip="true"
         aria-label={label}
         onClick={onClick}
         className={`flex h-full ${native ? "w-[46px]" : "w-[52px]"} items-center justify-center text-ink-muted transition-colors duration-100 ${
@@ -234,6 +237,7 @@ function MacDot({
   return (
     <button
       type="button"
+      data-tv-skip="true"
       aria-label={label}
       onClick={onClick}
       className="group/dot flex h-[13px] w-[13px] items-center justify-center rounded-full ring-1 ring-black/15"

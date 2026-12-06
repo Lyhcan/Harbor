@@ -949,6 +949,23 @@ const settingsRefinements: Record<string, string> = {
   "How fast the controller cursor moves across the screen.":
     "コントローラーカーソルが画面上を移動する速さ。",
   "{n} px/s": "{n} px/秒",
+  "Focus outline": "フォーカス枠",
+  "Customize the focus outline shown when navigating with a controller or keyboard.":
+    "コントローラーやキーボードで操作するときに表示されるフォーカス枠をカスタマイズします。",
+  "Focused item preview": "フォーカス項目のプレビュー",
+  "Focus outline thickness": "フォーカス枠の太さ",
+  "Border thickness of the controller and keyboard focus outline.":
+    "コントローラーとキーボード操作時のフォーカス枠の太さです。",
+  "Focus outline style": "フォーカス枠のスタイル",
+  "Choose a double contrast halo, a clean ring, or a soft outer glow.":
+    "コントラストを高める二重ハロー、シンプルなリング、やわらかな外側の発光から選びます。",
+  Double: "二重",
+  Glow: "発光",
+  "Focus outline color": "フォーカス枠の色",
+  "Follow your active theme accent color or force a high-contrast black and white outline.":
+    "使用中のテーマのアクセントカラーに合わせるか、高コントラストの白黒枠にします。",
+  "Theme accent": "テーマカラー",
+  "High contrast": "ハイコントラスト",
 };
 
 export default settingsRefinements;

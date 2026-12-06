@@ -2,16 +2,18 @@ import { stableCardNavigationRect } from "@/lib/poster-backdrop-expansion";
 
 export type Dir = "up" | "down" | "left" | "right";
 
-const SELECTOR = [
-  "a[href]",
-  "button:not([disabled])",
-  'input:not([disabled]):not([type="hidden"])',
-  "select:not([disabled])",
-  "textarea:not([disabled])",
+export const FOCUSABLE_SELECTOR = [
+  'a[href]:not([tabindex="-1"])',
+  'button:not([disabled]):not([tabindex="-1"])',
+  'input:not([disabled]):not([type="hidden"]):not([tabindex="-1"])',
+  'select:not([disabled]):not([tabindex="-1"])',
+  'textarea:not([disabled]):not([tabindex="-1"])',
   '[tabindex]:not([tabindex="-1"])',
-  '[contenteditable="true"]',
+  '[contenteditable="true"]:not([tabindex="-1"])',
   '[data-focusable="true"]',
 ].join(", ");
+
+const SELECTOR = FOCUSABLE_SELECTOR;
 
 const KEY_TO_DIR: Record<string, Dir> = {
   ArrowUp: "up",
@@ -91,12 +93,43 @@ export function navOwnsFocus(el: HTMLElement | null): boolean {
   return !!el && el.hasAttribute("data-tv-focused");
 }
 
+export function hasHiddenAncestor(el: HTMLElement): boolean {
+  let node = el.parentElement;
+  while (node && node !== document.body && node !== document.documentElement) {
+    const cs = window.getComputedStyle(node);
+    if (
+      cs.display === "none" ||
+      cs.visibility === "hidden" ||
+      Number.parseFloat(cs.opacity) === 0
+    ) {
+      return true;
+    }
+    const singleOverflow = cs.overflow && !cs.overflow.includes(" ") ? cs.overflow : "";
+    const clipsX = /(hidden|clip)/.test(
+      cs.overflowX && cs.overflowX !== "visible" ? cs.overflowX : singleOverflow,
+    );
+    const clipsY = /(hidden|clip)/.test(
+      cs.overflowY && cs.overflowY !== "visible" ? cs.overflowY : singleOverflow,
+    );
+    if (clipsX || clipsY) {
+      const cr = node.getBoundingClientRect();
+      if ((clipsY && cr.height <= 0.5) || (clipsX && cr.width <= 0.5)) {
+        return true;
+      }
+    }
+    node = node.parentElement;
+  }
+  return false;
+}
+
 export function isVisible(el: HTMLElement) {
   if (!el.isConnected) return false;
-  if (el.closest('[hidden], [inert], [aria-hidden="true"]')) return false;
+  if (el.closest('[hidden], [inert], [aria-hidden="true"], [data-layer-inactive], [data-tv-skip]'))
+    return false;
   const style = window.getComputedStyle(el);
   if (style.display === "none" || style.visibility === "hidden" || parseFloat(style.opacity) === 0)
     return false;
+  if (hasHiddenAncestor(el)) return false;
   const rect = el.getBoundingClientRect();
   if (rect.width <= 0 || rect.height <= 0) return false;
   if (el.getClientRects().length === 0) return false;
@@ -114,16 +147,20 @@ export function isOnScreen(el: HTMLElement, margin = ONSCREEN_MARGIN): boolean {
     return false;
   }
   let node = el.parentElement;
-  const clips = /(auto|scroll|hidden|clip)/;
-  while (node && node !== document.body) {
+  const clips = /(auto|scroll|hidden|clip|overlay)/;
+  while (node && node !== document.body && node !== document.documentElement) {
     const s = window.getComputedStyle(node);
-    if (clips.test(s.overflowX) || clips.test(s.overflowY)) {
+    const singleOverflow = s.overflow && !s.overflow.includes(" ") ? s.overflow : "";
+    const clipsX = clips.test(s.overflowX && s.overflowX !== "visible" ? s.overflowX : singleOverflow);
+    const clipsY = clips.test(s.overflowY && s.overflowY !== "visible" ? s.overflowY : singleOverflow);
+    if (clipsX || clipsY) {
       const cr = node.getBoundingClientRect();
+      if ((clipsY && cr.height <= 0.5) || (clipsX && cr.width <= 0.5)) return false;
+      const mx = /(auto|scroll|overlay)/.test(s.overflowX) ? margin : 4;
+      const my = /(auto|scroll|overlay)/.test(s.overflowY) ? margin : 4;
       if (
-        r.right <= cr.left - margin ||
-        r.left >= cr.right + margin ||
-        r.bottom <= cr.top - margin ||
-        r.top >= cr.bottom + margin
+        (clipsX && (r.right <= cr.left - mx || r.left >= cr.right + mx)) ||
+        (clipsY && (r.bottom <= cr.top - my || r.top >= cr.bottom + my))
       ) {
         return false;
       }
@@ -383,6 +420,120 @@ export function findClosestByY(from: HTMLElement, candidates: HTMLElement[]): HT
   return best;
 }
 
+export function findClosestByX(
+  from: HTMLElement,
+  candidates: HTMLElement[],
+  dir?: "up" | "down",
+): HTMLElement | null {
+  const src = getRect(from);
+  const directional = candidates.filter((el) => {
+    if (el === from) return false;
+    if (!dir) return true;
+    const dst = getRect(el);
+    return dir === "down" ? dst.cy > src.cy + 4 : dst.cy < src.cy - 4;
+  });
+
+  if (directional.length === 0) return null;
+
+  let pool = directional;
+  if (dir) {
+    let minPrimary = Number.POSITIVE_INFINITY;
+    const gaps = directional.map((el) => {
+      const dst = getRect(el);
+      const primary =
+        dir === "down" ? Math.max(0, dst.top - src.bottom) : Math.max(0, src.top - dst.bottom);
+      if (primary < minPrimary) minPrimary = primary;
+      return { el, primary };
+    });
+    const bandSlack = 48;
+    pool = gaps.filter((g) => g.primary <= minPrimary + bandSlack).map((g) => g.el);
+  }
+
+  let best: HTMLElement | null = null;
+  let bestScore = Number.POSITIVE_INFINITY;
+  for (const el of pool) {
+    const dst = getRect(el);
+    const dx = Math.abs(dst.cx - src.cx);
+    const dy = Math.abs(dst.cy - src.cy);
+    const score = dx * 10 + dy;
+    if (score < bestScore) {
+      bestScore = score;
+      best = el;
+    }
+  }
+  return best;
+}
+
+export function findNearestToPoint(
+  point: { cx: number; cy: number },
+  candidates: HTMLElement[],
+  dir?: Dir,
+): HTMLElement | null {
+  if (candidates.length === 0) return null;
+  let pool = candidates;
+  if (dir) {
+    const directional = candidates.filter((el) => {
+      const dst = getRect(el);
+      if (dir === "down") return dst.cy >= point.cy - 8;
+      if (dir === "up") return dst.cy <= point.cy + 8;
+      if (dir === "right") return dst.cx >= point.cx - 8;
+      return dst.cx <= point.cx + 8;
+    });
+    if (directional.length > 0) pool = directional;
+  }
+
+  let best: HTMLElement | null = null;
+  let bestDist = Number.POSITIVE_INFINITY;
+  for (const el of pool) {
+    const dst = getRect(el);
+    const dist = Math.hypot(dst.cx - point.cx, dst.cy - point.cy);
+    if (dist < bestDist) {
+      bestDist = dist;
+      best = el;
+    }
+  }
+  return best;
+}
+
+export function stepRangeInput(input: HTMLInputElement, dir: "left" | "right"): boolean {
+  if (input.disabled || input.readOnly || input.type !== "range") return false;
+  const minRaw = input.min !== "" ? Number(input.min) : 0;
+  const maxRaw = input.max !== "" ? Number(input.max) : 100;
+  const min = Number.isFinite(minRaw) ? minRaw : 0;
+  const max = Number.isFinite(maxRaw) ? maxRaw : 100;
+  if (max <= min) return false;
+
+  const stepAttr = input.step;
+  let step = 1;
+  if (stepAttr === "any") {
+    step = (max - min) / 20;
+  } else if (stepAttr !== "") {
+    const parsedStep = Number(stepAttr);
+    if (Number.isFinite(parsedStep) && parsedStep > 0) step = parsedStep;
+  }
+
+  const curRaw = Number(input.value);
+  const cur = Number.isFinite(curRaw) ? curRaw : min;
+  const rtl = isRtl(input);
+  const sign = (dir === "right" ? 1 : -1) * (rtl ? -1 : 1);
+
+  const stepStr = String(step);
+  const dotIdx = stepStr.indexOf(".");
+  const decimals = dotIdx >= 0 ? Math.min(6, stepStr.length - dotIdx - 1) : 0;
+  const next = Math.min(max, Math.max(min, Number((cur + sign * step).toFixed(decimals))));
+  if (next === cur) return false;
+
+  const valueSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+  if (valueSetter) {
+    valueSetter.call(input, String(next));
+  } else {
+    input.value = String(next);
+  }
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  input.dispatchEvent(new Event("change", { bubbles: true }));
+  return true;
+}
+
 export function hasInlineStartNeighbor(
   active: HTMLElement,
   root: ParentNode = document,
@@ -454,7 +605,11 @@ export function findBest(
       ? overlap(src.top, src.bottom, dst.top, dst.bottom)
       : overlap(src.left, src.right, dst.left, dst.right);
 
-    const overlapBonus = axisOverlap > 0 ? axisOverlap * 10 : 0;
+    const minSpan = horizontal
+      ? Math.max(1, Math.min(src.height, dst.height))
+      : Math.max(1, Math.min(src.width, dst.width));
+    const overlapRatio = Math.min(1, axisOverlap / minSpan);
+    const overlapBonus = overlapRatio * 48;
     const score = primary * 10 + secondary * 3 - overlapBonus;
 
     if (score < bestScore) {

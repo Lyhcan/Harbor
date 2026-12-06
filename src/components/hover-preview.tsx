@@ -7,6 +7,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { useContextMenu } from "@/lib/context-menu";
+import { pushBackHandler } from "@/lib/back-intercept";
 import { setPreviewTmdbKey } from "@/lib/hover-preview/preview-data";
 import { hoverPeekOwner } from "@/lib/hover-preview/ownership";
 import {
@@ -96,6 +97,14 @@ export function HoverPreview() {
   ]);
 
   const snap = useSyncExternalStore(subscribeHoverPreview, getHoverPreviewSnapshot);
+  const previewOpen = snap.status === "open";
+  useEffect(() => {
+    if (!previewOpen) return;
+    return pushBackHandler(() => {
+      closeHoverPreview("hard");
+      return true;
+    });
+  }, [previewOpen]);
 
   const [scene, setScene] = useState<Scene | null>(null);
   const sceneRef = useRef<Scene | null>(null);
@@ -321,7 +330,7 @@ export function HoverPreview() {
   }, [scene?.exiting, scene?.seq, reduced]);
 
   useLayoutEffect(() => {
-    if (scene && !scene.exiting) setHoverPreviewPanel(panelRef.current);
+    if (scene && scene.pos && !scene.exiting) setHoverPreviewPanel(panelRef.current);
     else setHoverPreviewPanel(null);
   }, [scene]);
 
@@ -421,6 +430,7 @@ export function HoverPreview() {
       >
         <div
           ref={panelRef}
+          data-hover-preview-panel="true"
           role="presentation"
           aria-hidden
           onPointerEnter={hoverPreviewPanelEnter}

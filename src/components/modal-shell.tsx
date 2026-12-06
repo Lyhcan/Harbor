@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
+import { TvModalClose } from "@/components/tv-modal-close";
+import { pushBackHandler } from "@/lib/back-intercept";
+import {
+  captureFocusReturn,
+  getFocusable,
+  getTvFocusState,
+  tvFocus,
+} from "@/lib/keyboard-navigation";
 
 const EXIT_MS = 190;
 
@@ -79,6 +87,38 @@ export function ModalShell({
   const dialogRef = useRef<HTMLDivElement>(null);
   useEscape(onDismiss, true, dialogRef);
 
+  useEffect(() => captureFocusReturn(), []);
+
+  useEffect(() => {
+    return pushBackHandler(() => {
+      if ((document.activeElement as Element | null)?.closest?.("[data-dropdown-menu]")) {
+        return false;
+      }
+      const dialogs = document.querySelectorAll('[role="dialog"][aria-modal="true"]');
+      if (dialogs[dialogs.length - 1] !== dialogRef.current) return false;
+      onDismiss();
+      return true;
+    });
+  }, [onDismiss]);
+
+  useEffect(() => {
+    if (closing) return;
+    const id = window.requestAnimationFrame(() => {
+      const root = dialogRef.current;
+      if (!root || !root.isConnected) return;
+      const active = document.activeElement;
+      if (active instanceof HTMLElement && root.contains(active)) return;
+      if (root.querySelector("[autofocus]")) return;
+      if (getTvFocusState().modality !== "keys") return;
+      const target =
+        root.querySelector<HTMLElement>("[data-tv-initial-focus]") ??
+        getFocusable(root)[0] ??
+        null;
+      if (target) tvFocus(target);
+    });
+    return () => window.cancelAnimationFrame(id);
+  }, [closing]);
+
   return createPortal(
     <div
       className={`fixed inset-0 z-[240] grid place-items-center p-8 ${backdropClassName ?? ""} ${
@@ -95,12 +135,14 @@ export function ModalShell({
         role="dialog"
         aria-modal="true"
         aria-labelledby={labelledBy}
+        data-tv-focus-scope={closing ? undefined : "true"}
         onMouseDown={(e) => e.stopPropagation()}
         style={{ width: `min(${width}px, 100%)` }}
         className={`flex max-h-[86vh] flex-col overflow-hidden rounded-md bg-surface ${
           closing ? "animate-dialog-out" : "animate-dialog-in"
         }`}
       >
+        <TvModalClose onClose={onDismiss} label="Close" />
         {children}
       </div>
     </div>,

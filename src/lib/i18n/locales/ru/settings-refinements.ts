@@ -953,6 +953,23 @@ const settingsRefinements: Record<string, string> = {
   "How fast the controller cursor moves across the screen.":
     "Насколько быстро курсор геймпада движется по экрану.",
   "{n} px/s": "{n} пикс/с",
+  "Focus outline": "Контур фокуса",
+  "Customize the focus outline shown when navigating with a controller or keyboard.":
+    "Настройте контур фокуса, отображаемый при навигации с геймпада или клавиатуры.",
+  "Focused item preview": "Предпросмотр элемента в фокусе",
+  "Focus outline thickness": "Толщина контура фокуса",
+  "Border thickness of the controller and keyboard focus outline.":
+    "Толщина рамки выделения фокуса для геймпада и клавиатуры.",
+  "Focus outline style": "Стиль контура фокуса",
+  "Choose a double contrast halo, a clean ring, or a soft outer glow.":
+    "Выберите двойной контрастный ореол, чёткое кольцо или мягкое внешнее свечение.",
+  Double: "Двойной",
+  Glow: "Свечение",
+  "Focus outline color": "Цвет контура фокуса",
+  "Follow your active theme accent color or force a high-contrast black and white outline.":
+    "Использовать акцентный цвет активной темы или высококонтрастный чёрно-белый контур.",
+  "Theme accent": "Цвет темы",
+  "High contrast": "Высокий контраст",
 };
 
 export default settingsRefinements;

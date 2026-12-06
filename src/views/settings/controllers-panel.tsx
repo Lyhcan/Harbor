@@ -15,6 +15,18 @@ import {
   CONTROLLER_SCROLL_SPEED_MIN,
   type ControllerStickRole,
 } from "@/lib/gamepad/sticks";
+import {
+  DEFAULT_FOCUS_OUTLINE_THICKNESS,
+  FOCUS_OUTLINE_THICKNESS_MAX,
+  FOCUS_OUTLINE_THICKNESS_MIN,
+  isLightSurface,
+  resolveFocusPalette,
+  sanitizeFocusOutlineColor,
+  sanitizeFocusOutlineStyle,
+  sanitizeFocusOutlineThickness,
+  type FocusOutlineColor,
+  type FocusOutlineStyle,
+} from "@/lib/gamepad/focus-ring";
 import { ROW_DESC, Section, Segmented, ToggleRow } from "./shared";
 import { SettingGroup, SettingRow } from "./kit";
 import { ButtonGlyph, type GlyphKind } from "./controllers-panel/button-glyphs";
@@ -47,6 +59,17 @@ const STICK_ROLE_OPTIONS: ReadonlyArray<{ value: ControllerStickRole; label: str
   { value: "navigate", label: "Move focus" },
   { value: "cursor", label: "Cursor" },
   { value: "off", label: "Off" },
+];
+
+const FOCUS_STYLE_OPTIONS: ReadonlyArray<{ value: FocusOutlineStyle; label: string }> = [
+  { value: "double", label: "Double" },
+  { value: "ring", label: "Ring" },
+  { value: "glow", label: "Glow" },
+];
+
+const FOCUS_COLOR_OPTIONS: ReadonlyArray<{ value: FocusOutlineColor; label: string }> = [
+  { value: "accent", label: "Theme accent" },
+  { value: "high-contrast", label: "High contrast" },
 ];
 
 export function ControllersPanel() {
@@ -98,6 +121,8 @@ export function ControllersPanel() {
           <ControllerPreview enabled={enabled} />
 
           {enabled && <CursorSection />}
+
+          <FocusOutlineSection />
 
           <Section
             title={t("Connected controllers")}
@@ -313,5 +338,80 @@ function SliderRow({
         )}
       </div>
     </SettingRow>
+  );
+}
+
+function FocusOutlineSection() {
+  const t = useT();
+  const { settings, update } = useSettings();
+  const thickness = sanitizeFocusOutlineThickness(settings.controllerFocusOutlineThickness);
+  const styleMode = sanitizeFocusOutlineStyle(settings.controllerFocusOutlineStyle);
+  const colorMode = sanitizeFocusOutlineColor(settings.controllerFocusOutlineColor);
+  const palette = resolveFocusPalette({
+    colorMode,
+    style: styleMode,
+    thickness,
+    lightSurface: isLightSurface(),
+  });
+
+  return (
+    <Section
+      title={t("Focus outline")}
+      subtitle={t(
+        "Customize the focus outline shown when navigating with a controller or keyboard.",
+      )}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-[12px] bg-elevated px-5 py-4">
+        <span className="text-[14.5px] font-medium text-ink-muted">
+          {t("Focused item preview")}
+        </span>
+        <div
+          aria-hidden="true"
+          className="flex h-11 min-w-[148px] items-center justify-center rounded-xl bg-surface px-5 text-[14px] font-semibold text-ink"
+          style={{
+            border: `${palette.borderWidth}px solid ${palette.borderColor}`,
+            boxShadow: palette.boxShadow,
+          }}
+        >
+          {t("Select")}
+        </div>
+      </div>
+
+      <SliderRow
+        label={t("Focus outline thickness")}
+        sub={t("Border thickness of the controller and keyboard focus outline.")}
+        min={FOCUS_OUTLINE_THICKNESS_MIN}
+        max={FOCUS_OUTLINE_THICKNESS_MAX}
+        step={1}
+        value={thickness}
+        display={t("{n} px", { n: thickness })}
+        resetTo={DEFAULT_FOCUS_OUTLINE_THICKNESS}
+        onChange={(v) => update({ controllerFocusOutlineThickness: v })}
+      />
+
+      <SettingRow
+        label={t("Focus outline style")}
+        desc={t("Choose a double contrast halo, a clean ring, or a soft outer glow.")}
+      >
+        <Segmented
+          value={styleMode}
+          options={FOCUS_STYLE_OPTIONS}
+          onChange={(v) => update({ controllerFocusOutlineStyle: v })}
+        />
+      </SettingRow>
+
+      <SettingRow
+        label={t("Focus outline color")}
+        desc={t(
+          "Follow your active theme accent color or force a high-contrast black and white outline.",
+        )}
+      >
+        <Segmented
+          value={colorMode}
+          options={FOCUS_COLOR_OPTIONS}
+          onChange={(v) => update({ controllerFocusOutlineColor: v })}
+        />
+      </SettingRow>
+    </Section>
   );
 }
