@@ -107,7 +107,12 @@ export function ModalShell({
       const root = dialogRef.current;
       if (!root || !root.isConnected) return;
       const active = document.activeElement;
-      if (active instanceof HTMLElement && root.contains(active)) return;
+      if (
+        active instanceof HTMLElement &&
+        root.contains(active) &&
+        !active.matches('[tabindex="-1"]:not([data-focusable="true"])')
+      )
+        return;
       if (root.querySelector("[autofocus]")) return;
       if (getTvFocusState().modality !== "keys") return;
       const target =

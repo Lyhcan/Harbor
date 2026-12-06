@@ -7446,6 +7446,21 @@ html:not([data-focus-ring-overlay="on"]) [data-tv-search-editing-focused="true"]
   transition: filter 240ms ease-out;
 }
 
+[data-card-action-host] {
+  transition: transform 180ms var(--ease-out), filter 180ms var(--ease-out);
+}
+
+[data-card-action-host][data-pad-holding="true"] {
+  transform: scale(0.97);
+  filter: brightness(0.92);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-card-action-host][data-pad-holding="true"] {
+    transform: none;
+  }
+}
+
 .hset-form-page {
   display: flex;
   flex-direction: column;

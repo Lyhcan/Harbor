@@ -976,6 +976,19 @@ const settingsRefinements: Record<string, string> = {
     "اتبع لون السمة النشطة أو فرض إطارًا باللونين الأبيض والأسود عالي التباين.",
   "Theme accent": "لون السمة",
   "High contrast": "تباين عالٍ",
+  "Card actions": "إجراءات البطاقات",
+  "Choose what controller buttons do on Continue Watching and catalog cards while browsing.":
+    "اختر ما تفعله أزرار وحدة التحكم على بطاقات متابعة المشاهدة وبطاقات الكتالوج أثناء التصفح.",
+  "Continue Watching quick press": "الضغط السريع في متابعة المشاهدة",
+  "What a quick press on the primary button (A / Cross) does on a Continue Watching card.":
+    "ما يفعله الضغط السريع على الزر الأساسي (A / X) على بطاقة متابعة المشاهدة.",
+  "Hold Select on cards": "الضغط المطول على التحديد في البطاقات",
+  "What holding the primary button (A / Cross) on any card does. Set to Off for instant press on every card.":
+    "ما يفعله الضغط المطول على الزر الأساسي (A / X) على أي بطاقة. اضبطه على إيقاف للاستجابة الفورية.",
+  "Secondary button on cards": "الزر الثانوي على البطاقات",
+  "What the secondary button (X / Square) does when a card is focused while browsing.":
+    "ما يفعله الزر الثانوي (X / المربع) عندما يكون التركيز على بطاقة أثناء التصفح.",
+  "Context menu": "قائمة السياق",
 };
 
 export default settingsRefinements;

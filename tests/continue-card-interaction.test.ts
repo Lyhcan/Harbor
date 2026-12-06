@@ -202,6 +202,8 @@ function harness(
     },
     "@/lib/manual-watched": { isManualWatchedDismissed: () => false },
     "@/lib/active-profile-id": { isNuvioProviderActive: () => false },
+    "@/lib/gamepad/card-actions": { CARD_ACTION_EVENT: "harbor:card-action" },
+    "@/lib/hover-preview/store": { closeHoverPreview: empty },
   };
   const load = (path: string) => {
     const mod = { exports: {} as any };

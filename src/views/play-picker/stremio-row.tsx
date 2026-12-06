@@ -20,6 +20,7 @@ export function StremioRow({
   addonLogo,
   match = null,
   playedLast = false,
+  initialFocus = false,
   onPlay,
   onIntent,
   onIntentCancel,
@@ -32,6 +33,7 @@ export function StremioRow({
   addonLogo: string | null;
   playedLast?: boolean;
   match?: "same" | "close" | null;
+  initialFocus?: boolean;
   onPlay: () => void;
   /** Fired once a source is deliberately focused or hovered long enough to count as intent. */
   onIntent?: () => void;
@@ -88,101 +90,120 @@ export function StremioRow({
       : t("Download");
   return (
     <div
+      data-source-row=""
       onPointerEnter={onIntent ? intentSoon : undefined}
       onPointerLeave={onIntent ? cancelIntent : undefined}
       onFocus={onIntent ? intentSoon : undefined}
-      className={`flex items-stretch gap-5 rounded-2xl bg-elevated/40 p-5 ring-1 transition-colors ${
-        failed ? "ring-danger/40 bg-danger/5" : playedLast ? "ring-accent/70" : "ring-edge-soft/50"
-      }`}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) cancelIntent();
+      }}
+      className="flex items-stretch gap-2"
     >
-      <div className="flex w-[68px] shrink-0 flex-col items-center justify-center">
-        <AddonLogo
-          addonId={stream.addonId}
-          addonName={addonName}
-          manifestLogo={addonLogo}
-          size="tile"
-        />
-      </div>
-      <div className="flex min-w-0 flex-1 flex-col justify-center gap-1.5">
-        {playedLast && <PlayedLastBadge />}
-        <p className="whitespace-pre-line text-[16px] font-semibold leading-snug text-ink [overflow-wrap:anywhere]">
-          {bidiLines(headline)}
-        </p>
-        {description && (
-          <p className="whitespace-pre-line text-[14px] leading-snug text-ink-muted [overflow-wrap:anywhere]">
-            {bidiLines(description)}
+      <button
+        type="button"
+        data-source-play-button=""
+        data-tv-initial-focus={initialFocus ? "" : undefined}
+        onClick={() => {
+          if (!preparing && !queued) onPlay();
+        }}
+        aria-disabled={preparing || queued}
+        aria-label={`${headline}${description ? ` — ${description}` : ""}`}
+        className={`group flex min-w-0 flex-1 items-stretch gap-5 rounded-2xl bg-elevated/40 p-5 text-start ring-1 transition-colors hover:bg-elevated/60 aria-disabled:cursor-default ${
+          failed ? "ring-danger/40 bg-danger/5" : playedLast ? "ring-accent/70" : "ring-edge-soft/50"
+        }`}
+      >
+        <div className="flex w-[68px] shrink-0 flex-col items-center justify-center">
+          <AddonLogo
+            addonId={stream.addonId}
+            addonName={addonName}
+            manifestLogo={addonLogo}
+            size="tile"
+          />
+        </div>
+        <div className="flex min-w-0 flex-1 flex-col justify-center gap-1.5">
+          {playedLast && <PlayedLastBadge />}
+          <p className="whitespace-pre-line text-[16px] font-semibold leading-snug text-ink [overflow-wrap:anywhere]">
+            {bidiLines(headline)}
           </p>
-        )}
-        {(badges.length > 0 || match || stream.edition || dubSub) && (
-          <div className="flex flex-wrap items-center gap-1.5">
-            <HostMatchChip match={match} />
-            {dubSub && <DubSubPill kind={dubSub} size="sm" />}
-            {badges.map((k) => (
-              <FormatBadge key={k} kind={k} size="sm" />
-            ))}
-            <RuleBadges stream={stream} size="sm" />
-            <EditionChip stream={stream} />
-          </div>
-        )}
-        {failed && (
-          <p className="text-[13px] font-medium text-danger">{t("Unavailable, try another.")}</p>
-        )}
-      </div>
-      <div className="flex shrink-0 items-center gap-2 self-center">
-        {link && <CopyLinkButton url={link} size={16} className="h-9 w-9" />}
-        <button
-          type="button"
-          onClick={() => {
-            if (!preparing && !queued) onPlay();
-          }}
-          aria-disabled={preparing || queued}
-          aria-label={download ? downloadLabel : t("Play")}
-          className={
-            download
-              ? `source-download-button flex h-9 min-w-[116px] shrink-0 items-center justify-center gap-2.5 rounded-full border px-5 text-[13px] font-medium tracking-tight transition-[transform,background-color,border-color,color] duration-150 ease-out active:scale-[0.96] active:duration-100 aria-disabled:cursor-default aria-disabled:active:scale-100 motion-reduce:transition-none ${
-                  queued
-                    ? "border-accent/25 bg-accent-soft text-accent"
-                    : "border-ink/[0.06] bg-ink/[0.04] text-ink hover:scale-[1.02] hover:bg-ink/[0.07] aria-disabled:hover:scale-100"
-                }`
-              : "flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-accent text-canvas shadow-[0_2px_6px_rgba(0,0,0,0.2),inset_0_1px_0_rgba(255,255,255,0.18)] transition-[transform,box-shadow,background-color,color] duration-150 ease-out hover:shadow-[0_5px_14px_rgba(0,0,0,0.24),inset_0_1px_0_rgba(255,255,255,0.18)] active:scale-[0.96] active:duration-100"
-          }
-        >
-          {preparing ? (
-            <>
-              <TrailingDots />
-              <span>{t("Preparing")}</span>
-            </>
-          ) : queued ? (
-            <>
-              <Check size={16} strokeWidth={2.5} aria-hidden="true" />
-              <span>{t("Added")}</span>
-            </>
-          ) : download ? (
-            <>
-              <span className="relative h-4 w-4 shrink-0" aria-hidden="true">
-                <Download
-                  size={16}
-                  strokeWidth={2.2}
-                  className="source-download-morph-icon source-download-morph-icon-default absolute inset-0"
-                />
-                <Check
-                  size={16}
-                  strokeWidth={2.5}
-                  className="source-download-morph-icon source-download-morph-icon-check absolute inset-0"
-                />
-              </span>
-              <span>{t("Download")}</span>
-            </>
-          ) : (
-            <Play size={26} fill="currentColor" className="ml-0.5" />
+          {description && (
+            <p className="whitespace-pre-line text-[14px] leading-snug text-ink-muted [overflow-wrap:anywhere]">
+              {bidiLines(description)}
+            </p>
           )}
-        </button>
-        {download && (
-          <span className="sr-only" aria-live="polite">
-            {downloadState === "idle" ? "" : downloadLabel}
+          {(badges.length > 0 || match || stream.edition || dubSub) && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <HostMatchChip match={match} />
+              {dubSub && <DubSubPill kind={dubSub} size="sm" />}
+              {badges.map((k) => (
+                <FormatBadge key={k} kind={k} size="sm" />
+              ))}
+              <RuleBadges stream={stream} size="sm" />
+              <EditionChip stream={stream} />
+            </div>
+          )}
+          {failed && (
+            <p className="text-[13px] font-medium text-danger">{t("Unavailable, try another.")}</p>
+          )}
+        </div>
+        <div className="flex shrink-0 items-center self-center">
+          <span
+            aria-hidden="true"
+            className={
+              download
+                ? `source-download-button flex h-9 min-w-[116px] shrink-0 items-center justify-center gap-2.5 rounded-full border px-5 text-[13px] font-medium tracking-tight transition-[transform,background-color,border-color,color] duration-150 ease-out group-active:scale-[0.96] group-aria-disabled:group-active:scale-100 motion-reduce:transition-none ${
+                    queued
+                      ? "border-accent/25 bg-accent-soft text-accent"
+                      : "border-ink/[0.06] bg-ink/[0.04] text-ink group-hover:scale-[1.02] group-hover:bg-ink/[0.07] group-aria-disabled:group-hover:scale-100"
+                  }`
+                : "flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-accent text-canvas shadow-[0_2px_6px_rgba(0,0,0,0.2),inset_0_1px_0_rgba(255,255,255,0.18)] transition-[transform,box-shadow,background-color,color] duration-150 ease-out group-hover:shadow-[0_5px_14px_rgba(0,0,0,0.24),inset_0_1px_0_rgba(255,255,255,0.18)] group-active:scale-[0.96] group-active:duration-100"
+            }
+          >
+            {preparing ? (
+              <>
+                <TrailingDots />
+                <span>{t("Preparing")}</span>
+              </>
+            ) : queued ? (
+              <>
+                <Check size={16} strokeWidth={2.5} aria-hidden="true" />
+                <span>{t("Added")}</span>
+              </>
+            ) : download ? (
+              <>
+                <span className="relative h-4 w-4 shrink-0" aria-hidden="true">
+                  <Download
+                    size={16}
+                    strokeWidth={2.2}
+                    className="source-download-morph-icon source-download-morph-icon-default absolute inset-0"
+                  />
+                  <Check
+                    size={16}
+                    strokeWidth={2.5}
+                    className="source-download-morph-icon source-download-morph-icon-check absolute inset-0"
+                  />
+                </span>
+                <span>{t("Download")}</span>
+              </>
+            ) : (
+              <Play size={26} fill="currentColor" className="ml-0.5" />
+            )}
           </span>
-        )}
-      </div>
+        </div>
+      </button>
+      {link && (
+        <div className="flex shrink-0 items-center self-center">
+          <CopyLinkButton
+            url={link}
+            size={16}
+            className="h-10 w-10 rounded-xl bg-elevated/40 ring-1 ring-edge-soft/50"
+          />
+        </div>
+      )}
+      {download && (
+        <span className="sr-only" aria-live="polite">
+          {downloadState === "idle" ? "" : downloadLabel}
+        </span>
+      )}
     </div>
   );
 }

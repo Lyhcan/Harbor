@@ -966,6 +966,19 @@ const settingsRefinements: Record<string, string> = {
     "使用中のテーマのアクセントカラーに合わせるか、高コントラストの白黒枠にします。",
   "Theme accent": "テーマカラー",
   "High contrast": "ハイコントラスト",
+  "Card actions": "カード操作",
+  "Choose what controller buttons do on Continue Watching and catalog cards while browsing.":
+    "ブラウズ中の「視聴を続ける」カードやカタログカードでのコントローラーボタンの動作を選びます。",
+  "Continue Watching quick press": "視聴を続けるの短押し",
+  "What a quick press on the primary button (A / Cross) does on a Continue Watching card.":
+    "視聴を続けるカードで決定ボタン（A / ×）を短押ししたときの動作。",
+  "Hold Select on cards": "カードでの長押し",
+  "What holding the primary button (A / Cross) on any card does. Set to Off for instant press on every card.":
+    "カード上で決定ボタン（A / ×）を長押ししたときの動作。オフにするとすべてのカードで即時反応します。",
+  "Secondary button on cards": "カードでのサブボタン",
+  "What the secondary button (X / Square) does when a card is focused while browsing.":
+    "ブラウズ中にカードへフォーカスしているときのサブボタン（X / □）の動作。",
+  "Context menu": "コンテキストメニュー",
 };
 
 export default settingsRefinements;

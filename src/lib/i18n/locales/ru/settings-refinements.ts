@@ -970,6 +970,19 @@ const settingsRefinements: Record<string, string> = {
     "Использовать акцентный цвет активной темы или высококонтрастный чёрно-белый контур.",
   "Theme accent": "Цвет темы",
   "High contrast": "Высокий контраст",
+  "Card actions": "Действия на карточках",
+  "Choose what controller buttons do on Continue Watching and catalog cards while browsing.":
+    "Выберите, что делают кнопки контроллера на карточках «Продолжить просмотр» и каталога при просмотре.",
+  "Continue Watching quick press": "Короткое нажатие в «Продолжить просмотр»",
+  "What a quick press on the primary button (A / Cross) does on a Continue Watching card.":
+    "Что делает короткое нажатие основной кнопки (A / Крест) на карточке «Продолжить просмотр».",
+  "Hold Select on cards": "Удержание «Выбрать» на карточках",
+  "What holding the primary button (A / Cross) on any card does. Set to Off for instant press on every card.":
+    "Что делает удержание основной кнопки (A / Крест) на любой карточке. Отключите для мгновенного срабатывания.",
+  "Secondary button on cards": "Дополнительная кнопка на карточках",
+  "What the secondary button (X / Square) does when a card is focused while browsing.":
+    "Что делает дополнительная кнопка (X / Квадрат), когда карточка в фокусе при просмотре.",
+  "Context menu": "Контекстное меню",
 };
 
 export default settingsRefinements;

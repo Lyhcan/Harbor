@@ -1146,7 +1146,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
   }, [settings.bigPictureAutoStart, settings.bigPictureDisplay, kid]);
 
   useKeyboardNavigation({
-    enabled: settings.tvNavigation && !player && !picker && !bigPicture,
+    enabled: settings.tvNavigation && !player && !bigPicture,
     remoteBackEnabled: !bigPicture,
     wrap: false,
     onBack: handleTvBack,
@@ -1154,7 +1154,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
   });
 
   useEffect(() => {
-    if (!settings.tvNavigation || searchOpen || topKind === "player" || picker || bigPicture)
+    if (!settings.tvNavigation || searchOpen || topKind === "player" || bigPicture)
       return;
     const active = document.activeElement;
     if (active instanceof HTMLElement && (!isVisible(active) || active === document.body)) {
@@ -1184,7 +1184,7 @@ function Shell({ onReady }: { onReady?: () => void }) {
       if (frameId !== null) window.cancelAnimationFrame(frameId);
       if (timerId !== null) window.clearTimeout(timerId);
     };
-  }, [settings.tvNavigation, topKind, meta?.id, searchOpen, picker, bigPicture]);
+  }, [settings.tvNavigation, topKind, meta?.id, searchOpen, picker?.pickerRevision, bigPicture]);
 
   useEffect(() => {
     SFX.setTheme(settings.soundTheme);

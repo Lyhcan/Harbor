@@ -958,6 +958,19 @@ const settingsRefinements: Record<string, string> = {
     "Theo màu nhấn của giao diện hiện tại hoặc dùng viền đen trắng độ tương phản cao.",
   "Theme accent": "Màu giao diện",
   "High contrast": "Tương phản cao",
+  "Card actions": "Thao tác trên thẻ",
+  "Choose what controller buttons do on Continue Watching and catalog cards while browsing.":
+    "Chọn hành động của các nút tay cầm trên thẻ Xem tiếp và thẻ danh mục khi duyệt.",
+  "Continue Watching quick press": "Nhấn nhanh trên Xem tiếp",
+  "What a quick press on the primary button (A / Cross) does on a Continue Watching card.":
+    "Hành động khi nhấn nhanh nút chính (A / X) trên thẻ Xem tiếp.",
+  "Hold Select on cards": "Nhấn giữ Chọn trên thẻ",
+  "What holding the primary button (A / Cross) on any card does. Set to Off for instant press on every card.":
+    "Hành động khi nhấn giữ nút chính (A / X) trên bất kỳ thẻ nào. Đặt Tắt để phản hồi tức thì.",
+  "Secondary button on cards": "Nút phụ trên thẻ",
+  "What the secondary button (X / Square) does when a card is focused while browsing.":
+    "Hành động của nút phụ (X / Vuông) khi một thẻ đang được chọn lúc duyệt.",
+  "Context menu": "Menu ngữ cảnh",
 };
 
 export default settingsRefinements;

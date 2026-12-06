@@ -984,6 +984,19 @@ const settingsRefinements: Record<string, string> = {
     "Akzentfarbe des aktiven Designs verwenden oder einen kontrastreichen Schwarz-Weiß-Rahmen erzwingen.",
   "Theme accent": "Design-Akzent",
   "High contrast": "Hoher Kontrast",
+  "Card actions": "Kartenaktionen",
+  "Choose what controller buttons do on Continue Watching and catalog cards while browsing.":
+    "Wähle aus, was Controller-Tasten beim Stöbern auf Weiterschauen- und Katalogkarten auslösen.",
+  "Continue Watching quick press": "Kurzdruck bei Weiterschauen",
+  "What a quick press on the primary button (A / Cross) does on a Continue Watching card.":
+    "Was ein kurzer Druck auf die Haupttaste (A / Kreuz) auf einer Weiterschauen-Karte auslöst.",
+  "Hold Select on cards": "Auswahl auf Karten gedrückt halten",
+  "What holding the primary button (A / Cross) on any card does. Set to Off for instant press on every card.":
+    "Was das Halten der Haupttaste (A / Kreuz) auf einer Karte auslöst. Auf Aus stellen für sofortige Reaktion.",
+  "Secondary button on cards": "Sekundärtaste auf Karten",
+  "What the secondary button (X / Square) does when a card is focused while browsing.":
+    "Was die Sekundärtaste (X / Quadrat) auslöst, wenn eine Karte fokussiert ist.",
+  "Context menu": "Kontextmenü",
 };
 
 export default settingsRefinements;

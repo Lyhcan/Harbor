@@ -13,6 +13,12 @@ import { expandingCardArtworkKey, prepareExpandingCardArtwork } from "@/lib/expa
 import { ScoreStack, type CardBadge } from "@/components/card-score-stack";
 import { useTmdbImdbId } from "@/lib/providers/tmdb";
 import {
+  CARD_ACTION_EVENT,
+  CARD_ACTION_HOST_ATTR,
+  type CardActionDetail,
+} from "@/lib/gamepad/card-actions";
+import {
+  closeHoverPreview,
   hoverPreviewBlur,
   hoverPreviewEnter,
   hoverPreviewFocus,
@@ -97,7 +103,7 @@ export const TvCard = memo(function TvCard({
   reason?: string;
   membership?: MembershipContext;
 }) {
-  const { openMeta, openManga } = useViewActions();
+  const { openMeta, openPicker, openManga } = useViewActions();
   const { open: openContextMenu } = useContextMenu();
   const cardRef = useRef<HTMLButtonElement>(null);
   // A card its row shows is built before that row is on screen. Lazy loading would wait until it is.
@@ -158,11 +164,64 @@ export const TvCard = memo(function TvCard({
     openMeta(meta);
   };
 
+  const cardActionRef = useRef({
+    meta,
+    isAnimeCardId,
+    openMeta,
+    openPicker,
+    openManga,
+  });
+  cardActionRef.current = {
+    meta,
+    isAnimeCardId,
+    openMeta,
+    openPicker,
+    openManga,
+  };
+
+  useEffect(() => {
+    const el = cardRef.current;
+    if (!el) return;
+    const onCardAction = (event: Event) => {
+      const detail = (event as CustomEvent<CardActionDetail>).detail;
+      if (!detail) return;
+      closeHoverPreview("hard");
+      event.preventDefault();
+      const s = cardActionRef.current;
+      const openDetails = () => {
+        if (s.meta.type === "manga") s.openManga(s.meta.id);
+        else s.openMeta(s.meta, s.isAnimeCardId ? { exact: true } : undefined);
+      };
+      switch (detail.action) {
+        case "open-details":
+          openDetails();
+          break;
+        case "play":
+          if (s.meta.isCollection) s.openMeta(s.meta);
+          else if (s.meta.type === "manga") s.openManga(s.meta.id);
+          else if (s.meta.type === "movie")
+            s.openPicker(s.meta, undefined, { autoPlay: true, resume: true });
+          else openDetails();
+          break;
+        case "choose-source":
+          if (s.meta.type === "movie" && !s.meta.isCollection)
+            s.openPicker(s.meta, undefined, { autoPlay: false, resume: false });
+          else openDetails();
+          break;
+        case "remove":
+          break;
+      }
+    };
+    el.addEventListener(CARD_ACTION_EVENT, onCardAction);
+    return () => el.removeEventListener(CARD_ACTION_EVENT, onCardAction);
+  }, []);
+
   return (
     <div className="flex w-full min-w-0 flex-col gap-2.5">
       <button
         ref={cardRef}
         type="button"
+        {...{ [CARD_ACTION_HOST_ATTR]: "media" }}
         onClick={open}
         onContextMenu={(e) => openContextMenu(e, { kind: "meta", meta, membership })}
         onFocus={(e) => !kids && hoverPreviewFocus(meta, e.currentTarget)}

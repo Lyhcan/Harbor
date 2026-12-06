@@ -74,6 +74,81 @@ export type ResolveScrollTargetOptions = {
   activeElement?: Element | null;
 };
 
+export function isHorizontallyScrollable(el: HTMLElement | null): boolean {
+  if (!el || !el.isConnected) return false;
+  if (el.closest("[hidden], [inert], [data-layer-inactive], .hidden")) return false;
+  if (el.scrollWidth <= el.clientWidth + 1) return false;
+
+  const style = getComputedStyle(el);
+  if (style.display === "none" || style.visibility === "hidden") return false;
+
+  return SCROLLABLE_OVERFLOW.test(style.overflowX);
+}
+
+function findHorizontalScrollableAncestor(
+  start: HTMLElement | null,
+  boundary?: HTMLElement | null,
+): HTMLElement | null {
+  let el: HTMLElement | null = start;
+  while (el && el !== document.documentElement) {
+    if (el === document.body && !boundary) break;
+    if (isHorizontallyScrollable(el)) return el;
+    if (boundary && el === boundary) break;
+    el = el.parentElement;
+  }
+  return null;
+}
+
+function isRangeOrTextControl(el: Element | null): boolean {
+  if (!(el instanceof HTMLElement)) return false;
+  if (el.isContentEditable) return true;
+  if (el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement) return true;
+  if (el instanceof HTMLInputElement) {
+    const type = (el.getAttribute("type") || "text").toLowerCase();
+    return type === "range" || !["button", "checkbox", "radio", "submit", "reset"].includes(type);
+  }
+  return false;
+}
+
+export function resolveHorizontalScrollTarget(opts: ResolveScrollTargetOptions): HTMLElement | null {
+  if (typeof document === "undefined") return null;
+
+  if (opts.pointerVisible) {
+    const hit =
+      opts.pointerHit && opts.pointerHit.isConnected
+        ? opts.pointerHit
+        : (document.elementFromPoint(opts.pointerX, opts.pointerY) as HTMLElement | null);
+    if (hit) {
+      const underPointer = findHorizontalScrollableAncestor(hit);
+      if (underPointer) return underPointer;
+    }
+  }
+
+  const modal = findActiveScrollModal();
+  if (modal) {
+    if (opts.activeElement instanceof HTMLElement && modal.contains(opts.activeElement)) {
+      if (isRangeOrTextControl(opts.activeElement)) return null;
+      const fromActive = findHorizontalScrollableAncestor(opts.activeElement, modal);
+      if (fromActive) return fromActive;
+    }
+    if (opts.inPlayer) return null;
+  }
+
+  if (opts.inPlayer) return null;
+
+  if (
+    opts.activeElement instanceof HTMLElement &&
+    opts.activeElement !== document.body &&
+    opts.activeElement !== document.documentElement
+  ) {
+    if (isRangeOrTextControl(opts.activeElement)) return null;
+    const fromFocus = findHorizontalScrollableAncestor(opts.activeElement);
+    if (fromFocus) return fromFocus;
+  }
+
+  return null;
+}
+
 export function resolveScrollTarget(opts: ResolveScrollTargetOptions): HTMLElement | null {
   if (typeof document === "undefined") return null;
 

@@ -985,6 +985,19 @@ const settingsRefinements: Record<string, string> = {
     "Follow your active theme accent color or force a high-contrast black and white outline.",
   "Theme accent": "Theme accent",
   "High contrast": "High contrast",
+  "Card actions": "Card actions",
+  "Choose what controller buttons do on Continue Watching and catalog cards while browsing.":
+    "Choose what controller buttons do on Continue Watching and catalog cards while browsing.",
+  "Continue Watching quick press": "Continue Watching quick press",
+  "What a quick press on the primary button (A / Cross) does on a Continue Watching card.":
+    "What a quick press on the primary button (A / Cross) does on a Continue Watching card.",
+  "Hold Select on cards": "Hold Select on cards",
+  "What holding the primary button (A / Cross) on any card does. Set to Off for instant press on every card.":
+    "What holding the primary button (A / Cross) on any card does. Set to Off for instant press on every card.",
+  "Secondary button on cards": "Secondary button on cards",
+  "What the secondary button (X / Square) does when a card is focused while browsing.":
+    "What the secondary button (X / Square) does when a card is focused while browsing.",
+  "Context menu": "Context menu",
 };
 
 export default settingsRefinements;

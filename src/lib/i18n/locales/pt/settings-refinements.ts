@@ -972,6 +972,19 @@ const settingsRefinements: Record<string, string> = {
     "Seguir a cor de destaque do tema ativo ou forçar um contorno em preto e branco de alto contraste.",
   "Theme accent": "Cor do tema",
   "High contrast": "Alto contraste",
+  "Card actions": "Ações nos cards",
+  "Choose what controller buttons do on Continue Watching and catalog cards while browsing.":
+    "Escolha o que os botões do controle fazem nos cards de Continuar assistindo e do catálogo ao navegar.",
+  "Continue Watching quick press": "Toque rápido em Continuar assistindo",
+  "What a quick press on the primary button (A / Cross) does on a Continue Watching card.":
+    "O que um toque rápido no botão principal (A / Cruz) faz em um card de Continuar assistindo.",
+  "Hold Select on cards": "Segurar Selecionar nos cards",
+  "What holding the primary button (A / Cross) on any card does. Set to Off for instant press on every card.":
+    "O que segurar o botão principal (A / Cruz) faz em qualquer card. Defina como Desativado para toque instantâneo em todos os cards.",
+  "Secondary button on cards": "Botão secundário nos cards",
+  "What the secondary button (X / Square) does when a card is focused while browsing.":
+    "O que o botão secundário (X / Quadrado) faz quando um card está focado durante a navegação.",
+  "Context menu": "Menu de contexto",
 };
 
 export default settingsRefinements;

@@ -303,6 +303,7 @@ export function FilterBuilder({
           </label>
           <input
             id={nameId}
+            data-tv-initial-focus=""
             value={draft.name}
             spellCheck={false}
             placeholder={t("My filter")}

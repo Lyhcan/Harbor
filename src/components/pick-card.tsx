@@ -7,6 +7,12 @@ import { useContextMenu, type MembershipContext } from "@/lib/context-menu";
 import { useT } from "@/lib/i18n";
 import { preferredMeta } from "@/lib/meta-resource";
 import {
+  CARD_ACTION_EVENT,
+  CARD_ACTION_HOST_ATTR,
+  type CardActionDetail,
+} from "@/lib/gamepad/card-actions";
+import {
+  closeHoverPreview,
   hoverPreviewBlur,
   hoverPreviewEnter,
   hoverPreviewFocus,
@@ -517,9 +523,62 @@ const PosterCard = memo(function PosterCard({
     [meta, expandingCard.artwork, expandingCard.onArtworkReady, expandingCard.onArtworkError],
   );
 
+  const cardActionRef = useRef({
+    meta,
+    isAnimeCardId,
+    openMeta,
+    openPicker,
+    openMangaTarget,
+  });
+  cardActionRef.current = {
+    meta,
+    isAnimeCardId,
+    openMeta,
+    openPicker,
+    openMangaTarget,
+  };
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const onCardAction = (event: Event) => {
+      const detail = (event as CustomEvent<CardActionDetail>).detail;
+      if (!detail) return;
+      closeHoverPreview("hard");
+      event.preventDefault();
+      const s = cardActionRef.current;
+      const openDetails = () =>
+        s.meta.type === "manga"
+          ? s.openMangaTarget(s.meta)
+          : s.openMeta(s.meta, s.isAnimeCardId ? { exact: true } : undefined);
+      switch (detail.action) {
+        case "open-details":
+          openDetails();
+          break;
+        case "play":
+          if (s.meta.isCollection) s.openMeta(s.meta);
+          else if (s.meta.type === "manga") s.openMangaTarget(s.meta);
+          else if (s.meta.type === "movie")
+            s.openPicker(s.meta, undefined, { autoPlay: true, resume: true });
+          else openDetails();
+          break;
+        case "choose-source":
+          if (s.meta.type === "movie" && !s.meta.isCollection)
+            s.openPicker(s.meta, undefined, { autoPlay: false, resume: false });
+          else openDetails();
+          break;
+        case "remove":
+          break;
+      }
+    };
+    el.addEventListener(CARD_ACTION_EVENT, onCardAction);
+    return () => el.removeEventListener(CARD_ACTION_EVENT, onCardAction);
+  }, []);
+
   return (
     <button
       ref={ref}
+      {...{ [CARD_ACTION_HOST_ATTR]: "media" }}
       onClick={() =>
         meta.type === "manga"
           ? openMangaTarget(meta)

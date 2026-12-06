@@ -1,7 +1,9 @@
 import { Check, ChevronDown, Pencil, Plus } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FormatBadge, type BadgeKind } from "@/components/format-badge";
+import { pushBackHandler } from "@/lib/back-intercept";
 import { useT } from "@/lib/i18n";
+import { advanceFocus, getTvFocusState, useTvFocusScope } from "@/lib/keyboard-navigation";
 import type { CustomStreamFilter } from "@/lib/streams/custom-filters";
 import type { SourceSort } from "@/lib/streams/source-sort";
 import { facetBadge } from "./filter-builder/badge-maps";
@@ -157,9 +159,47 @@ function FacetMenu({
   const selectedLabel = optionLabel(entry.value);
   const active = entry.value !== "all";
   const badgeSlot = entry.options.some((o) => facetBadge(entry.dim.key, o.key) !== null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  useTvFocusScope(open, panelRef);
+
+  const restoreFocus = () => {
+    window.requestAnimationFrame(() => {
+      if (getTvFocusState().modality === "keys" && triggerRef.current?.isConnected) {
+        advanceFocus(triggerRef.current);
+      }
+    });
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    const closeAndRestore = () => {
+      onClose();
+      restoreFocus();
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        closeAndRestore();
+      }
+    };
+    const unbindBack = pushBackHandler(() => {
+      closeAndRestore();
+      return true;
+    });
+    window.addEventListener("keydown", onKey, true);
+    return () => {
+      unbindBack();
+      window.removeEventListener("keydown", onKey, true);
+    };
+  }, [open, onClose]);
+
   return (
     <div className="relative">
       <button
+        ref={triggerRef}
         type="button"
         onClick={onToggle}
         aria-expanded={open}
@@ -184,13 +224,14 @@ function FacetMenu({
       </button>
       {open && (
         <>
-          <button
-            type="button"
-            aria-label={t("Close menu")}
+          <div
+            aria-hidden="true"
             onClick={onClose}
             className="fixed inset-0 z-10 cursor-default"
           />
           <div
+            ref={panelRef}
+            data-tv-focus-scope="true"
             className={`absolute start-0 top-full z-20 mt-1 grid w-max min-w-[176px] gap-x-2.5 rounded-xl bg-elevated p-1 ring-1 ring-edge shadow-[0_18px_44px_-14px_rgba(0,0,0,0.7)] ${
               badgeSlot ? "grid-cols-[auto_1fr_auto_auto]" : "grid-cols-[1fr_auto_auto]"
             }`}
@@ -201,7 +242,10 @@ function FacetMenu({
               selected={!active}
               badge={null}
               badgeSlot={badgeSlot}
-              onClick={() => onPick("all")}
+              onClick={() => {
+                onPick("all");
+                restoreFocus();
+              }}
             />
             {entry.options.map((o) => (
               <MenuItem
@@ -211,7 +255,10 @@ function FacetMenu({
                 selected={entry.value === o.key}
                 badge={facetBadge(entry.dim.key, o.key)}
                 badgeSlot={badgeSlot}
-                onClick={() => onPick(o.key)}
+                onClick={() => {
+                  onPick(o.key);
+                  restoreFocus();
+                }}
               />
             ))}
           </div>
@@ -241,6 +288,7 @@ function MenuItem({
   return (
     <button
       type="button"
+      data-tv-initial-focus={selected ? "" : undefined}
       onClick={onClick}
       className={`col-span-full grid grid-cols-subgrid items-center rounded-lg px-2.5 py-2 text-start text-[13px] transition-colors hover:bg-raised ${
         selected ? "font-semibold text-ink" : "text-ink-muted"

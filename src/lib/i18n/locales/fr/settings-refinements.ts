@@ -981,6 +981,19 @@ const settingsRefinements: Record<string, string> = {
     "Suivre la couleur d'accent du thème actif ou forcer un contour noir et blanc à contraste élevé.",
   "Theme accent": "Couleur du thème",
   "High contrast": "Contraste élevé",
+  "Card actions": "Actions sur les cartes",
+  "Choose what controller buttons do on Continue Watching and catalog cards while browsing.":
+    "Choisissez l'action des boutons de la manette sur les cartes Reprendre la lecture et du catalogue.",
+  "Continue Watching quick press": "Appui court sur Reprendre la lecture",
+  "What a quick press on the primary button (A / Cross) does on a Continue Watching card.":
+    "Action d'un appui court sur le bouton principal (A / Croix) sur une carte Reprendre la lecture.",
+  "Hold Select on cards": "Maintenir Sélectionner sur les cartes",
+  "What holding the primary button (A / Cross) on any card does. Set to Off for instant press on every card.":
+    "Action d'un appui long sur le bouton principal (A / Croix) sur une carte. Désactivez pour un appui instantané.",
+  "Secondary button on cards": "Bouton secondaire sur les cartes",
+  "What the secondary button (X / Square) does when a card is focused while browsing.":
+    "Action du bouton secondaire (X / Carré) lorsqu'une carte est sélectionnée lors de la navigation.",
+  "Context menu": "Menu contextuel",
 };
 
 export default settingsRefinements;

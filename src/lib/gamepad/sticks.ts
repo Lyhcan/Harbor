@@ -1,5 +1,6 @@
 export type ControllerStickRole = "scroll" | "navigate" | "cursor" | "off";
 export type StickDir = "up" | "down" | "left" | "right";
+export type AnalogScrollAxis = "x" | "y";
 
 export const CONTROLLER_DEADZONE_MIN = 0;
 export const CONTROLLER_DEADZONE_MAX = 0.6;
@@ -114,6 +115,31 @@ export function resolveDominantStickDir(
 
   if (horizontal) return x < 0 ? "left" : "right";
   return y < 0 ? "up" : "down";
+}
+
+export function resolveAnalogScrollAxis(
+  x: number,
+  y: number,
+  deadzone: number,
+  prevAxis: AnalogScrollAxis | null = null,
+): { axis: AnalogScrollAxis | null; raw: number } {
+  const dz = Math.max(0, Math.min(0.95, deadzone));
+  const ax = Math.abs(x);
+  const ay = Math.abs(y);
+  if (Math.hypot(x, y) <= dz || Math.max(ax, ay) <= dz) {
+    return { axis: null, raw: 0 };
+  }
+
+  let axis: AnalogScrollAxis;
+  if (prevAxis === "y") {
+    axis = ax > ay * 1.5 && ax > dz ? "x" : "y";
+  } else if (prevAxis === "x") {
+    axis = ay > ax * 1.35 && ay > dz ? "y" : "x";
+  } else {
+    axis = ax > ay * 1.25 && ax > dz ? "x" : ay > dz ? "y" : "x";
+  }
+
+  return { axis, raw: axis === "x" ? x : y };
 }
 
 export function computeAnalogScrollVelocity(

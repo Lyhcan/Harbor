@@ -938,6 +938,19 @@ const settingsRefinements: Record<string, string> = {
     "अपनी सक्रिय थीम का एक्सेंट रंग अपनाएं या हाई-कंट्रास्ट काला और सफ़ेद आउटलाइन चुनें।",
   "Theme accent": "थीम रंग",
   "High contrast": "उच्च कंट्रास्ट",
+  "Card actions": "कार्ड क्रियाएं",
+  "Choose what controller buttons do on Continue Watching and catalog cards while browsing.":
+    "चुनें कि ब्राउज़ करते समय जारी रखें और कैटलॉग कार्ड पर कंट्रोलर बटन क्या करें।",
+  "Continue Watching quick press": "जारी रखें पर त्वरित प्रेस",
+  "What a quick press on the primary button (A / Cross) does on a Continue Watching card.":
+    "जारी रखें कार्ड पर मुख्य बटन (A / क्रॉस) को जल्दी दबाने से क्या होता है।",
+  "Hold Select on cards": "कार्ड पर चुनें दबाकर रखें",
+  "What holding the primary button (A / Cross) on any card does. Set to Off for instant press on every card.":
+    "किसी भी कार्ड पर मुख्य बटन (A / क्रॉस) दबाकर रखने से क्या होता है। तुरंत प्रतिक्रिया के लिए बंद पर सेट करें।",
+  "Secondary button on cards": "कार्ड पर द्वितीयक बटन",
+  "What the secondary button (X / Square) does when a card is focused while browsing.":
+    "ब्राउज़ करते समय किसी कार्ड पर फ़ोकस होने पर द्वितीयक बटन (X / वर्ग) क्या करता है।",
+  "Context menu": "संदर्भ मेनू",
 };
 
 export default settingsRefinements;

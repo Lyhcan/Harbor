@@ -30,6 +30,11 @@ import {
 import { sanitizeBufferSize } from "@/lib/player/buffer-profile";
 import { sanitizeScreensaverMedia } from "@/lib/screensaver/media";
 import {
+  sanitizeControllerCardHoldAction,
+  sanitizeControllerCardSecondaryAction,
+  sanitizeControllerContinueTapAction,
+} from "@/lib/gamepad/card-actions-config";
+import {
   sanitizeControllerCursor,
   sanitizeControllerCursorHideMs,
   sanitizeControllerCursorImage,
@@ -566,6 +571,13 @@ export function parseStoredSettings(raw: string | null): {
       ),
       controllerFocusOutlineStyle: sanitizeFocusOutlineStyle(parsed.controllerFocusOutlineStyle),
       controllerFocusOutlineColor: sanitizeFocusOutlineColor(parsed.controllerFocusOutlineColor),
+      controllerContinueCardTapAction: sanitizeControllerContinueTapAction(
+        parsed.controllerContinueCardTapAction,
+      ),
+      controllerCardHoldAction: sanitizeControllerCardHoldAction(parsed.controllerCardHoldAction),
+      controllerCardSecondaryAction: sanitizeControllerCardSecondaryAction(
+        parsed.controllerCardSecondaryAction,
+      ),
       fullscreenClockFormat: sanitizeFullscreenClockFormat(parsed.fullscreenClockFormat),
       fullscreenClockStyle: sanitizeFullscreenClockStyle(parsed.fullscreenClockStyle),
       fullscreenClockShowSeconds:

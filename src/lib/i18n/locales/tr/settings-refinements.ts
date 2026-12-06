@@ -972,6 +972,19 @@ const settingsRefinements: Record<string, string> = {
     "Etkin tema vurgu rengini izleyin veya yüksek kontrastlı siyah-beyaz çerçeve kullanın.",
   "Theme accent": "Tema vurgusu",
   "High contrast": "Yüksek kontrast",
+  "Card actions": "Kart eylemleri",
+  "Choose what controller buttons do on Continue Watching and catalog cards while browsing.":
+    "Göz atarken İzlemeye Devam Et ve katalog kartlarında oyun kumandası düğmelerinin ne yapacağını seçin.",
+  "Continue Watching quick press": "İzlemeye Devam Et kısa basma",
+  "What a quick press on the primary button (A / Cross) does on a Continue Watching card.":
+    "İzlemeye Devam Et kartında ana düğmeye (A / Çarpı) kısa basıldığında ne yapılacağı.",
+  "Hold Select on cards": "Kartlarda Seç'i basılı tutma",
+  "What holding the primary button (A / Cross) on any card does. Set to Off for instant press on every card.":
+    "Herhangi bir kartta ana düğmeyi (A / Çarpı) basılı tutmanın ne yapacağı. Anında tepki için Kapalı yapın.",
+  "Secondary button on cards": "Kartlarda ikincil düğme",
+  "What the secondary button (X / Square) does when a card is focused while browsing.":
+    "Göz atarken bir kart odaktayken ikincil düğmenin (X / Kare) ne yapacağı.",
+  "Context menu": "Bağlam menüsü",
 };
 
 export default settingsRefinements;

@@ -910,6 +910,19 @@ const settingsRefinements: Record<string, string> = {
     "跟随当前主题强调色，或强制使用高对比度黑白轮廓。",
   "Theme accent": "主题强调色",
   "High contrast": "高对比度",
+  "Card actions": "卡片操作",
+  "Choose what controller buttons do on Continue Watching and catalog cards while browsing.":
+    "选择浏览时手柄按键在“继续观看”和目录卡片上的操作。",
+  "Continue Watching quick press": "继续观看短按",
+  "What a quick press on the primary button (A / Cross) does on a Continue Watching card.":
+    "在“继续观看”卡片上短按主确认键（A / 叉键）时的操作。",
+  "Hold Select on cards": "在卡片上长按确认",
+  "What holding the primary button (A / Cross) on any card does. Set to Off for instant press on every card.":
+    "在任意卡片上长按主确认键（A / 叉键）时的操作。设为关闭则所有卡片立即响应。",
+  "Secondary button on cards": "卡片上的辅助键",
+  "What the secondary button (X / Square) does when a card is focused while browsing.":
+    "浏览时聚焦卡片后按下辅助键（X / 方框键）的操作。",
+  "Context menu": "右键菜单",
 };
 
 export default settingsRefinements;

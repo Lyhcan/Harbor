@@ -12,6 +12,7 @@ import {
   pointerShown,
   showPhysicalCursor,
 } from "@/lib/gamepad/pointer-target";
+import { closeHoverPreview } from "@/lib/hover-preview/store";
 import { runBpBack } from "@/views/big-picture/bp-back";
 import {
   FOCUSABLE_SELECTOR,
@@ -1954,7 +1955,8 @@ export function dispatchTvNav(
       action === "right" ||
       action === "home" ||
       action === "prevTab" ||
-      action === "nextTab")
+      action === "nextTab" ||
+      action === "options")
   ) {
     window.dispatchEvent(new Event(POINTER_YIELD_EVENT));
   }
@@ -2091,9 +2093,18 @@ export function dispatchTvNav(
   const key = TV_NAV_KEY[action];
   if (key) {
     suppressFocusScroll = fromHover;
-    window.dispatchEvent(
-      new KeyboardEvent("keydown", { key, code: key, bubbles: true, cancelable: true, repeat }),
-    );
+    if (action === "options") {
+      closeHoverPreview("hard");
+      const sink: EventTarget =
+        document.activeElement instanceof HTMLElement ? document.activeElement : document;
+      sink.dispatchEvent(
+        new KeyboardEvent("keydown", { key, code: key, bubbles: true, cancelable: true, repeat }),
+      );
+    } else {
+      window.dispatchEvent(
+        new KeyboardEvent("keydown", { key, code: key, bubbles: true, cancelable: true, repeat }),
+      );
+    }
     suppressFocusScroll = false;
   }
 }

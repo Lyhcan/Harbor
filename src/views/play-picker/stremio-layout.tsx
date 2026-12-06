@@ -1,6 +1,8 @@
 import { ChevronDown } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { addonLogoSrc, resolveAddonLogo } from "@/components/addon-logo";
+import { pushBackHandler } from "@/lib/back-intercept";
+import { advanceFocus, getTvFocusState, useTvFocusScope } from "@/lib/keyboard-navigation";
 import type { Addon } from "@/lib/addons";
 import type { ScoredStream } from "@/lib/streams/types";
 import { StremioRow } from "./stremio-row";
@@ -124,10 +126,50 @@ export function StremioLayout({
   const filterLabel =
     filter === "all" ? t("All") : (addonOptions.find((o) => o.id === filter)?.name ?? t("All"));
   const filterLogo = filter === "all" ? null : (addonLogoMap.get(filter) ?? null);
+  const addonTriggerRef = useRef<HTMLButtonElement>(null);
+  const addonMenuRef = useRef<HTMLDivElement>(null);
+
+  useTvFocusScope(filterOpen, addonMenuRef);
+
+  const restoreAddonFocus = () => {
+    window.requestAnimationFrame(() => {
+      if (getTvFocusState().modality === "keys" && addonTriggerRef.current?.isConnected) {
+        advanceFocus(addonTriggerRef.current);
+      }
+    });
+  };
+
+  useEffect(() => {
+    if (!filterOpen) return;
+    const closeAndRestore = () => {
+      setFilterOpen(false);
+      restoreAddonFocus();
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        closeAndRestore();
+      }
+    };
+    const unbindBack = pushBackHandler(() => {
+      closeAndRestore();
+      return true;
+    });
+    window.addEventListener("keydown", onKey, true);
+    return () => {
+      unbindBack();
+      window.removeEventListener("keydown", onKey, true);
+    };
+  }, [filterOpen]);
+
   return (
     <div className="flex flex-col gap-3">
       <div className="relative">
         <button
+          ref={addonTriggerRef}
+          type="button"
+          aria-expanded={filterOpen}
           onClick={() => setFilterOpen((v) => !v)}
           className="flex w-full items-center justify-between gap-3 rounded-2xl bg-elevated/60 px-4 py-3 text-start text-[15px] font-medium text-ink ring-1 ring-edge-soft transition-colors hover:bg-elevated"
         >
@@ -148,41 +190,58 @@ export function StremioLayout({
           />
         </button>
         {filterOpen && (
-          <div className="absolute inset-x-0 top-full z-10 mt-1 max-h-80 overflow-y-auto rounded-2xl bg-elevated p-1.5 ring-1 ring-edge shadow-[0_18px_44px_-14px_rgba(0,0,0,0.7)]">
-            <button
-              onClick={() => {
-                setFilter("all");
-                setFilterOpen(false);
-              }}
-              className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-start text-[14px] transition-colors hover:bg-raised ${
-                filter === "all" ? "text-ink font-semibold" : "text-ink-muted"
-              }`}
+          <>
+            <div
+              aria-hidden="true"
+              onClick={() => setFilterOpen(false)}
+              className="fixed inset-0 z-10 cursor-default"
+            />
+            <div
+              ref={addonMenuRef}
+              data-tv-focus-scope="true"
+              className="absolute inset-x-0 top-full z-20 mt-1 max-h-80 overflow-y-auto rounded-2xl bg-elevated p-1.5 ring-1 ring-edge shadow-[0_18px_44px_-14px_rgba(0,0,0,0.7)]"
             >
-              <CircleLogo addonId={null} addonName={t("All")} logo={null} />
-              <span className="flex-1 truncate">{t("All sources")}</span>
-              <span className="text-[12px] text-ink-subtle">{streams.length}</span>
-            </button>
-            {addonOptions.map((opt) => (
               <button
-                key={opt.id}
+                type="button"
+                data-tv-initial-focus={filter === "all" ? "" : undefined}
                 onClick={() => {
-                  setFilter(opt.id);
+                  setFilter("all");
                   setFilterOpen(false);
+                  restoreAddonFocus();
                 }}
                 className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-start text-[14px] transition-colors hover:bg-raised ${
-                  filter === opt.id ? "text-ink font-semibold" : "text-ink-muted"
+                  filter === "all" ? "text-ink font-semibold" : "text-ink-muted"
                 }`}
               >
-                <CircleLogo
-                  addonId={opt.id}
-                  addonName={opt.name}
-                  logo={addonLogoMap.get(opt.id) ?? null}
-                />
-                <span className="flex-1 truncate">{opt.name}</span>
-                <span className="text-[12px] text-ink-subtle">{opt.count}</span>
+                <CircleLogo addonId={null} addonName={t("All")} logo={null} />
+                <span className="flex-1 truncate">{t("All sources")}</span>
+                <span className="text-[12px] text-ink-subtle">{streams.length}</span>
               </button>
-            ))}
-          </div>
+              {addonOptions.map((opt) => (
+                <button
+                  type="button"
+                  key={opt.id}
+                  data-tv-initial-focus={filter === opt.id ? "" : undefined}
+                  onClick={() => {
+                    setFilter(opt.id);
+                    setFilterOpen(false);
+                    restoreAddonFocus();
+                  }}
+                  className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-start text-[14px] transition-colors hover:bg-raised ${
+                    filter === opt.id ? "text-ink font-semibold" : "text-ink-muted"
+                  }`}
+                >
+                  <CircleLogo
+                    addonId={opt.id}
+                    addonName={opt.name}
+                    logo={addonLogoMap.get(opt.id) ?? null}
+                  />
+                  <span className="flex-1 truncate">{opt.name}</span>
+                  <span className="text-[12px] text-ink-subtle">{opt.count}</span>
+                </button>
+              ))}
+            </div>
+          </>
         )}
       </div>
       <FacetMenuRow
@@ -211,6 +270,7 @@ export function StremioLayout({
             failed={failedStreams.has(s)}
             addonLogo={addonLogoMap.get(s.addonUrl ?? "") ?? addonLogoMap.get(s.addonId) ?? null}
             match={matchFor ? matchFor(s) : null}
+            initialFocus={i === 0}
             onPlay={() => onPlay(s)}
             onIntent={
               download

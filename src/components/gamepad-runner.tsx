@@ -14,12 +14,14 @@ import {
   pointerOnLookup,
   pointerShown,
 } from "@/lib/gamepad/pointer-target";
-import { resolveScrollTarget } from "@/lib/gamepad/scroll-target";
+import { resolveHorizontalScrollTarget, resolveScrollTarget } from "@/lib/gamepad/scroll-target";
 import {
   computeAnalogCursorVector,
   computeAnalogScrollVelocity,
   effectiveStickRole,
+  resolveAnalogScrollAxis,
   stepSubpixelScroll,
+  type AnalogScrollAxis,
 } from "@/lib/gamepad/sticks";
 import { takeTouchDelta } from "@/lib/gamepad/touchpad";
 import { padAction } from "@/lib/gamepad/bindings";
@@ -141,26 +143,102 @@ export function GamepadRunner() {
     let frame = 0;
     let previous = performance.now();
     let refreshHover = false;
-    let scrollRemainder = 0;
-    let scrollCacheDirty = true;
-    let scrollCacheResolved = false;
-    let cachedScrollTarget: HTMLElement | null = null;
-    let cachedInPlayer = false;
-    let lastNullResolveAt = 0;
-    let cachedActiveEl: Element | null = null;
-    let cachedPointerHit: HTMLElement | null = null;
-    let cachedPointerShown = false;
+    let activeScrollAxis: AnalogScrollAxis | null = null;
+    let scrollRemainderX = 0;
+    let scrollRemainderY = 0;
+    let scrollCacheDirtyX = true;
+    let scrollCacheDirtyY = true;
+    let scrollCacheResolvedX = false;
+    let scrollCacheResolvedY = false;
+    let cachedScrollTargetX: HTMLElement | null = null;
+    let cachedScrollTargetY: HTMLElement | null = null;
+    let cachedInPlayerX = false;
+    let cachedInPlayerY = false;
+    let lastNullResolveAtX = 0;
+    let lastNullResolveAtY = 0;
+    let cachedActiveElX: Element | null = null;
+    let cachedActiveElY: Element | null = null;
+    let cachedPointerHitX: HTMLElement | null = null;
+    let cachedPointerHitY: HTMLElement | null = null;
+    let cachedPointerShownX = false;
+    let cachedPointerShownY = false;
+    let snapSuspendedEl: HTMLElement | null = null;
+    let snapRestoreTimer: number | null = null;
+
+    const restoreSuspendedSnap = () => {
+      if (snapRestoreTimer !== null) {
+        window.clearTimeout(snapRestoreTimer);
+        snapRestoreTimer = null;
+      }
+      if (snapSuspendedEl) {
+        snapSuspendedEl.style.scrollSnapType = "";
+        snapSuspendedEl.style.scrollBehavior = "";
+        snapSuspendedEl = null;
+      }
+    };
+
+    const scheduleSnapRestore = () => {
+      if (!snapSuspendedEl || snapRestoreTimer !== null) return;
+      snapRestoreTimer = window.setTimeout(() => {
+        snapRestoreTimer = null;
+        if (snapSuspendedEl) {
+          snapSuspendedEl.style.scrollSnapType = "";
+          snapSuspendedEl.style.scrollBehavior = "";
+          snapSuspendedEl = null;
+        }
+      }, 180);
+    };
+
+    const suspendSnapFor = (el: HTMLElement) => {
+      if (snapRestoreTimer !== null) {
+        window.clearTimeout(snapRestoreTimer);
+        snapRestoreTimer = null;
+      }
+      if (snapSuspendedEl && snapSuspendedEl !== el) {
+        snapSuspendedEl.style.scrollSnapType = "";
+        snapSuspendedEl.style.scrollBehavior = "";
+      }
+      if (snapSuspendedEl !== el) {
+        snapSuspendedEl = el;
+        el.style.scrollSnapType = "none";
+        el.style.scrollBehavior = "auto";
+      }
+    };
+
+    const resetScrollCacheX = () => {
+      scrollRemainderX = 0;
+      cachedScrollTargetX = null;
+      scrollCacheResolvedX = false;
+      cachedInPlayerX = false;
+      lastNullResolveAtX = 0;
+      cachedActiveElX = null;
+      cachedPointerHitX = null;
+      cachedPointerShownX = false;
+      scrollCacheDirtyX = true;
+    };
+
+    const resetScrollCacheY = () => {
+      scrollRemainderY = 0;
+      cachedScrollTargetY = null;
+      scrollCacheResolvedY = false;
+      cachedInPlayerY = false;
+      lastNullResolveAtY = 0;
+      cachedActiveElY = null;
+      cachedPointerHitY = null;
+      cachedPointerShownY = false;
+      scrollCacheDirtyY = true;
+    };
 
     const invalidateScrollCache = () => {
-      scrollCacheDirty = true;
+      scrollCacheDirtyX = true;
+      scrollCacheDirtyY = true;
     };
     const onBlur = () => {
       refreshHover = true;
-      scrollRemainder = 0;
-      cachedScrollTarget = null;
-      scrollCacheResolved = false;
-      lastNullResolveAt = 0;
-      scrollCacheDirty = true;
+      activeScrollAxis = null;
+      restoreSuspendedSnap();
+      resetScrollCacheX();
+      resetScrollCacheY();
     };
 
     window.addEventListener("blur", onBlur);
@@ -171,7 +249,10 @@ export function GamepadRunner() {
       previous = now;
       if (capturedRef.current) {
         takeTouchDelta();
-        scrollRemainder = 0;
+        activeScrollAxis = null;
+        scrollRemainderX = 0;
+        scrollRemainderY = 0;
+        restoreSuspendedSnap();
         showPointer(cursor.current, false);
         frame = requestAnimationFrame(tick);
         return;
@@ -286,54 +367,65 @@ export function GamepadRunner() {
         `translate(${position.current.x}px,${position.current.y}px) translate(-50%,-50%)`,
       );
 
-      let scrollRaw = 0;
+      let scrollXRaw = 0;
+      let scrollYRaw = 0;
       if (leftRole === "scroll" && rightRole === "scroll") {
-        scrollRaw = Math.abs(ax.ly) >= Math.abs(ax.ry) ? ax.ly : ax.ry;
+        if (Math.hypot(ax.lx, ax.ly) >= Math.hypot(ax.rx, ax.ry)) {
+          scrollXRaw = ax.lx;
+          scrollYRaw = ax.ly;
+        } else {
+          scrollXRaw = ax.rx;
+          scrollYRaw = ax.ry;
+        }
       } else if (leftRole === "scroll") {
-        scrollRaw = ax.ly;
+        scrollXRaw = ax.lx;
+        scrollYRaw = ax.ly;
       } else if (rightRole === "scroll") {
-        scrollRaw = ax.ry;
+        scrollXRaw = ax.rx;
+        scrollYRaw = ax.ry;
       } else if (inPlayer && pointerOnLookup()) {
-        scrollRaw = ax.ly;
+        scrollYRaw = ax.ly;
       }
 
+      const resolvedAxis = resolveAnalogScrollAxis(
+        scrollXRaw,
+        scrollYRaw,
+        s.deadzone,
+        activeScrollAxis,
+      );
+      activeScrollAxis = resolvedAxis.axis;
       const velocity = computeAnalogScrollVelocity(
-        scrollRaw,
+        resolvedAxis.raw,
         s.deadzone,
         s.scrollSpeed,
         s.scrollCurve,
       );
 
-      if (velocity === 0) {
-        scrollRemainder = 0;
-        cachedScrollTarget = null;
-        scrollCacheResolved = false;
-        cachedInPlayer = false;
-        lastNullResolveAt = 0;
-        cachedActiveEl = null;
-        cachedPointerHit = null;
-        cachedPointerShown = false;
-        scrollCacheDirty = true;
-      } else {
+      if (resolvedAxis.axis === null || velocity === 0) {
+        scheduleSnapRestore();
+        resetScrollCacheX();
+        resetScrollCacheY();
+      } else if (resolvedAxis.axis === "x") {
+        resetScrollCacheY();
         const isPointerShown = pointerShown();
         const pointerHit = isPointerShown ? (hoverPath.current[0] ?? null) : null;
         const activeEl = document.activeElement;
         const targetStillLive =
-          cachedScrollTarget === null
-            ? now - lastNullResolveAt < 250
-            : cachedScrollTarget.isConnected &&
-              !cachedScrollTarget.closest("[hidden], [inert], [data-layer-inactive], .hidden");
+          cachedScrollTargetX === null
+            ? now - lastNullResolveAtX < 250
+            : cachedScrollTargetX.isConnected &&
+              !cachedScrollTargetX.closest("[hidden], [inert], [data-layer-inactive], .hidden");
         const cacheValid =
-          !scrollCacheDirty &&
-          scrollCacheResolved &&
+          !scrollCacheDirtyX &&
+          scrollCacheResolvedX &&
           targetStillLive &&
-          cachedInPlayer === inPlayer &&
-          cachedActiveEl === activeEl &&
-          cachedPointerShown === isPointerShown &&
-          (!isPointerShown || cachedPointerHit === pointerHit);
+          cachedInPlayerX === inPlayer &&
+          cachedActiveElX === activeEl &&
+          cachedPointerShownX === isPointerShown &&
+          (!isPointerShown || cachedPointerHitX === pointerHit);
 
         if (!cacheValid) {
-          cachedScrollTarget = resolveScrollTarget({
+          cachedScrollTargetX = resolveHorizontalScrollTarget({
             pointerVisible: isPointerShown,
             pointerHit,
             pointerX: position.current.x,
@@ -341,19 +433,65 @@ export function GamepadRunner() {
             inPlayer,
             activeElement: activeEl,
           });
-          scrollCacheResolved = true;
-          cachedInPlayer = inPlayer;
-          lastNullResolveAt = cachedScrollTarget === null ? now : 0;
-          cachedActiveEl = activeEl;
-          cachedPointerHit = pointerHit;
-          cachedPointerShown = isPointerShown;
-          scrollCacheDirty = false;
+          scrollCacheResolvedX = true;
+          cachedInPlayerX = inPlayer;
+          lastNullResolveAtX = cachedScrollTargetX === null ? now : 0;
+          cachedActiveElX = activeEl;
+          cachedPointerHitX = pointerHit;
+          cachedPointerShownX = isPointerShown;
+          scrollCacheDirtyX = false;
         }
 
-        const step = stepSubpixelScroll(scrollRemainder, velocity, dt);
-        scrollRemainder = step.nextRemainder;
-        if (cachedScrollTarget && step.deltaPx !== 0) {
-          cachedScrollTarget.scrollBy({ top: step.deltaPx, behavior: "instant" });
+        const step = stepSubpixelScroll(scrollRemainderX, velocity, dt);
+        scrollRemainderX = step.nextRemainder;
+        if (cachedScrollTargetX && step.deltaPx !== 0) {
+          suspendSnapFor(cachedScrollTargetX);
+          cachedScrollTargetX.scrollBy({ left: step.deltaPx, behavior: "instant" });
+        } else if (!cachedScrollTargetX) {
+          scheduleSnapRestore();
+        }
+      } else {
+        scheduleSnapRestore();
+        resetScrollCacheX();
+        const isPointerShown = pointerShown();
+        const pointerHit = isPointerShown ? (hoverPath.current[0] ?? null) : null;
+        const activeEl = document.activeElement;
+        const targetStillLive =
+          cachedScrollTargetY === null
+            ? now - lastNullResolveAtY < 250
+            : cachedScrollTargetY.isConnected &&
+              !cachedScrollTargetY.closest("[hidden], [inert], [data-layer-inactive], .hidden");
+        const cacheValid =
+          !scrollCacheDirtyY &&
+          scrollCacheResolvedY &&
+          targetStillLive &&
+          cachedInPlayerY === inPlayer &&
+          cachedActiveElY === activeEl &&
+          cachedPointerShownY === isPointerShown &&
+          (!isPointerShown || cachedPointerHitY === pointerHit);
+
+        if (!cacheValid) {
+          cachedScrollTargetY = resolveScrollTarget({
+            pointerVisible: isPointerShown,
+            pointerHit,
+            pointerX: position.current.x,
+            pointerY: position.current.y,
+            inPlayer,
+            activeElement: activeEl,
+          });
+          scrollCacheResolvedY = true;
+          cachedInPlayerY = inPlayer;
+          lastNullResolveAtY = cachedScrollTargetY === null ? now : 0;
+          cachedActiveElY = activeEl;
+          cachedPointerHitY = pointerHit;
+          cachedPointerShownY = isPointerShown;
+          scrollCacheDirtyY = false;
+        }
+
+        const step = stepSubpixelScroll(scrollRemainderY, velocity, dt);
+        scrollRemainderY = step.nextRemainder;
+        if (cachedScrollTargetY && step.deltaPx !== 0) {
+          cachedScrollTargetY.scrollBy({ top: step.deltaPx, behavior: "instant" });
         }
       }
 
@@ -362,6 +500,7 @@ export function GamepadRunner() {
     frame = requestAnimationFrame(tick);
     return () => {
       cancelAnimationFrame(frame);
+      restoreSuspendedSnap();
       window.removeEventListener("blur", onBlur);
       document.removeEventListener("focusin", invalidateScrollCache, true);
       document.documentElement.removeAttribute(POINTER_SHOWN_ATTR);

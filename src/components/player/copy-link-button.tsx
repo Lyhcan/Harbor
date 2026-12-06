@@ -60,21 +60,14 @@ export function CopyLinkButton({
   };
 
   return (
-    <span
-      role="button"
-      tabIndex={0}
+    <button
+      type="button"
+      data-copy-link-button=""
       title={copied ? t("Copied to clipboard") : resolvedLabel}
       aria-label={resolvedLabel}
       onClick={(e) => {
         e.stopPropagation();
         void copy();
-      }}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          e.stopPropagation();
-          void copy();
-        }
       }}
       className={`relative inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md transition-colors duration-200 ${
         copied ? "bg-success/12 text-success" : "text-ink-subtle hover:bg-canvas/60 hover:text-ink"
@@ -94,6 +87,6 @@ export function CopyLinkButton({
           copied ? "scale-100 opacity-100" : "scale-50 opacity-0"
         }`}
       />
-    </span>
+    </button>
   );
 }

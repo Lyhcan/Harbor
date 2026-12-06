@@ -65,6 +65,12 @@ import {
   splitFranchiseDisplaySeason,
 } from "@/lib/streams/anime-identity-core";
 import { classifyAnimeNumbering } from "@/lib/subtitles/anime-numbering";
+import {
+  CARD_ACTION_EVENT,
+  CARD_ACTION_HOST_ATTR,
+  type CardActionDetail,
+} from "@/lib/gamepad/card-actions";
+import { closeHoverPreview } from "@/lib/hover-preview/store";
 import { ThreeLiquidGlassSurface } from "@/components/ThreeLiquidGlassSurface";
 import { emitListToast } from "@/components/lists/list-toast";
 import {
@@ -1008,6 +1014,55 @@ export const ContinueCard = memo(function ContinueCard({
       primary: commands.primary,
     });
 
+  const cardActionRef = useRef({
+    pending,
+    playbackBlocked,
+    onDismiss,
+    commands,
+    onOpenDetails,
+  });
+  cardActionRef.current = {
+    pending,
+    playbackBlocked,
+    onDismiss,
+    commands,
+    onOpenDetails,
+  };
+
+  useEffect(() => {
+    const el = cardRef.current;
+    if (!el) return;
+    const onCardAction = (event: Event) => {
+      const detail = (event as CustomEvent<CardActionDetail>).detail;
+      if (!detail) return;
+      closeHoverPreview("hard");
+      event.preventDefault();
+      const s = cardActionRef.current;
+      switch (detail.action) {
+        case "play":
+          if (!s.pending && !s.playbackBlocked) {
+            void s.commands.play().catch(() => {});
+          }
+          break;
+        case "choose-source":
+          if (!s.pending && !s.playbackBlocked) {
+            void s.commands.chooseSource().catch(() => {});
+          }
+          break;
+        case "open-details":
+          s.onOpenDetails();
+          break;
+        case "remove":
+          if (s.onDismiss && !s.pending) {
+            void s.commands.dismiss().catch(() => {});
+          }
+          break;
+      }
+    };
+    el.addEventListener(CARD_ACTION_EVENT, onCardAction);
+    return () => el.removeEventListener(CARD_ACTION_EVENT, onCardAction);
+  }, []);
+
   return (
     <div
       className="group relative w-full min-w-0 animate-in fade-in-50 zoom-in-[0.98] duration-300 ease-out"
@@ -1017,6 +1072,7 @@ export const ContinueCard = memo(function ContinueCard({
         ref={cardRef}
         type="button"
         data-continue-card-trigger
+        {...{ [CARD_ACTION_HOST_ATTR]: "continue" }}
         onClick={(event) => runControl(event, commands.chooseSource)}
         disabled={pending || playbackBlocked}
         aria-label={`${t("Choose another source")}: ${displayTitle}`}

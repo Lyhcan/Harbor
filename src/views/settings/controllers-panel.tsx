@@ -7,6 +7,14 @@ import { useSettings } from "@/lib/settings";
 import { useT } from "@/lib/i18n";
 import { useGamepads } from "@/lib/gamepad/store";
 import {
+  type ControllerCardHoldAction,
+  type ControllerCardSecondaryAction,
+  type ControllerContinueTapAction,
+  sanitizeControllerCardHoldAction,
+  sanitizeControllerCardSecondaryAction,
+  sanitizeControllerContinueTapAction,
+} from "@/lib/gamepad/card-actions";
+import {
   CONTROLLER_DEADZONE_MAX,
   CONTROLLER_DEADZONE_MIN,
   CONTROLLER_SCROLL_CURVE_MAX,
@@ -70,6 +78,35 @@ const FOCUS_STYLE_OPTIONS: ReadonlyArray<{ value: FocusOutlineStyle; label: stri
 const FOCUS_COLOR_OPTIONS: ReadonlyArray<{ value: FocusOutlineColor; label: string }> = [
   { value: "accent", label: "Theme accent" },
   { value: "high-contrast", label: "High contrast" },
+];
+
+const CONTINUE_TAP_OPTIONS: ReadonlyArray<{
+  value: ControllerContinueTapAction;
+  label: string;
+}> = [
+  { value: "play", label: "Play" },
+  { value: "choose-source", label: "Choose source" },
+  { value: "open-details", label: "Open details" },
+];
+
+const CARD_HOLD_OPTIONS: ReadonlyArray<{ value: ControllerCardHoldAction; label: string }> = [
+  { value: "open-details", label: "Open details" },
+  { value: "context-menu", label: "Context menu" },
+  { value: "choose-source", label: "Choose source" },
+  { value: "play", label: "Play" },
+  { value: "off", label: "Off" },
+];
+
+const CARD_SECONDARY_OPTIONS: ReadonlyArray<{
+  value: ControllerCardSecondaryAction;
+  label: string;
+}> = [
+  { value: "context-menu", label: "Context menu" },
+  { value: "open-details", label: "Open details" },
+  { value: "choose-source", label: "Choose source" },
+  { value: "play", label: "Play" },
+  { value: "remove", label: "Remove" },
+  { value: "off", label: "Off" },
 ];
 
 export function ControllersPanel() {
@@ -180,6 +217,57 @@ export function ControllersPanel() {
                 )}
               </p>
             </div>
+          </Section>
+
+          <Section
+            title={t("Card actions")}
+            subtitle={t(
+              "Choose what controller buttons do on Continue Watching and catalog cards while browsing.",
+            )}
+          >
+            <SettingRow
+              wide
+              label={t("Continue Watching quick press")}
+              desc={t(
+                "What a quick press on the primary button (A / Cross) does on a Continue Watching card.",
+              )}
+            >
+              <Segmented
+                value={sanitizeControllerContinueTapAction(
+                  settings.controllerContinueCardTapAction,
+                )}
+                options={CONTINUE_TAP_OPTIONS}
+                onChange={(v) => update({ controllerContinueCardTapAction: v })}
+              />
+            </SettingRow>
+            <SettingRow
+              wide
+              label={t("Hold Select on cards")}
+              desc={t(
+                "What holding the primary button (A / Cross) on any card does. Set to Off for instant press on every card.",
+              )}
+            >
+              <Segmented
+                value={sanitizeControllerCardHoldAction(settings.controllerCardHoldAction)}
+                options={CARD_HOLD_OPTIONS}
+                onChange={(v) => update({ controllerCardHoldAction: v })}
+              />
+            </SettingRow>
+            <SettingRow
+              wide
+              label={t("Secondary button on cards")}
+              desc={t(
+                "What the secondary button (X / Square) does when a card is focused while browsing.",
+              )}
+            >
+              <Segmented
+                value={sanitizeControllerCardSecondaryAction(
+                  settings.controllerCardSecondaryAction,
+                )}
+                options={CARD_SECONDARY_OPTIONS}
+                onChange={(v) => update({ controllerCardSecondaryAction: v })}
+              />
+            </SettingRow>
           </Section>
 
           <Section

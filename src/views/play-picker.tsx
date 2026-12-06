@@ -10,6 +10,8 @@ import {
   X,
 } from "lucide-react";
 import { useT } from "@/lib/i18n";
+import { pushBackHandler } from "@/lib/back-intercept";
+import { getFocusable, getTvFocusState, tvFocus } from "@/lib/keyboard-navigation";
 import { shouldIgnoreSourceDrawerKey } from "@/views/play-picker/keyboard";
 import { resolveAddonLogo } from "@/components/addon-logo";
 import { torrentEngineStatus } from "@/lib/torrent/local-engine";
@@ -157,11 +159,11 @@ export function PlayPicker({
   const t = useT();
   const isDownload = intent === "download";
   const isSeasonDownload = isDownload && (seasonEpisodes?.length ?? 0) > 0;
-  const { openPlayer, openSettings, exitPickerToDetail } = useView();
-  const backToDetail = () => {
+  const { openPlayer, openSettings, exitPickerToDetail, topKind } = useView();
+  const backToDetail = useCallback(() => {
     if (playerActive) void exitWindowFullscreen();
     exitPickerToDetail(meta);
-  };
+  }, [playerActive, exitPickerToDetail, meta]);
   const { settings, update } = useSettings();
   const fs = useWindowFullscreen();
   const { authKey } = useAuth();
@@ -1059,6 +1061,91 @@ export function PlayPicker({
   useScrollMemory(pickerScrollKey, mainRef, !showAutoTransition);
 
   const noSourcesConfigured = addons !== null && addons.length === 0 && debrids.length === 0;
+  const showingMainList =
+    !pendingPreselect &&
+    !noSourcesConfigured &&
+    !p2pConfirm &&
+    !showAutoTransition &&
+    !debridDown &&
+    !autoExhausted;
+
+  const backStateRef = useRef({
+    topKind,
+    pendingPreselect,
+    noSourcesConfigured,
+    p2pConfirm,
+    showAutoTransition,
+    debridDown,
+    autoExhausted,
+    backToDetail,
+    cancelP2p,
+    abortResolve,
+  });
+  backStateRef.current = {
+    topKind,
+    pendingPreselect,
+    noSourcesConfigured,
+    p2pConfirm,
+    showAutoTransition,
+    debridDown,
+    autoExhausted,
+    backToDetail,
+    cancelP2p,
+    abortResolve,
+  };
+
+  useEffect(() => {
+    return pushBackHandler(() => {
+      const s = backStateRef.current;
+      if (s.topKind !== "picker") return false;
+      if (s.pendingPreselect) {
+        setPendingPreselect(null);
+        return true;
+      }
+      if (s.noSourcesConfigured) {
+        return false;
+      }
+      if (s.p2pConfirm) {
+        s.cancelP2p();
+        return true;
+      }
+      if (s.showAutoTransition) {
+        s.abortResolve();
+        setResolving(null);
+        setAutoCancelled(true);
+        return true;
+      }
+      if (s.debridDown) {
+        s.backToDetail();
+        return true;
+      }
+      if (s.autoExhausted) {
+        setAutoCancelled(true);
+        setAutoExhausted(false);
+        return true;
+      }
+      s.backToDetail();
+      return true;
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!showingMainList || topKind !== "picker") return;
+    if (getTvFocusState().modality !== "keys") return;
+    const main = mainRef.current;
+    if (!main) return;
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && main.contains(active)) return;
+    const frameId = window.requestAnimationFrame(() => {
+      if (!main.isConnected) return;
+      const cur = document.activeElement;
+      if (cur instanceof HTMLElement && main.contains(cur)) return;
+      const target =
+        main.querySelector<HTMLElement>("[data-tv-initial-focus]") ?? getFocusable(main)[0] ?? null;
+      if (target) tvFocus(target);
+    });
+    return () => window.cancelAnimationFrame(frameId);
+  }, [showingMainList, topKind, filteredPicker?.all.length]);
 
   if (pendingPreselect) {
     return (
@@ -1653,7 +1740,13 @@ function PickerScrollTop({
     <>
       <div className="animate-in fade-in slide-in-from-bottom-3 fixed bottom-7 start-7 z-[60]">
         <HoverTooltip label={t("Back")} side="top" align="center">
-          <button type="button" onClick={onBack} aria-label={t("Back")} className={circle}>
+          <button
+            type="button"
+            data-tv-skip="true"
+            onClick={onBack}
+            aria-label={t("Back")}
+            className={circle}
+          >
             <ChevronLeft size={26} strokeWidth={2.4} className="dir-icon" />
           </button>
         </HoverTooltip>
@@ -1663,6 +1756,7 @@ function PickerScrollTop({
           <HoverTooltip label={t("Refresh sources")} side="top" align="center">
             <button
               type="button"
+              data-tv-skip="true"
               onClick={onRefresh}
               disabled={refreshing}
               aria-label={t("Refresh sources")}
@@ -1674,6 +1768,7 @@ function PickerScrollTop({
         )}
         <button
           type="button"
+          data-tv-skip="true"
           onClick={() => scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" })}
           aria-label={t("Scroll to top")}
           className="flex h-14 items-center gap-2.5 rounded-full bg-accent px-6 text-canvas shadow-[0_16px_40px_-10px_rgba(0,0,0,0.7)] transition-transform duration-200 hover:scale-105 active:scale-95"

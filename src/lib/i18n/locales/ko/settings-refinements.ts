@@ -953,6 +953,19 @@ const settingsRefinements: Record<string, string> = {
     "활성 테마 강조 색상을 따르거나 고대비 흑백 윤곽선을 강제 적용합니다.",
   "Theme accent": "테마 강조색",
   "High contrast": "고대비",
+  "Card actions": "카드 동작",
+  "Choose what controller buttons do on Continue Watching and catalog cards while browsing.":
+    "탐색 중 이어서 보기 및 카탈로그 카드에서 컨트롤러 버튼이 수행할 동작을 선택합니다.",
+  "Continue Watching quick press": "이어서 보기 짧게 누르기",
+  "What a quick press on the primary button (A / Cross) does on a Continue Watching card.":
+    "이어서 보기 카드에서 기본 버튼(A / X)을 짧게 눌렀을 때 실행할 동작입니다.",
+  "Hold Select on cards": "카드에서 길게 누르기",
+  "What holding the primary button (A / Cross) on any card does. Set to Off for instant press on every card.":
+    "카드에서 기본 버튼(A / X)을 길게 눌렀을 때 실행할 동작입니다. 끄기로 설정하면 즉시 반응합니다.",
+  "Secondary button on cards": "카드 보조 버튼",
+  "What the secondary button (X / Square) does when a card is focused while browsing.":
+    "탐색 중 카드에 포커스가 있을 때 보조 버튼(X / □)이 수행할 동작입니다.",
+  "Context menu": "컨텍스트 메뉴",
 };
 
 export default settingsRefinements;

@@ -968,6 +968,19 @@ const settingsRefinements: Record<string, string> = {
     "Ikuti warna aksen tema aktif atau gunakan garis tepi hitam dan putih berkontras tinggi.",
   "Theme accent": "Aksen tema",
   "High contrast": "Kontras tinggi",
+  "Card actions": "Tindakan kartu",
+  "Choose what controller buttons do on Continue Watching and catalog cards while browsing.":
+    "Pilih fungsi tombol kontroler pada kartu Lanjutkan Menonton dan katalog saat menelusuri.",
+  "Continue Watching quick press": "Tekan cepat Lanjutkan Menonton",
+  "What a quick press on the primary button (A / Cross) does on a Continue Watching card.":
+    "Tindakan saat menekan cepat tombol utama (A / Silang) pada kartu Lanjutkan Menonton.",
+  "Hold Select on cards": "Tahan Pilih pada kartu",
+  "What holding the primary button (A / Cross) on any card does. Set to Off for instant press on every card.":
+    "Tindakan saat menahan tombol utama (A / Silang) pada kartu apa pun. Atur ke Mati untuk respons instan.",
+  "Secondary button on cards": "Tombol sekunder pada kartu",
+  "What the secondary button (X / Square) does when a card is focused while browsing.":
+    "Tindakan tombol sekunder (X / Kotak) saat kartu difokuskan ketika menelusuri.",
+  "Context menu": "Menu konteks",
 };
 
 export default settingsRefinements;

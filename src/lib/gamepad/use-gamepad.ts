@@ -15,6 +15,14 @@ import {
   type LookupCommand,
 } from "@/lib/player/lookup-nav";
 import {
+  createSouthCardPressController,
+  dispatchCardAction,
+  findCardActionHost,
+  sanitizeControllerCardHoldAction,
+  sanitizeControllerCardSecondaryAction,
+  sanitizeControllerContinueTapAction,
+} from "./card-actions";
+import {
   PAD_MODIFIERS,
   isDefaultPadBinding,
   modifierInUse,
@@ -167,6 +175,13 @@ export function useGamepad(): void {
     initialDelayMs: settings.controllerInitialDelayMs,
     leftStickRole: settings.controllerLeftStickRole,
     rightStickRole: settings.controllerRightStickRole,
+    continueCardTapAction: sanitizeControllerContinueTapAction(
+      settings.controllerContinueCardTapAction,
+    ),
+    cardHoldAction: sanitizeControllerCardHoldAction(settings.controllerCardHoldAction),
+    cardSecondaryAction: sanitizeControllerCardSecondaryAction(
+      settings.controllerCardSecondaryAction,
+    ),
   });
   cfgRef.current = {
     deadzone: settings.controllerDeadzone,
@@ -174,6 +189,13 @@ export function useGamepad(): void {
     initialDelayMs: settings.controllerInitialDelayMs,
     leftStickRole: settings.controllerLeftStickRole,
     rightStickRole: settings.controllerRightStickRole,
+    continueCardTapAction: sanitizeControllerContinueTapAction(
+      settings.controllerContinueCardTapAction,
+    ),
+    cardHoldAction: sanitizeControllerCardHoldAction(settings.controllerCardHoldAction),
+    cardSecondaryAction: sanitizeControllerCardSecondaryAction(
+      settings.controllerCardSecondaryAction,
+    ),
   };
 
   const playerRef = useRef(!!player);
@@ -196,6 +218,7 @@ export function useGamepad(): void {
     const padAxes = new Map<number, Record<GpAxis, number>>();
     const stickDir = new Map<string, StickDir | null>();
     const heldModifiersByPad = new Map<number, Map<GpButton, boolean>>();
+    const southHold = createSouthCardPressController();
 
     const stopRepeat = (id: string) => {
       const r = repeats.get(id);
@@ -236,10 +259,12 @@ export function useGamepad(): void {
       stickDir.delete(`${padId}:left`);
       stickDir.delete(`${padId}:right`);
       heldModifiersByPad.delete(padId);
+      southHold.cancel(padId);
     };
 
     const clearTransientInput = () => {
       stopAll();
+      southHold.cancel();
       padAxes.clear();
       stickDir.clear();
       heldModifiersByPad.clear();
@@ -251,6 +276,12 @@ export function useGamepad(): void {
       !!document.querySelector("[data-harbor-context-layer],[data-harbor-image-viewer]");
     const lookupMode = () => playerRef.current && isLookupNavActive();
     const padMode = (): PadMode => (lookupMode() ? "lookup" : "normal");
+    const isBrowseCardActionContext = () =>
+      !playerRef.current &&
+      !contentOverlayOpen() &&
+      !isBigPictureActive() &&
+      !document.querySelector("[data-controller-keyboard]") &&
+      !pointerShown();
 
     // `chord` is the button, or "modifier+button" while a shoulder or trigger
     // that some binding combines with is held.
@@ -372,6 +403,14 @@ export function useGamepad(): void {
     const onButton = (padId: number, button: GpButton, pressed: boolean) => {
       const heldModifiers = getHeldModifiers(padId);
       if (!pressed) {
+        if (
+          button === "south" &&
+          southHold.onRelease(padId, (host, action, trigger) => {
+            dispatchCardAction(host, action, trigger);
+          })
+        ) {
+          return;
+        }
         stopRepeat(`btn:${padId}:${button}`);
         if (heldModifiers.has(button)) {
           const used = heldModifiers.get(button);
@@ -381,6 +420,9 @@ export function useGamepad(): void {
         return;
       }
       if (isGamepadCaptured()) return;
+      if (button !== "south" && southHold.hasPending(padId)) {
+        southHold.cancel(padId);
+      }
       hidePhysicalCursor();
       const { pad } = bindRef.current;
       const modifier = PAD_MODIFIERS.find((m) => m !== button && heldModifiers.has(m));
@@ -390,6 +432,56 @@ export function useGamepad(): void {
       }
       if (modifier) heldModifiers.set(modifier, true);
       const chord = modifier ? `${modifier}+${button}` : button;
+      if (!modifier && isBrowseCardActionContext()) {
+        if (button === "south") {
+          const id = padAction(pad, "normal", "south");
+          const hasGlobalOverride =
+            !!id && HOTKEY_MAP[id].scope !== "Player" && HOTKEY_MAP[id].scope !== "Word lookup";
+          if (!hasGlobalOverride) {
+            const host = findCardActionHost(document.activeElement);
+            if (host) {
+              southHold.onPress({
+                padId,
+                host,
+                holdAction: cfgRef.current.cardHoldAction,
+                continueTapAction: cfgRef.current.continueCardTapAction,
+                onCardAction: (targetHost, action, trigger) => {
+                  dispatchCardAction(targetHost, action, trigger);
+                },
+                onImmediateSelect: () => fireButton("south", false, "south"),
+              });
+              return;
+            }
+          }
+        } else if (button === "west") {
+          const id = padAction(pad, "normal", "west");
+          const hasGlobalOverride =
+            !!id && HOTKEY_MAP[id].scope !== "Player" && HOTKEY_MAP[id].scope !== "Word lookup";
+          if (!hasGlobalOverride) {
+            const host = findCardActionHost(document.activeElement);
+            if (host) {
+              const action = cfgRef.current.cardSecondaryAction;
+              if (action !== "off") {
+                dispatchCardAction(host, action, "secondary");
+              }
+              return;
+            }
+            const activeEl = document.activeElement;
+            if (
+              activeEl instanceof HTMLElement &&
+              activeEl.matches("[data-source-play-button]")
+            ) {
+              const copyBtn = activeEl
+                .closest("[data-source-row]")
+                ?.querySelector<HTMLButtonElement>("[data-copy-link-button]");
+              if (copyBtn) {
+                copyBtn.click();
+                return;
+              }
+            }
+          }
+        }
+      }
       const repeatable =
         playerRef.current && !contentOverlayOpen()
           ? PLAYER_REPEATABLE.has(button)
@@ -538,6 +630,7 @@ export function useGamepad(): void {
 
       const dir = resolveDominantStickDir(x, y, dz, prevDir);
       if (dir === prevDir) return;
+      if (dir) southHold.cancel(padId);
       stickDir.set(stickKey, dir);
       stopRepeat(repeatKey);
       if (dir) {
@@ -554,8 +647,13 @@ export function useGamepad(): void {
     const onVisibilityChange = () => {
       if (document.hidden && !backgroundInputRef.current) clearTransientInput();
     };
+    const onFocusChanged = () => {
+      southHold.cancelIfFocusChanged(document.activeElement);
+    };
     window.addEventListener("blur", onFocusLoss);
     document.addEventListener("visibilitychange", onVisibilityChange);
+    document.addEventListener("focusin", onFocusChanged, true);
+    document.addEventListener("focusout", onFocusChanged, true);
 
     let unlisten: (() => void) | undefined;
     let stopWebSource: (() => void) | undefined;
@@ -627,6 +725,9 @@ export function useGamepad(): void {
       cancelled = true;
       window.removeEventListener("blur", onFocusLoss);
       document.removeEventListener("visibilitychange", onVisibilityChange);
+      document.removeEventListener("focusin", onFocusChanged, true);
+      document.removeEventListener("focusout", onFocusChanged, true);
+      southHold.cancel();
       stopAll();
       padAxes.clear();
       stickDir.clear();

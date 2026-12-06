@@ -227,11 +227,18 @@ function SourceRow({
           });
 
   return (
-    <li className={divider ? "border-t border-edge-soft/30" : ""}>
+    <li
+      data-source-row=""
+      className={`flex items-stretch transition-colors hover:bg-ink/5 ${
+        divider ? "border-t border-edge-soft/30" : ""
+      } ${playedLast ? "bg-accent/10 ring-1 ring-inset ring-accent/70" : ""}`}
+    >
       <button
+        type="button"
+        data-source-play-button=""
         onClick={onPlay}
         disabled={resolving}
-        className={`group flex w-full items-start gap-4 px-5 py-4 text-start transition-colors hover:bg-ink/5 disabled:cursor-wait disabled:opacity-60 ${playedLast ? "bg-accent/10 ring-1 ring-inset ring-accent/70" : ""}`}
+        className="group flex min-w-0 flex-1 items-start gap-4 px-5 py-4 text-start disabled:cursor-wait disabled:opacity-60"
       >
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           {playedLast && <PlayedLastBadge />}
@@ -261,7 +268,6 @@ function SourceRow({
         </div>
         <div className="flex shrink-0 flex-col items-end gap-2 pt-0.5">
           <div className="flex items-center gap-3">
-            {link && <CopyLinkButton url={link} />}
             <HostMatchChip match={match} />
             {stream.audioLanguages.filter((l) => l.toLowerCase() !== "unknown").length > 0 && (
               <FlagStack
@@ -327,6 +333,11 @@ function SourceRow({
           )}
         </div>
       </button>
+      {link && (
+        <div className="flex shrink-0 items-center pe-4">
+          <CopyLinkButton url={link} />
+        </div>
+      )}
     </li>
   );
 }

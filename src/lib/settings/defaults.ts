@@ -1,4 +1,9 @@
 import {
+  DEFAULT_CONTROLLER_CARD_HOLD_ACTION,
+  DEFAULT_CONTROLLER_CARD_SECONDARY_ACTION,
+  DEFAULT_CONTROLLER_CONTINUE_TAP_ACTION,
+} from "@/lib/gamepad/card-actions-config";
+import {
   DEFAULT_CONTROLLER_CURSOR_HIDE_MS,
   DEFAULT_CONTROLLER_CURSOR_SIZE,
 } from "@/lib/gamepad/cursor";
@@ -176,6 +181,9 @@ export const DEFAULT: Settings = {
   controllerFocusOutlineThickness: DEFAULT_FOCUS_OUTLINE_THICKNESS,
   controllerFocusOutlineStyle: DEFAULT_FOCUS_OUTLINE_STYLE,
   controllerFocusOutlineColor: DEFAULT_FOCUS_OUTLINE_COLOR,
+  controllerContinueCardTapAction: DEFAULT_CONTROLLER_CONTINUE_TAP_ACTION,
+  controllerCardHoldAction: DEFAULT_CONTROLLER_CARD_HOLD_ACTION,
+  controllerCardSecondaryAction: DEFAULT_CONTROLLER_CARD_SECONDARY_ACTION,
   trailerQuality: "auto",
   autoplayTrailerQuality: "auto",
   detailTrailerAutoplay: false,
