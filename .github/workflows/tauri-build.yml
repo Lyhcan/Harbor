@@ -8,6 +8,11 @@ on:
         type: boolean
         default: false
   workflow_dispatch:
+    inputs:
+      windows-only:
+        description: Build only the Windows Shipyard installer.
+        type: boolean
+        default: true
   push:
     tags:
       - "v*"
@@ -35,6 +40,8 @@ jobs:
         platform: >-
           ${{ fromJSON(inputs.intel-only &&
           '[{"name":"macOS-Intel","runner":"macos-15-intel","target":"x86_64-apple-darwin","bundle":"dmg"}]' ||
+          (github.event_name == 'workflow_dispatch' && inputs.windows-only) &&
+          '[{"name":"Windows","runner":"windows-latest","target":"x86_64-pc-windows-msvc","bundle":"msi"}]' ||
           github.ref_type == 'branch' &&
           '[{"name":"Windows","runner":"windows-latest","target":"x86_64-pc-windows-msvc","bundle":"msi"},{"name":"Linux","runner":"ubuntu-24.04","target":"x86_64-unknown-linux-gnu","bundle":"appimage"}]' ||
           '[{"name":"Windows","runner":"windows-latest","target":"x86_64-pc-windows-msvc","bundle":"msi"},{"name":"macOS-AppleSilicon","runner":"macos-15","target":"aarch64-apple-darwin","bundle":"dmg"},{"name":"macOS-Intel","runner":"macos-15-intel","target":"x86_64-apple-darwin","bundle":"dmg"},{"name":"Linux","runner":"ubuntu-24.04","target":"x86_64-unknown-linux-gnu","bundle":"appimage"}]') }}
@@ -83,11 +90,8 @@ jobs:
           bash scripts/macos-build-libmpv.sh "$PREFIX"
           echo "PKG_CONFIG_PATH=$PREFIX/lib/pkgconfig:${PKG_CONFIG_PATH:-}" >> "$GITHUB_ENV"
 
-      # Rust 1.100 moved build-script output folders, so ort-sys 2.0.0-rc.10
-      # copies DirectML.dll to a folder that no longer exists.
-      - uses: dtolnay/rust-toolchain@master
+      - uses: dtolnay/rust-toolchain@stable
         with:
-          toolchain: "1.99.1"
           targets: ${{ matrix.platform.target }}
 
       - uses: Swatinem/rust-cache@v2
@@ -334,6 +338,10 @@ jobs:
           test -s "$exe.sig"
           echo "::notice::Signed $(basename "$exe")"
 
+      - name: Make staged Linux release files writable before rpm rebuild
+        if: contains(matrix.platform.runner, 'ubuntu')
+        run: chmod -R u+w "src-tauri/target/${{ matrix.platform.target }}/release" || true
+
       - name: Build the Linux rpm
         if: contains(matrix.platform.runner, 'ubuntu')
         run: pnpm tauri:build:linux-system --target ${{ matrix.platform.target }} --bundles rpm
@@ -445,7 +453,7 @@ jobs:
   publish:
     name: Publish the release
     needs: build
-    if: ${{ !inputs.intel-only && !cancelled() && startsWith(github.ref, 'refs/tags/') }}
+    if: ${{ !inputs.intel-only && !(github.event_name == 'workflow_dispatch' && inputs.windows-only) && !cancelled() && startsWith(github.ref, 'refs/tags/') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
