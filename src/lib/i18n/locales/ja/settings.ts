@@ -753,8 +753,6 @@ const settings: Record<string, string> = {
   "Use your operating system's native title bar and window buttons instead of Harbor's built-in ones. Handy if the in-app buttons ever feel out of reach, like during playback.":
     "Harbor内蔵のタイトルバーとウィンドウボタンの代わりに、OS標準のものを使用します。再生中など、アプリ内のボタンに手が届きにくい場合に便利です。",
   "{name} imported to your library": "{name}をライブラリにインポートしました",
-  "Click any binding to rebind it. Press Esc while capturing to cancel. Letters ignore Shift (so K and Shift+K trigger the same action).":
-    "キー設定をクリックすると変更できます。入力待機中にEscを押すとキャンセルします。英字ではShiftが無視されるため、KとShift+Kは同じ操作になります。",
   Global: "グローバル",
   "Anywhere in Harbor.": "Harbor内のどこでも有効です。",
   NAVIGATION: "ナビゲーション",

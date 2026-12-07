@@ -104,6 +104,7 @@ export const SECTION_TABS: Partial<Record<SectionId, TabEntry[]>> = {
   controllers: [
     { id: "setup", label: "Setup", icon: "Gamepad2" },
     { id: "mapping", label: "Buttons & sticks", icon: "Joystick" },
+    { id: "shortcuts", label: "Controller shortcuts", icon: "SlidersHorizontal" },
   ],
   tv: [
     { id: "devices", label: "Devices", icon: "Cast" },

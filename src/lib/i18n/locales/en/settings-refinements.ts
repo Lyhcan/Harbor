@@ -1022,6 +1022,95 @@ const settingsRefinements: Record<string, string> = {
   "Focus player controls": "Focus player controls",
   "Focus the player control bar to navigate its buttons with the D-pad or arrow keys. Press again or press Back to return to playback shortcuts.":
     "Focus the player control bar to navigate its buttons with the D-pad or arrow keys. Press again or press Back to return to playback shortcuts.",
+  "Activate the focused item or open the on-screen keyboard on text fields. Cannot be left empty.":
+    "Activate the focused item or open the on-screen keyboard on text fields. Cannot be left empty.",
+  "Adjust the controller keyboard shown when activating text fields.":
+    "Adjust the controller keyboard shown when activating text fields.",
+  "Always assigned to the D-pad so focus navigation can never be locked out.":
+    "Always assigned to the D-pad so focus navigation can never be locked out.",
+  Bind: "Bind",
+  "Bind controller buttons and combinations independently of your keyboard shortcuts. Clearing a keyboard key never disables your controller.":
+    "Bind controller buttons and combinations independently of your keyboard shortcuts. Clearing a keyboard key never disables your controller.",
+  "Change the controller button for {name}": "Change the controller button for {name}",
+  "Change the shortcut for {name}": "Change the shortcut for {name}",
+  "Clear the controller button for {name}": "Clear the controller button for {name}",
+  "Close menus and overlays, or return to the navigation bar. Cannot be left empty.":
+    "Close menus and overlays, or return to the navigation bar. Cannot be left empty.",
+  "Context menu / Options": "Context menu / Options",
+  "Controller buttons and shortcuts are configured separately under Controllers.":
+    "Controller buttons and shortcuts are configured separately under Controllers.",
+  "Controller shortcuts": "Controller shortcuts",
+  "DualShock 4 connected": "DualShock 4 connected",
+  "Every keyboard shortcut Harbor responds to. Click a binding to rebind it.":
+    "Every keyboard shortcut Harbor responds to. Click a binding to rebind it.",
+  "Filter by scope": "Filter by scope",
+  Fixed: "Fixed",
+  "Hold Ctrl or Cmd and scroll to resize Harbor's interface smoothly. This one cannot be changed.":
+    "Hold Ctrl or Cmd and scroll to resize Harbor's interface smoothly. This one cannot be changed.",
+  "Home / Top": "Home / Top",
+  "In the manga reader.": "In the manga reader.",
+  "Jump back to Home while browsing. Guide stays available as a secondary shortcut.":
+    "Jump back to Home while browsing. Guide stays available as a secondary shortcut.",
+  "Keep my buttons": "Keep my buttons",
+  "Navigation buttons": "Navigation buttons",
+  "Next tab": "Next tab",
+  "Nintendo controller connected": "Nintendo controller connected",
+  "No shortcuts match your filter.": "No shortcuts match your filter.",
+  "On-screen keyboard size": "On-screen keyboard size",
+  "Open context options for the focused item while browsing.":
+    "Open context options for the focused item while browsing.",
+  "Playback, navigation, and controller shortcuts stay as they are.":
+    "Playback, navigation, and controller shortcuts stay as they are.",
+  "Press a controller button, or hold {mods} and press another for a combination. A shoulder or trigger used in a combination does its own job when you let go of it. Press Esc to cancel.":
+    "Press a controller button, or hold {mods} and press another for a combination. A shoulder or trigger used in a combination does its own job when you let go of it. Press Esc to cancel.",
+  "Previous tab": "Previous tab",
+  "Remap the base buttons used to navigate Harbor. The D-pad always moves focus, and Select and Back can never be left unbound (rebinding one to the other swaps them automatically).":
+    "Remap the base buttons used to navigate Harbor. The D-pad always moves focus, and Select and Back can never be left unbound (rebinding one to the other swaps them automatically).",
+  "Reset buttons": "Reset buttons",
+  "Reset controller shortcuts ({n})": "Reset controller shortcuts ({n})",
+  "Reset controller shortcuts?": "Reset controller shortcuts?",
+  "Reset navigation buttons": "Reset navigation buttons",
+  "Reset navigation buttons?": "Reset navigation buttons?",
+  "Scale of the controller on-screen keyboard on screen.":
+    "Scale of the controller on-screen keyboard on screen.",
+  "Search controller shortcuts or buttons…": "Search controller shortcuts or buttons…",
+  "Search keyboard shortcuts or keys…": "Search keyboard shortcuts or keys…",
+  "Select, Back, Home, tabs, and Options return to their defaults.":
+    "Select, Back, Home, tabs, and Options return to their defaults.",
+  "Shift + key takes priority over the fine/big step of {action}.":
+    "Shift + key takes priority over the fine/big step of {action}.",
+  "Swapped buttons with {action} so both actions stay bound.":
+    "Swapped buttons with {action} so both actions stay bound.",
+  "Switch to the next tab or page section where supported.":
+    "Switch to the next tab or page section where supported.",
+  "Switch to the previous tab or page section where supported.":
+    "Switch to the previous tab or page section where supported.",
+  "The D-pad is reserved for moving focus and cannot be reassigned.":
+    "The D-pad is reserved for moving focus and cannot be reassigned.",
+  "To bind controller buttons, connect a controller and turn on controller support under Setup.":
+    "To bind controller buttons, connect a controller and turn on controller support under Setup.",
+  Unbound: "Unbound",
+  "Use a game controller to browse Harbor and control playback. Tune sticks, remap navigation buttons, and bind controller shortcuts.":
+    "Use a game controller to browse Harbor and control playback. Tune sticks, remap navigation buttons, and bind controller shortcuts.",
+  "Use a game controller to browse Harbor and control playback. Works with Xbox, PlayStation, Nintendo, and most USB or Bluetooth gamepads.":
+    "Use a game controller to browse Harbor and control playback. Works with Xbox, PlayStation, Nintendo, and most USB or Bluetooth gamepads.",
+  "What a quick press on Select ({button}) does on a Continue Watching card.":
+    "What a quick press on Select ({button}) does on a Continue Watching card.",
+  "What holding Select ({button}) on any card does. Set to Off for instant press on every card.":
+    "What holding Select ({button}) on any card does. Set to Off for instant press on every card.",
+  "What the secondary button ({button}) does when a card is focused while browsing.":
+    "What the secondary button ({button}) does when a card is focused while browsing.",
+  "While picking a word in the subtitles with the Pick a word in the subtitles shortcut. These buttons take over only then, so they can reuse the player's.":
+    "While picking a word in the subtitles with the Pick a word in the subtitles shortcut. These buttons take over only then, so they can reuse the player's.",
+  "Your keyboard shortcuts stay untouched.": "Your keyboard shortcuts stay untouched.",
+  "Your {n} custom controller shortcuts will return to their defaults.":
+    "Your {n} custom controller shortcuts will return to their defaults.",
+  "{button} is currently assigned to Select or Back, so navigation takes priority over card secondary actions.":
+    "{button} is currently assigned to Select or Back, so navigation takes priority over card secondary actions.",
+  "{key} is currently bound to {action}. Rebind {action} first so Select and Back always stay assigned.":
+    "{key} is currently bound to {action}. Rebind {action} first so Select and Back always stay assigned.",
+  "{key} is reserved for {role} while browsing. Use a combination with {mods} or pick another button.":
+    "{key} is reserved for {role} while browsing. Use a combination with {mods} or pick another button.",
 };
 
 export default settingsRefinements;

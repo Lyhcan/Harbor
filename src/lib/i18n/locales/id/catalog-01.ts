@@ -812,8 +812,6 @@ const catalog: Record<string, string> = {
   "Click Activate in the email": "Klik Aktifkan di email",
   "Click a line": "Klik salah satu baris",
   "Click another": "Klik yang lain",
-  "Click any binding to rebind it. Press Esc while capturing to cancel. Letters ignore Shift (so K and Shift+K trigger the same action).":
-    "Klik binding mana pun untuk menetapkannya ulang. Tekan Esc saat merekam untuk membatalkan. Huruf mengabaikan Shift (jadi K dan Shift+K memicu tindakan yang sama).",
   "Click any control in the live preview to move, hide, or reorder it.":
     "Klik kontrol mana pun di pratinjau langsung untuk memindahkan, menyembunyikan, atau mengubah urutannya.",
   "Click any control to edit it.": "Klik kontrol mana pun untuk mengeditnya.",

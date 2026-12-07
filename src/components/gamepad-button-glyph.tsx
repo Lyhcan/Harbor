@@ -21,6 +21,7 @@ import xboxRt from "@/assets/pad-glyphs/xbox-rt.svg";
 import xboxX from "@/assets/pad-glyphs/xbox-x.svg";
 import xboxY from "@/assets/pad-glyphs/xbox-y.svg";
 import type { Layout } from "@/lib/gamepad/layout";
+import type { GpButton } from "@/lib/gamepad/protocol";
 
 export type GlyphKind =
   | "dpad"
@@ -33,7 +34,7 @@ export type GlyphKind =
   | "bumpers"
   | "triggers";
 
-const SRC: Record<Layout, Partial<Record<GlyphKind, string[]>>> = {
+const SRC: Record<"xbox" | "ps", Partial<Record<GlyphKind, string[]>>> = {
   xbox: {
     dpad: [xboxDpad],
     dpadVertical: [xboxDpadVertical],
@@ -58,6 +59,33 @@ const SRC: Record<Layout, Partial<Record<GlyphKind, string[]>>> = {
   },
 };
 
+const NINTENDO_TEXT: Partial<Record<GlyphKind, string[]>> = {
+  north: ["X"],
+  east: ["A"],
+  south: ["B"],
+  west: ["Y"],
+  center: ["+"],
+  bumpers: ["L", "R"],
+  triggers: ["ZL", "ZR"],
+};
+
+export function glyphKindForButton(button: GpButton | ""): GlyphKind | null {
+  switch (button) {
+    case "south":
+      return "south";
+    case "east":
+      return "east";
+    case "west":
+      return "west";
+    case "north":
+      return "north";
+    case "start":
+      return "center";
+    default:
+      return null;
+  }
+}
+
 export function ButtonGlyph({
   kind,
   pad,
@@ -67,6 +95,33 @@ export function ButtonGlyph({
   pad: Layout;
   imageClassName?: string;
 }) {
+  if (pad === "nintendo") {
+    const labels = NINTENDO_TEXT[kind];
+    if (labels) {
+      return (
+        <span dir="ltr" className="flex shrink-0 items-center gap-1.5">
+          {labels.map((label) => (
+            <span
+              key={label}
+              className="inline-flex h-[26px] min-w-[26px] items-center justify-center rounded-full border border-current/45 bg-elevated/80 px-1.5 text-[12px] font-bold leading-none text-ink"
+            >
+              {label}
+            </span>
+          ))}
+        </span>
+      );
+    }
+    const fallbackSrcs = SRC.xbox[kind];
+    if (!fallbackSrcs) return null;
+    return (
+      <span dir="ltr" className="flex shrink-0 items-center gap-1.5">
+        {fallbackSrcs.map((src) => (
+          <img key={src} src={src} alt="" draggable={false} className={imageClassName} />
+        ))}
+      </span>
+    );
+  }
+
   const srcs = SRC[pad][kind];
   if (!srcs) return null;
   return (

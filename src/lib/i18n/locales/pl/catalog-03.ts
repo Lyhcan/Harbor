@@ -200,8 +200,6 @@ const catalog03: Record<string, string> = {
   "Click Activate in the email": "Kliknij Activate w wiadomości e-mail",
   "Click a line": "Kliknij wiersz",
   "Click another": "Kliknij inny",
-  "Click any binding to rebind it. Press Esc while capturing to cancel. Letters ignore Shift (so K and Shift+K trigger the same action).":
-    "Kliknij dowolne przypisanie, aby je zmienić. Podczas przypisywania naciśnij Esc, aby anulować. W przypadku liter Shift jest ignorowany (K i Shift+K uruchamiają więc tę samą czynność).",
   "Click any control in the live preview to move, hide, or reorder it.":
     "Kliknij dowolny element sterujący w podglądzie na żywo, aby go przenieść, ukryć lub zmienić jego kolejność.",
   "Click any control to edit it.": "Kliknij dowolny element sterujący, aby go edytować.",

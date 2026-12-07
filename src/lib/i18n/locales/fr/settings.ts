@@ -298,8 +298,6 @@ const settings: Record<string, string> = {
   "Clear all": "Tout effacer",
   "Clear all saved frames": "Effacer toutes les images enregistrées",
   "CLI.": "CLI.",
-  "Click any binding to rebind it. Press Esc while capturing to cancel. Letters ignore Shift (so K and Shift+K trigger the same action).":
-    "Cliquez sur n’importe quel raccourci pour le réattribuer. Appuyez sur Esc pendant la saisie pour annuler. Les lettres ne tiennent pas compte de Shift (K et Shift+K déclenchent donc la même action).",
   "Click any control in the live preview to move, hide, or reorder it.":
     "Cliquez sur n’importe quelle commande dans l’aperçu en direct pour la déplacer, la masquer ou la réorganiser.",
   "Click the button below to open Cloudflare's Workers page.":

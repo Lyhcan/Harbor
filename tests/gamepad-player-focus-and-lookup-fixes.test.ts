@@ -100,8 +100,8 @@ test("runPadAction dispatches custom events for globalFocusNav and playerFocusCo
     });
     assert.equal(HOTKEY_MAP.globalFocusNav.scope, "Global");
     assert.equal(HOTKEY_MAP.playerFocusControls.scope, "Player");
-    runPadAction("globalFocusNav", {}, false);
-    runPadAction("playerFocusControls", {}, false);
+    runPadAction("globalFocusNav", false);
+    runPadAction("playerFocusControls", false);
     assert.deepEqual(seen, ["global:globalFocusNav", "player:playerFocusControls"]);
   } finally {
     Object.assign(globalThis, {

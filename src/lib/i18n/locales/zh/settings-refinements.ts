@@ -946,6 +946,95 @@ const settingsRefinements: Record<string, string> = {
   "Focus player controls": "聚焦播放器控制栏",
   "Focus the player control bar to navigate its buttons with the D-pad or arrow keys. Press again or press Back to return to playback shortcuts.":
     "将焦点移至播放器控制栏，以便使用方向键或十字键在按钮间移动。再次按下或按返回即可回到播放快捷键。",
+  "Activate the focused item or open the on-screen keyboard on text fields. Cannot be left empty.":
+    "激活当前聚焦项，或在文本输入框中打开屏幕键盘。此项不能为空。",
+  "Adjust the controller keyboard shown when activating text fields.":
+    "调整激活文本框时显示的手柄屏幕键盘。",
+  "Always assigned to the D-pad so focus navigation can never be locked out.":
+    "始终分配给十字键，以确保焦点导航永远不会被锁定。",
+  Bind: "绑定",
+  "Bind controller buttons and combinations independently of your keyboard shortcuts. Clearing a keyboard key never disables your controller.":
+    "独立于键盘快捷键绑定手柄按键及组合键。清除某个键盘按键绝不会禁用手柄。",
+  "Change the controller button for {name}": "更改 {name} 的手柄按键",
+  "Change the shortcut for {name}": "更改 {name} 的快捷键",
+  "Clear the controller button for {name}": "清除 {name} 的手柄按键",
+  "Close menus and overlays, or return to the navigation bar. Cannot be left empty.":
+    "关闭菜单与浮层，或返回导航栏。此项不能为空。",
+  "Context menu / Options": "上下文菜单 / 选项",
+  "Controller buttons and shortcuts are configured separately under Controllers.":
+    "手柄按键与快捷键在“控制器”中单独配置。",
+  "Controller shortcuts": "控制器快捷键",
+  "DualShock 4 connected": "已连接 DualShock 4",
+  "Every keyboard shortcut Harbor responds to. Click a binding to rebind it.":
+    "Harbor 响应的所有键盘快捷键。点击任意绑定即可修改。",
+  "Filter by scope": "按范围筛选",
+  Fixed: "固定",
+  "Hold Ctrl or Cmd and scroll to resize Harbor's interface smoothly. This one cannot be changed.":
+    "按住 Ctrl 或 Cmd 并滚动滚轮可平滑缩放 Harbor 界面。此操作不可更改。",
+  "Home / Top": "主页 / 顶部",
+  "In the manga reader.": "在漫画阅读器中。",
+  "Jump back to Home while browsing. Guide stays available as a secondary shortcut.":
+    "浏览时快速跳回主页。Guide 键仍可作为备用快捷键。",
+  "Keep my buttons": "保留我的按键",
+  "Navigation buttons": "导航按键",
+  "Next tab": "下一个标签页",
+  "Nintendo controller connected": "已连接 Nintendo 控制器",
+  "No shortcuts match your filter.": "没有符合筛选条件的快捷键。",
+  "On-screen keyboard size": "屏幕键盘大小",
+  "Open context options for the focused item while browsing.":
+    "在浏览时打开当前聚焦项目的上下文选项。",
+  "Playback, navigation, and controller shortcuts stay as they are.":
+    "播放、导航和控制器快捷键均保持不变。",
+  "Press a controller button, or hold {mods} and press another for a combination. A shoulder or trigger used in a combination does its own job when you let go of it. Press Esc to cancel.":
+    "按下一个手柄按键，或按住 {mods} 再按另一个键形成组合。用于组合的肩键或扳机键在松开时仍会执行自身功能。按 Esc 取消。",
+  "Previous tab": "上一个标签页",
+  "Remap the base buttons used to navigate Harbor. The D-pad always moves focus, and Select and Back can never be left unbound (rebinding one to the other swaps them automatically).":
+    "重新映射用于导航 Harbor 的基础按键。十字键始终负责移动焦点，“选择”和“返回”绝不能留空（将其中之一绑定到另一个会自动互换）。",
+  "Reset buttons": "重置按键",
+  "Reset controller shortcuts ({n})": "重置控制器快捷键 ({n})",
+  "Reset controller shortcuts?": "要重置控制器快捷键吗？",
+  "Reset navigation buttons": "重置导航按键",
+  "Reset navigation buttons?": "要重置导航按键吗？",
+  "Scale of the controller on-screen keyboard on screen.":
+    "手柄屏幕键盘在屏幕上的缩放比例。",
+  "Search controller shortcuts or buttons…": "搜索控制器快捷键或按键…",
+  "Search keyboard shortcuts or keys…": "搜索键盘快捷键或按键…",
+  "Select, Back, Home, tabs, and Options return to their defaults.":
+    "选择、返回、主页、标签页与选项键将恢复为默认设置。",
+  "Shift + key takes priority over the fine/big step of {action}.":
+    "Shift + 按键将优先于 {action} 的精细/大幅调整步长。",
+  "Swapped buttons with {action} so both actions stay bound.":
+    "已与 {action} 互换按键，以保证两项操作均保持绑定。",
+  "Switch to the next tab or page section where supported.":
+    "在支持的页面切换至下一个标签页或页面分区。",
+  "Switch to the previous tab or page section where supported.":
+    "在支持的页面切换至上一个标签页或页面分区。",
+  "The D-pad is reserved for moving focus and cannot be reassigned.":
+    "十字键保留用于移动焦点，无法重新分配。",
+  "To bind controller buttons, connect a controller and turn on controller support under Setup.":
+    "要绑定手柄按键，请先连接控制器并在“设置”中开启控制器支持。",
+  Unbound: "未绑定",
+  "Use a game controller to browse Harbor and control playback. Tune sticks, remap navigation buttons, and bind controller shortcuts.":
+    "使用游戏控制器浏览 Harbor 并控制播放。可调节摇杆、重新映射导航按键以及绑定控制器快捷键。",
+  "Use a game controller to browse Harbor and control playback. Works with Xbox, PlayStation, Nintendo, and most USB or Bluetooth gamepads.":
+    "使用游戏控制器浏览 Harbor 并控制播放。支持 Xbox、PlayStation、Nintendo 以及大多数 USB 或蓝牙手柄。",
+  "What a quick press on Select ({button}) does on a Continue Watching card.":
+    "在“继续观看”卡片上短按选择 ({button}) 时执行的操作。",
+  "What holding Select ({button}) on any card does. Set to Off for instant press on every card.":
+    "在任意卡片上长按选择 ({button}) 时执行的操作。设为关闭可使所有卡片即按即触发。",
+  "What the secondary button ({button}) does when a card is focused while browsing.":
+    "浏览时聚焦某张卡片时，辅助按键 ({button}) 执行的操作。",
+  "While picking a word in the subtitles with the Pick a word in the subtitles shortcut. These buttons take over only then, so they can reuse the player's.":
+    "通过“选择字幕中的单词”快捷键选词时生效。这些按键仅在此时接管，因此可复用播放器的按键。",
+  "Your keyboard shortcuts stay untouched.": "您的键盘快捷键不会受到影响。",
+  "Your {n} custom controller shortcuts will return to their defaults.":
+    "您的 {n} 个自定义控制器快捷键将恢复为默认值。",
+  "{button} is currently assigned to Select or Back, so navigation takes priority over card secondary actions.":
+    "{button} 当前已分配给“选择”或“返回”，因此导航优先级高于卡片辅助操作。",
+  "{key} is currently bound to {action}. Rebind {action} first so Select and Back always stay assigned.":
+    "{key} 当前已绑定到 {action}。请先重新绑定 {action}，以确保“选择”和“返回”始终保持分配。",
+  "{key} is reserved for {role} while browsing. Use a combination with {mods} or pick another button.":
+    "{key} 在浏览时保留用于“{role}”。请配合 {mods} 使用组合键或选择其他按键。",
 };
 
 export default settingsRefinements;

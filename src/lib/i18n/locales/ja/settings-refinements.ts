@@ -1003,6 +1003,95 @@ const settingsRefinements: Record<string, string> = {
   "Focus player controls": "プレーヤーコントロールにフォーカス",
   "Focus the player control bar to navigate its buttons with the D-pad or arrow keys. Press again or press Back to return to playback shortcuts.":
     "プレーヤーのコントロールバーにフォーカスし、十字キーや矢印キーでボタンを操作します。もう一度押すか戻るを押すと再生ショートカットに戻ります。",
+  "Activate the focused item or open the on-screen keyboard on text fields. Cannot be left empty.":
+    "フォーカス中の項目を実行するか、テキスト欄でオンスクリーンキーボードを開きます。未設定にはできません。",
+  "Adjust the controller keyboard shown when activating text fields.":
+    "テキスト欄を操作したときに表示されるコントローラーキーボードを調整します。",
+  "Always assigned to the D-pad so focus navigation can never be locked out.":
+    "フォーカス移動が操作不能にならないよう、常に十字キーに割り当てられます。",
+  Bind: "割り当て",
+  "Bind controller buttons and combinations independently of your keyboard shortcuts. Clearing a keyboard key never disables your controller.":
+    "コントローラーのボタンや組み合わせをキーボードショートカットとは独立して割り当てます。キーボードのキーを消去してもコントローラーは無効になりません。",
+  "Change the controller button for {name}": "{name} のコントローラーボタンを変更",
+  "Change the shortcut for {name}": "{name} のショートカットを変更",
+  "Clear the controller button for {name}": "{name} のコントローラーボタンをクリア",
+  "Close menus and overlays, or return to the navigation bar. Cannot be left empty.":
+    "メニューやオーバーレイを閉じるか、ナビゲーションバーに戻ります。未設定にはできません。",
+  "Context menu / Options": "コンテキストメニュー / オプション",
+  "Controller buttons and shortcuts are configured separately under Controllers.":
+    "コントローラーのボタンとショートカットは「コントローラー」で個別に設定します。",
+  "Controller shortcuts": "コントローラーショートカット",
+  "DualShock 4 connected": "DualShock 4 が接続されました",
+  "Every keyboard shortcut Harbor responds to. Click a binding to rebind it.":
+    "Harbor が反応するすべてのキーボードショートカットです。クリックして割り当てを変更できます。",
+  "Filter by scope": "範囲で絞り込み",
+  Fixed: "固定",
+  "Hold Ctrl or Cmd and scroll to resize Harbor's interface smoothly. This one cannot be changed.":
+    "Ctrl または Cmd を押しながらスクロールすると、Harbor の画面サイズを滑らかに変更できます。この操作は変更できません。",
+  "Home / Top": "ホーム / 先頭",
+  "In the manga reader.": "マンガリーダー内で有効です。",
+  "Jump back to Home while browsing. Guide stays available as a secondary shortcut.":
+    "ブラウズ中にホームへ戻ります。Guide ボタンも予備のショートカットとして使えます。",
+  "Keep my buttons": "ボタンを保持",
+  "Navigation buttons": "ナビゲーションボタン",
+  "Next tab": "次のタブ",
+  "Nintendo controller connected": "Nintendo コントローラーが接続されました",
+  "No shortcuts match your filter.": "条件に一致するショートカットがありません。",
+  "On-screen keyboard size": "オンスクリーンキーボードのサイズ",
+  "Open context options for the focused item while browsing.":
+    "ブラウズ中にフォーカス中の項目のコンテキストオプションを開きます。",
+  "Playback, navigation, and controller shortcuts stay as they are.":
+    "再生、ナビゲーション、コントローラーのショートカットはそのまま維持されます。",
+  "Press a controller button, or hold {mods} and press another for a combination. A shoulder or trigger used in a combination does its own job when you let go of it. Press Esc to cancel.":
+    "コントローラーのボタンを押すか、{mods} を押しながら別のボタンを押して組み合わせを設定します。組み合わせに使ったショルダーやトリガーも、離すと本来の動作を行います。Esc でキャンセルできます。",
+  "Previous tab": "前のタブ",
+  "Remap the base buttons used to navigate Harbor. The D-pad always moves focus, and Select and Back can never be left unbound (rebinding one to the other swaps them automatically).":
+    "Harbor 内の基本ナビゲーションボタンを再割り当てします。十字キーは常にフォーカス移動に使われ、「決定」と「戻る」は未設定にできません（一方をもう一方に割り当てると自動で入れ替わります）。",
+  "Reset buttons": "ボタンをリセット",
+  "Reset controller shortcuts ({n})": "コントローラーショートカットをリセット ({n})",
+  "Reset controller shortcuts?": "コントローラーショートカットをリセットしますか？",
+  "Reset navigation buttons": "ナビゲーションボタンをリセット",
+  "Reset navigation buttons?": "ナビゲーションボタンをリセットしますか？",
+  "Scale of the controller on-screen keyboard on screen.":
+    "画面に表示されるコントローラー用キーボードの拡大率です。",
+  "Search controller shortcuts or buttons…": "コントローラーのショートカットやボタンを検索…",
+  "Search keyboard shortcuts or keys…": "キーボードショートカットやキーを検索…",
+  "Select, Back, Home, tabs, and Options return to their defaults.":
+    "決定、戻る、ホーム、タブ、オプションが初期設定に戻ります。",
+  "Shift + key takes priority over the fine/big step of {action}.":
+    "Shift + キーの割り当ては、{action} の微調整/大幅変更ステップより優先されます。",
+  "Swapped buttons with {action} so both actions stay bound.":
+    "両方の操作を割り当てたままにするため、{action} とボタンを入れ替えました。",
+  "Switch to the next tab or page section where supported.":
+    "対応している画面で次のタブやセクションに切り替えます。",
+  "Switch to the previous tab or page section where supported.":
+    "対応している画面で前のタブやセクションに切り替えます。",
+  "The D-pad is reserved for moving focus and cannot be reassigned.":
+    "十字キーはフォーカス移動専用のため再割り当てできません。",
+  "To bind controller buttons, connect a controller and turn on controller support under Setup.":
+    "ボタンを割り当てるには、コントローラーを接続し、「セットアップ」でコントローラー対応を有効にしてください。",
+  Unbound: "未割り当て",
+  "Use a game controller to browse Harbor and control playback. Tune sticks, remap navigation buttons, and bind controller shortcuts.":
+    "ゲームコントローラーで Harbor を操作して再生をコントロールします。スティックの調整、ナビゲーションボタンの再割り当て、ショートカット設定を行えます。",
+  "Use a game controller to browse Harbor and control playback. Works with Xbox, PlayStation, Nintendo, and most USB or Bluetooth gamepads.":
+    "ゲームコントローラーで Harbor を操作して再生をコントロールします。Xbox、PlayStation、Nintendo および一般的な USB / Bluetooth ゲームパッドに対応しています。",
+  "What a quick press on Select ({button}) does on a Continue Watching card.":
+    "「視聴を続ける」カードで決定 ({button}) を短押ししたときの動作です。",
+  "What holding Select ({button}) on any card does. Set to Off for instant press on every card.":
+    "任意のカードで決定 ({button}) を長押ししたときの動作です。オフにするとすべてのカードで即時反応します。",
+  "What the secondary button ({button}) does when a card is focused while browsing.":
+    "ブラウズ中にカードへフォーカスしているときのサブボタン ({button}) の動作です。",
+  "While picking a word in the subtitles with the Pick a word in the subtitles shortcut. These buttons take over only then, so they can reuse the player's.":
+    "「字幕内の単語を選択」ショートカットで単語を選んでいる間の操作です。これらのボタンはその間だけ有効になるため、プレーヤー用のボタンを再利用できます。",
+  "Your keyboard shortcuts stay untouched.": "キーボードショートカットは変更されません。",
+  "Your {n} custom controller shortcuts will return to their defaults.":
+    "カスタム設定された {n} 件のコントローラーショートカットが初期値に戻ります。",
+  "{button} is currently assigned to Select or Back, so navigation takes priority over card secondary actions.":
+    "{button} は現在「決定」または「戻る」に割り当てられているため、カードのサブ操作よりナビゲーションが優先されます。",
+  "{key} is currently bound to {action}. Rebind {action} first so Select and Back always stay assigned.":
+    "{key} は現在「{action}」に割り当てられています。「決定」と「戻る」を常に維持するため、先に「{action}」を変更してください。",
+  "{key} is reserved for {role} while browsing. Use a combination with {mods} or pick another button.":
+    "{key} はブラウズ中の「{role}」用に予約されています。{mods} との組み合わせを使うか、別のボタンを選択してください。",
 };
 
 export default settingsRefinements;

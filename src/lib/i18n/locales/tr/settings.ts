@@ -506,8 +506,6 @@ const settings: Record<string, string> = {
   "Clear status": "Durumu temizle",
   Cleared: "Temizlendi",
   Click: "Soldaki",
-  "Click any binding to rebind it. Press Esc while capturing to cancel. Letters ignore Shift (so K and Shift+K trigger the same action).":
-    "Değiştirmek için herhangi bir tuş atamasına tıklayın. Atama sırasında iptal etmek için Esc tuşuna basın. Harflerde Shift dikkate alınmaz. Bu nedenle K ve Shift+K aynı eylemi tetikler.",
   "Click any control in the live preview to move, hide, or reorder it.":
     "Taşımak, gizlemek veya sıralamasını değiştirmek için canlı önizlemedeki herhangi bir denetime tıklayın.",
   "Click the button below to open Cloudflare's Workers page.":

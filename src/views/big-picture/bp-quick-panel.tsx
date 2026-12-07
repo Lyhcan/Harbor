@@ -3,8 +3,13 @@ import { LogOut, Volume2, VolumeX, Images, Plus, Check, Info, EyeOff } from "luc
 import { Play } from "@/components/icons/play-filled";
 import { Search } from "@/components/icons/search-icon";
 import { useGamepads } from "@/lib/gamepad/store";
-import { detectLayout } from "@/lib/gamepad/layout";
-import { ButtonGlyph, type GlyphKind } from "@/components/gamepad-button-glyph";
+import { formatPadButton } from "@/lib/gamepad/bindings";
+import { detectLayout, type Layout } from "@/lib/gamepad/layout";
+import { resolveNavBindings, type ResolvedNavBindings } from "@/lib/gamepad/nav-bindings";
+import {
+  ButtonGlyph,
+  glyphKindForButton,
+} from "@/components/gamepad-button-glyph";
 import { useSettings } from "@/lib/settings";
 import { SFX } from "@/lib/sfx";
 import { exitBigPicture, pushBigPicture } from "@/lib/big-picture";
@@ -20,21 +25,23 @@ import { setBpFocus } from "./use-bp-focus";
 
 type Binding = { id: string; pad: string; key: string; label: string };
 
-const PS_BINDING: Record<string, { kind: GlyphKind; label: string }> = {
-  select: { kind: "south", label: "×" },
-  back: { kind: "east", label: "○" },
-  quick: { kind: "north", label: "△" },
-  tabs: { kind: "bumpers", label: "L1 / R1" },
-};
-
-function useBindings(): Binding[] {
+function useBindings(layout: Layout, nav: ResolvedNavBindings): Binding[] {
   const t = useBpT();
+  const tabsLabel =
+    nav.prevTab && nav.nextTab
+      ? `${formatPadButton(nav.prevTab, layout)} / ${formatPadButton(nav.nextTab, layout)}`
+      : t("Unbound");
   return [
     { id: "move", pad: "D-pad / Stick", key: "Arrows", label: t("Move") },
-    { id: "select", pad: "A", key: "Enter", label: t("Select") },
-    { id: "back", pad: "B", key: "Esc", label: t("Back") },
-    { id: "quick", pad: "Y", key: "Tab", label: t("Quick panel") },
-    { id: "tabs", pad: "LB / RB", key: "PgUp / PgDn", label: t("Switch tab") },
+    { id: "select", pad: formatPadButton(nav.select, layout), key: "Enter", label: t("Select") },
+    { id: "back", pad: formatPadButton(nav.back, layout), key: "Esc", label: t("Back") },
+    {
+      id: "quick",
+      pad: nav.options ? formatPadButton(nav.options, layout) : t("Unbound"),
+      key: "Tab",
+      label: t("Quick panel"),
+    },
+    { id: "tabs", pad: tabsLabel, key: "PgUp / PgDn", label: t("Switch tab") },
   ];
 }
 
@@ -82,11 +89,12 @@ function BpQuickAction({
 
 export function BpQuickPanel({ onClose }: { onClose: () => void }) {
   const t = useBpT();
-  const bindings = useBindings();
   const { settings, update } = useSettings();
   const pads = useGamepads();
   const usingPad = pads.length > 0;
-  const layout = detectLayout(pads.map((pad) => pad.name));
+  const layout = detectLayout(pads.map((pad) => pad.name)) ?? "xbox";
+  const nav = resolveNavBindings(settings.controllerNavBindings);
+  const bindings = useBindings(layout, nav);
   const focused = useBpFocusedMeta();
   const saved = useInWatchlist(focused?.id ?? "");
   const { authKey } = useAuth();
@@ -245,26 +253,40 @@ export function BpQuickPanel({ onClose }: { onClose: () => void }) {
           <h3 className="text-[clamp(10.5px,1.4vh,16px)] font-bold uppercase tracking-[0.18em] text-ink-subtle">
             {t("Controls")}
           </h3>
-          {bindings.map((b) => (
-            <div key={b.id} className="flex items-center justify-between gap-3">
-              <span className="text-[clamp(12px,1.65vh,19px)] font-medium text-ink-muted">
-                {b.label}
-              </span>
-              {layout === "ps" && PS_BINDING[b.id] ? (
-                <span role="img" aria-label={PS_BINDING[b.id].label}>
-                  <ButtonGlyph
-                    kind={PS_BINDING[b.id].kind}
-                    pad="ps"
-                    imageClassName="h-[clamp(26px,3vh,34px)] w-[clamp(26px,3vh,34px)]"
-                  />
+          {bindings.map((b) => {
+            const psKind =
+              layout === "ps"
+                ? b.id === "select"
+                  ? glyphKindForButton(nav.select)
+                  : b.id === "back"
+                    ? glyphKindForButton(nav.back)
+                    : b.id === "quick"
+                      ? glyphKindForButton(nav.options)
+                      : b.id === "tabs" && nav.prevTab === "lb" && nav.nextTab === "rb"
+                        ? "bumpers"
+                        : null
+                : null;
+            return (
+              <div key={b.id} className="flex items-center justify-between gap-3">
+                <span className="text-[clamp(12px,1.65vh,19px)] font-medium text-ink-muted">
+                  {b.label}
                 </span>
-              ) : (
-                <span className="shrink-0 rounded-full border border-[var(--bp-edge-2)] px-2.5 py-1 text-[clamp(10px,1.3vh,14.5px)] font-bold text-ink">
-                  {usingPad ? b.pad : b.key}
-                </span>
-              )}
-            </div>
-          ))}
+                {layout === "ps" && psKind ? (
+                  <span role="img" aria-label={b.pad}>
+                    <ButtonGlyph
+                      kind={psKind}
+                      pad="ps"
+                      imageClassName="h-[clamp(26px,3vh,34px)] w-[clamp(26px,3vh,34px)]"
+                    />
+                  </span>
+                ) : (
+                  <span className="shrink-0 rounded-full border border-[var(--bp-edge-2)] px-2.5 py-1 text-[clamp(10px,1.3vh,14.5px)] font-bold text-ink">
+                    {usingPad ? b.pad : b.key}
+                  </span>
+                )}
+              </div>
+            );
+          })}
         </div>
       </div>
     </div>

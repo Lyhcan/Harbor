@@ -1014,6 +1014,95 @@ const settingsRefinements: Record<string, string> = {
   "Focus player controls": "Enfocar controles del reproductor",
   "Focus the player control bar to navigate its buttons with the D-pad or arrow keys. Press again or press Back to return to playback shortcuts.":
     "Enfoca la barra de controles del reproductor para navegar por sus botones con la cruceta o las flechas. Pulsa de nuevo o pulsa Atrás para volver a los atajos de reproducción.",
+  "Activate the focused item or open the on-screen keyboard on text fields. Cannot be left empty.":
+    "Activa el elemento enfocado o abre el teclado en pantalla en campos de texto. No puede quedar vacío.",
+  "Adjust the controller keyboard shown when activating text fields.":
+    "Ajusta el teclado del mando que se muestra al activar campos de texto.",
+  "Always assigned to the D-pad so focus navigation can never be locked out.":
+    "Siempre asignado a la cruceta para que la navegación por foco nunca quede bloqueada.",
+  Bind: "Asignar",
+  "Bind controller buttons and combinations independently of your keyboard shortcuts. Clearing a keyboard key never disables your controller.":
+    "Asigna botones y combinaciones del mando de forma independiente de los atajos de teclado. Borrar una tecla nunca desactiva el mando.",
+  "Change the controller button for {name}": "Cambiar el botón del mando para {name}",
+  "Change the shortcut for {name}": "Cambiar el atajo para {name}",
+  "Clear the controller button for {name}": "Borrar el botón del mando para {name}",
+  "Close menus and overlays, or return to the navigation bar. Cannot be left empty.":
+    "Cierra menús y superposiciones o vuelve a la barra de navegación. No puede quedar vacío.",
+  "Context menu / Options": "Menú contextual / Opciones",
+  "Controller buttons and shortcuts are configured separately under Controllers.":
+    "Los botones y atajos del mando se configuran por separado en Mandos.",
+  "Controller shortcuts": "Atajos del mando",
+  "DualShock 4 connected": "DualShock 4 conectado",
+  "Every keyboard shortcut Harbor responds to. Click a binding to rebind it.":
+    "Todos los atajos de teclado a los que responde Harbor. Haz clic en una asignación para cambiarla.",
+  "Filter by scope": "Filtrar por ámbito",
+  Fixed: "Fijo",
+  "Hold Ctrl or Cmd and scroll to resize Harbor's interface smoothly. This one cannot be changed.":
+    "Mantén Ctrl o Cmd y desplaza la rueda para ajustar la escala de Harbor suavemente. Este atajo no se puede cambiar.",
+  "Home / Top": "Inicio / Arriba",
+  "In the manga reader.": "En el lector de manga.",
+  "Jump back to Home while browsing. Guide stays available as a secondary shortcut.":
+    "Vuelve a Inicio al navegar. Guide sigue disponible como atajo secundario.",
+  "Keep my buttons": "Mantener mis botones",
+  "Navigation buttons": "Botones de navegación",
+  "Next tab": "Pestaña siguiente",
+  "Nintendo controller connected": "Mando de Nintendo conectado",
+  "No shortcuts match your filter.": "Ningún atajo coincide con tu filtro.",
+  "On-screen keyboard size": "Tamaño del teclado en pantalla",
+  "Open context options for the focused item while browsing.":
+    "Abre las opciones contextuales del elemento enfocado al navegar.",
+  "Playback, navigation, and controller shortcuts stay as they are.":
+    "La reproducción, la navegación y los atajos del mando permanecen igual.",
+  "Press a controller button, or hold {mods} and press another for a combination. A shoulder or trigger used in a combination does its own job when you let go of it. Press Esc to cancel.":
+    "Pulsa un botón del mando, o mantén {mods} y pulsa otro para una combinación. Un botón superior o gatillo usado en combinación realiza su función al soltarlo. Pulsa Esc para cancelar.",
+  "Previous tab": "Pestaña anterior",
+  "Remap the base buttons used to navigate Harbor. The D-pad always moves focus, and Select and Back can never be left unbound (rebinding one to the other swaps them automatically).":
+    "Reasigna los botones base usados para navegar por Harbor. La cruceta siempre mueve el foco, y Seleccionar y Atrás nunca pueden quedar sin asignar (asignar uno al otro los intercambia automáticamente).",
+  "Reset buttons": "Restablecer botones",
+  "Reset controller shortcuts ({n})": "Restablecer atajos del mando ({n})",
+  "Reset controller shortcuts?": "¿Restablecer los atajos del mando?",
+  "Reset navigation buttons": "Restablecer botones de navegación",
+  "Reset navigation buttons?": "¿Restablecer los botones de navegación?",
+  "Scale of the controller on-screen keyboard on screen.":
+    "Escala del teclado en pantalla del mando.",
+  "Search controller shortcuts or buttons…": "Buscar atajos o botones del mando…",
+  "Search keyboard shortcuts or keys…": "Buscar atajos de teclado o teclas…",
+  "Select, Back, Home, tabs, and Options return to their defaults.":
+    "Seleccionar, Atrás, Inicio, pestañas y Opciones volverán a sus valores predeterminados.",
+  "Shift + key takes priority over the fine/big step of {action}.":
+    "Shift + tecla tiene prioridad sobre el paso fino o amplio de {action}.",
+  "Swapped buttons with {action} so both actions stay bound.":
+    "Se intercambiaron los botones con {action} para que ambas acciones sigan asignadas.",
+  "Switch to the next tab or page section where supported.":
+    "Cambia a la pestaña o sección siguiente donde sea compatible.",
+  "Switch to the previous tab or page section where supported.":
+    "Cambia a la pestaña o sección anterior donde sea compatible.",
+  "The D-pad is reserved for moving focus and cannot be reassigned.":
+    "La cruceta está reservada para mover el foco y no se puede reasignar.",
+  "To bind controller buttons, connect a controller and turn on controller support under Setup.":
+    "Para asignar botones del mando, conecta un mando y activa la compatibilidad en Configuración.",
+  Unbound: "Sin asignar",
+  "Use a game controller to browse Harbor and control playback. Tune sticks, remap navigation buttons, and bind controller shortcuts.":
+    "Usa un mando para navegar por Harbor y controlar la reproducción. Ajusta los sticks, reasigna botones de navegación y configura atajos del mando.",
+  "Use a game controller to browse Harbor and control playback. Works with Xbox, PlayStation, Nintendo, and most USB or Bluetooth gamepads.":
+    "Usa un mando para navegar por Harbor y controlar la reproducción. Compatible con mandos Xbox, PlayStation, Nintendo y la mayoría de gamepads USB o Bluetooth.",
+  "What a quick press on Select ({button}) does on a Continue Watching card.":
+    "Qué hace una pulsación rápida en Seleccionar ({button}) sobre una tarjeta de Seguir viendo.",
+  "What holding Select ({button}) on any card does. Set to Off for instant press on every card.":
+    "Qué hace mantener pulsado Seleccionar ({button}) en cualquier tarjeta. Ponlo en Desactivado para pulsación instantánea.",
+  "What the secondary button ({button}) does when a card is focused while browsing.":
+    "Qué hace el botón secundario ({button}) cuando una tarjeta está enfocada al navegar.",
+  "While picking a word in the subtitles with the Pick a word in the subtitles shortcut. These buttons take over only then, so they can reuse the player's.":
+    "Al elegir una palabra en los subtítulos con el atajo Elegir una palabra en los subtítulos. Estos botones solo toman el control entonces, así que pueden reutilizar los del reproductor.",
+  "Your keyboard shortcuts stay untouched.": "Tus atajos de teclado no se modifican.",
+  "Your {n} custom controller shortcuts will return to their defaults.":
+    "Tus {n} atajos personalizados del mando volverán a sus valores predeterminados.",
+  "{button} is currently assigned to Select or Back, so navigation takes priority over card secondary actions.":
+    "{button} está asignado actualmente a Seleccionar o Atrás, por lo que la navegación tiene prioridad sobre las acciones secundarias de las tarjetas.",
+  "{key} is currently bound to {action}. Rebind {action} first so Select and Back always stay assigned.":
+    "{key} está asignado actualmente a {action}. Reasigna {action} primero para que Seleccionar y Atrás sigan siempre asignados.",
+  "{key} is reserved for {role} while browsing. Use a combination with {mods} or pick another button.":
+    "{key} está reservado para {role} al navegar. Usa una combinación con {mods} o elige otro botón.",
 };
 
 export default settingsRefinements;

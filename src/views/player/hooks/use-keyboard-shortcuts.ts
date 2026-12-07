@@ -7,7 +7,9 @@ import {
   createHotkeyMatcher,
   digitFromEvent,
   effectiveBinding,
+  eventToBinding,
   eventToUnshiftedBinding,
+  hasExactBindingInScope,
   isBindingCapture,
   isPlayerHotkeyTarget,
   isTypingTarget,
@@ -266,10 +268,16 @@ export function useKeyboardShortcuts(params: {
         : createHotkeyMatcher(e, overrides, "Word lookup");
       const lookupMatch = (id: HotkeyId): boolean =>
         forced ? id === forced : lookupHotkeyMatch!(id);
-      // Shift picks the fine step for these, so Shift plus their key still reaches them.
+      // Shift picks the fine/big step for these, unless Shift+key is explicitly bound to another action.
+      const exactBinding = forced ? "" : eventToBinding(e);
+      const hasExactShiftClaim =
+        !forced && e.shiftKey && hasExactBindingInScope(exactBinding, overrides, "Player");
       const matchOrShifted = (id: HotkeyId) =>
         match(id) ||
-        (!forced && e.shiftKey && eventToUnshiftedBinding(e) === effectiveBinding(id, overrides));
+        (!forced &&
+          e.shiftKey &&
+          !hasExactShiftClaim &&
+          eventToUnshiftedBinding(e) === effectiveBinding(id, overrides));
       const seekBy = (delta: number) => {
         seekStep(delta);
         onOsd?.({

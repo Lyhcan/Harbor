@@ -538,8 +538,6 @@ const catalog02: Record<string, string> = {
   "Click Activate in the email": "이메일에서 활성화 클릭",
   "Click a line": "선 하나 클릭",
   "Click another": "다른 선 클릭",
-  "Click any binding to rebind it. Press Esc while capturing to cancel. Letters ignore Shift (so K and Shift+K trigger the same action).":
-    "바인딩을 클릭하면 키를 다시 지정할 수 있습니다. 입력 중 Esc를 누르면 취소됩니다. 문자 키는 Shift를 구분하지 않습니다. 따라서 K와 Shift+K는 같은 동작을 실행합니다.",
   "Click any control in the live preview to move, hide, or reorder it.":
     "실시간 미리 보기에서 컨트롤을 클릭하여 이동하거나 숨기고 순서를 변경하세요.",
   "Click any control to edit it.": "편집할 컨트롤을 클릭하세요.",

@@ -18,7 +18,9 @@ export function ControllerPreview({ enabled }: { enabled: boolean }) {
   const gamepads = useGamepads();
   const testing = useGamepadCapture();
   const connected = gamepads.length > 0;
-  const layout = pinned ?? detectLayout(gamepads.map((p) => p.name)) ?? "xbox";
+  const detected = detectLayout(gamepads.map((p) => p.name));
+  const previewDefault: Layout = detected === "ps" ? "ps" : "xbox";
+  const layout = pinned ?? previewDefault;
   const active = enabled && connected;
 
   useEffect(() => () => setGamepadCapture(false), []);

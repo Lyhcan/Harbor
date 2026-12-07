@@ -1,6 +1,14 @@
 import { useGamepads } from "@/lib/gamepad/store";
-import { detectLayout } from "@/lib/gamepad/layout";
-import { ButtonGlyph, type GlyphKind } from "@/components/gamepad-button-glyph";
+import { formatPadButton } from "@/lib/gamepad/bindings";
+import { detectLayout, type Layout } from "@/lib/gamepad/layout";
+import { resolveNavBindings, type ResolvedNavBindings } from "@/lib/gamepad/nav-bindings";
+import type { GpButton } from "@/lib/gamepad/protocol";
+import {
+  ButtonGlyph,
+  glyphKindForButton,
+  type GlyphKind,
+} from "@/components/gamepad-button-glyph";
+import { useSettings } from "@/lib/settings";
 import { isAndroid } from "@/lib/platform";
 import { BP_NAV_JUMP } from "./bp-logic";
 import { useBpT } from "./bp-i18n";
@@ -98,6 +106,49 @@ function useActionLabels(): Record<BpAction, string> {
   };
 }
 
+function padTextForAction(
+  action: BpAction,
+  layout: Layout,
+  nav: ResolvedNavBindings,
+): string | undefined {
+  if (action === "select" || action === "toggle" || action === "type") {
+    return formatPadButton(nav.select, layout);
+  }
+  if (action === "back" || action === "exit") {
+    return formatPadButton(nav.back, layout);
+  }
+  if (action === "search" || action === "quick" || action === "phone") {
+    return nav.options ? formatPadButton(nav.options, layout) : undefined;
+  }
+  if (action === "tabs") {
+    if (nav.prevTab && nav.nextTab) {
+      return `${formatPadButton(nav.prevTab, layout)} / ${formatPadButton(nav.nextTab, layout)}`;
+    }
+    return undefined;
+  }
+  return PAD_GLYPH[action];
+}
+
+function psArtForAction(
+  action: BpAction,
+  nav: ResolvedNavBindings,
+): { kind: GlyphKind; label: string } | undefined {
+  let btn: GpButton | "" = "";
+  if (action === "select" || action === "toggle" || action === "type") btn = nav.select;
+  else if (action === "back" || action === "exit") btn = nav.back;
+  else if (action === "search" || action === "quick" || action === "phone") btn = nav.options;
+  else if (action === "tabs") {
+    if (nav.prevTab === "lb" && nav.nextTab === "rb") {
+      return PS_GLYPH.tabs;
+    }
+    return undefined;
+  }
+  if (!btn) return undefined;
+  const kind = glyphKindForButton(btn);
+  if (!kind) return undefined;
+  return { kind, label: formatPadButton(btn, "ps") };
+}
+
 export function BpHintBar({
   actions,
   raised,
@@ -115,9 +166,11 @@ export function BpHintBar({
   jump?: boolean;
 }) {
   const label = useActionLabels();
+  const { settings } = useSettings();
   const pads = useGamepads();
   const usingPad = pads.length > 0;
   const layout = detectLayout(pads.map((pad) => pad.name));
+  const nav = resolveNavBindings(settings.controllerNavBindings);
   const onTv = isAndroid();
 
   // First because the bar is right aligned: a narrow window sheds the leftmost
@@ -131,13 +184,17 @@ export function BpHintBar({
   const usable = onTv && !usingPad ? shown.filter((a) => a in REMOTE_GLYPH) : shown;
 
   const hints = usable.map((a) => {
-    const preferred = usingPad ? PAD_GLYPH[a] : onTv ? REMOTE_GLYPH[a] : undefined;
+    const preferred = usingPad
+      ? padTextForAction(a, layout ?? "xbox", nav)
+      : onTv
+        ? REMOTE_GLYPH[a]
+        : undefined;
     const glyph = preferred ?? KEY_GLYPH[a];
     return {
       action: a,
       glyph,
       wide: glyph.length > 1,
-      art: layout === "ps" ? PS_GLYPH[a] : undefined,
+      art: layout === "ps" ? psArtForAction(a, nav) : undefined,
     };
   });
 

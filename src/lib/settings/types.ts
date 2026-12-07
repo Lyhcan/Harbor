@@ -8,6 +8,7 @@ import type {
   ControllerLookupPopupBackAction,
   ControllerLookupPopupQuickAction,
 } from "@/lib/gamepad/lookup-popup-config";
+import type { NavButtonOverrides } from "@/lib/gamepad/nav-bindings";
 import type { ControllerCursorId } from "@/lib/gamepad/cursor";
 import type { FocusOutlineColor, FocusOutlineStyle } from "@/lib/gamepad/focus-ring";
 import type { ControllerStickRole } from "@/lib/gamepad/sticks";
@@ -804,6 +805,7 @@ export type Settings = {
   // Controller buttons bound to hotkey actions, by chord ("south", "lt+south",
   // "lookup:dright"); "" unbinds a default. See lib/gamepad/bindings.
   gamepadHotkeys: Record<string, string>;
+  controllerNavBindings: NavButtonOverrides;
   animeFavoriteGenres: number[];
   animeExcludeOrigins: string[];
   animeHideWatchedPicks: boolean;

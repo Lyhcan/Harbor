@@ -9,7 +9,11 @@ import { useLatchedButtons } from "./use-latched-buttons";
 export { detectLayout };
 export type { Layout };
 
-const ART: Record<Layout, PadArt> = { xbox: XBOX_ART, ps: DUALSENSE_ART };
+const ART: Record<Layout, PadArt> = {
+  xbox: XBOX_ART,
+  ps: DUALSENSE_ART,
+  nintendo: XBOX_ART,
+};
 
 const BUTTON: Record<string, GpButton> = {
   faceN: "north",
@@ -29,6 +33,7 @@ const BUTTON: Record<string, GpButton> = {
   stickR: "rstick",
   bumperL: "lb",
   bumperR: "rb",
+  lightbar: "touchpad",
 };
 
 const ARM_HUB = 18;
@@ -57,11 +62,13 @@ function travelOf(art: PadArt, k: "stickL" | "stickR"): number {
 const TRIGGER_LABEL: Record<Layout, [string, string]> = {
   xbox: ["LT", "RT"],
   ps: ["L2", "R2"],
+  nintendo: ["ZL", "ZR"],
 };
 
 const SHOULDER_X: Record<Layout, [number, number]> = {
   xbox: [282, 751],
   ps: [227, 797],
+  nintendo: [282, 751],
 };
 
 const PS_BUMPER: Array<[number, number]> = [
@@ -100,6 +107,7 @@ const PUSHES = new Set([
   "options",
   "guide",
   "mic",
+  "lightbar",
 ]);
 
 const SINKS = new Set(["bumperL", "bumperR"]);
@@ -248,7 +256,7 @@ export function ControllerSvg({ layout, compact }: { layout: Layout; compact?: b
             <path d={art.bodyClip} />
           </clipPath>
         )}
-        {layout === "xbox" && cross && (
+        {layout !== "ps" && cross && (
           <clipPath id="xbox-dpad">
             <path d={cross} />
           </clipPath>
@@ -311,7 +319,7 @@ export function ControllerSvg({ layout, compact }: { layout: Layout; compact?: b
         );
       })}
 
-      {layout === "xbox" &&
+      {layout !== "ps" &&
         dpad &&
         cross &&
         DPAD_ARMS.filter(({ b }) => down(b)).map(({ b, box }) => {

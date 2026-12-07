@@ -61,6 +61,10 @@ function keyboard(params: Record<string, unknown>, settings: Record<string, unkn
         subToPlaybackTime: (t: number) => t,
       },
       "@/lib/player/playback-clock": { getPlaybackPosition: () => 0 },
+      "@/lib/player/input-scope": {
+        dismissTopPlayerScope: () => false,
+        getTopPlayerScope: () => "player-idle",
+      },
       "@/lib/player/lookup-nav": {
         LOOKUP_ACTIONS: [],
         isLookupNavActive: () => false,

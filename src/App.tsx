@@ -1373,12 +1373,28 @@ function Shell({ onReady }: { onReady?: () => void }) {
     window.addEventListener("keyup", onModKey, true);
     window.addEventListener("blur", unbindWheel);
     window.addEventListener("wheel", onPinchWheel, { passive: true });
+    const onPad = (ev: Event) => {
+      const { id, repeat } = (ev as CustomEvent<GlobalHotkeyDetail>).detail;
+      if (repeat) return;
+      if (id === "globalUiScaleUp") {
+        window.dispatchEvent(new Event(UI_SCALE_ACTIVITY_EVENT));
+        stepUiScale(1);
+      } else if (id === "globalUiScaleDown") {
+        window.dispatchEvent(new Event(UI_SCALE_ACTIVITY_EVENT));
+        stepUiScale(-1);
+      } else if (id === "globalUiScaleReset" && !player) {
+        window.dispatchEvent(new Event(UI_SCALE_ACTIVITY_EVENT));
+        setUiScale(1);
+      }
+    };
+    window.addEventListener(GLOBAL_HOTKEY_EVENT, onPad);
     return () => {
       window.removeEventListener("keydown", onKey, true);
       window.removeEventListener("keydown", onModKey, true);
       window.removeEventListener("keyup", onModKey, true);
       window.removeEventListener("blur", unbindWheel);
       window.removeEventListener("wheel", onPinchWheel);
+      window.removeEventListener(GLOBAL_HOTKEY_EVENT, onPad);
       unbindWheel();
     };
   }, [player, settings.hotkeys, update]);
@@ -1393,8 +1409,18 @@ function Shell({ onReady }: { onReady?: () => void }) {
       if (e.repeat) return;
       openSettings();
     };
+    const onPad = (ev: Event) => {
+      const { id, repeat } = (ev as CustomEvent<GlobalHotkeyDetail>).detail;
+      if (id !== "globalSettingsOpen" || repeat) return;
+      if (player || document.querySelector('[data-harbor-multiview-active="true"]')) return;
+      openSettings();
+    };
     window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
+    window.addEventListener(GLOBAL_HOTKEY_EVENT, onPad);
+    return () => {
+      window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener(GLOBAL_HOTKEY_EVENT, onPad);
+    };
   }, [openSettings, player, settings.hotkeys]);
 
   useEffect(() => {
@@ -1406,8 +1432,17 @@ function Shell({ onReady }: { onReady?: () => void }) {
         void toggleWindowFullscreen();
       }
     };
+    const onPad = (ev: Event) => {
+      const { id, repeat } = (ev as CustomEvent<GlobalHotkeyDetail>).detail;
+      if (id !== "globalWindowFullscreen" || repeat) return;
+      void toggleWindowFullscreen();
+    };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener(GLOBAL_HOTKEY_EVENT, onPad);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener(GLOBAL_HOTKEY_EVENT, onPad);
+    };
   }, [settings.hotkeys]);
 
   useEffect(() => {

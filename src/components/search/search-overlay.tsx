@@ -4,7 +4,8 @@ import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "re
 import { isTauri } from "@tauri-apps/api/core";
 import { createPortal } from "react-dom";
 import { TvModalClose } from "@/components/tv-modal-close";
-import { tvFocus } from "@/lib/keyboard-navigation";
+import { getTvFocusState, tvFocus } from "@/lib/keyboard-navigation";
+import { openControllerKeyboard } from "@/lib/gamepad/keyboard-events";
 import { useT } from "@/lib/i18n";
 import type { Meta } from "@/lib/cinemeta";
 import { useSearch } from "@/lib/search-context";
@@ -152,7 +153,12 @@ export function SearchOverlay() {
     navigationOrigin.current = null;
     const prevFocused =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const id = window.setTimeout(() => inputRef.current?.focus({ preventScroll: true }), 30);
+    const id = window.setTimeout(() => {
+      const el = inputRef.current;
+      if (!el) return;
+      if (getTvFocusState().modality === "keys") tvFocus(el);
+      else el.focus({ preventScroll: true });
+    }, 30);
     document.body.style.overflow = "hidden";
     return () => {
       window.clearTimeout(id);
@@ -174,6 +180,7 @@ export function SearchOverlay() {
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
+      if (document.querySelector("[data-controller-keyboard]")) return;
       if (document.activeElement?.closest("[data-harbor-context-layer]")) return;
       if (e.key !== "Escape") return;
       e.preventDefault();
@@ -391,10 +398,18 @@ export function SearchOverlay() {
               <input
                 ref={inputRef}
                 type="text"
+                enterKeyHint="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
+                onClick={(e) => {
+                  // When activated via controller/keyboard nav mode, open the on-screen keyboard.
+                  if (e.detail === 0 && getTvFocusState().modality === "keys") {
+                    openControllerKeyboard(e.currentTarget);
+                  }
+                }}
                 onKeyDown={(e) => {
                   if (e.key === "Escape") {
+                    if (document.querySelector("[data-controller-keyboard]")) return;
                     e.preventDefault();
                     e.stopPropagation();
                     handleModalClose();
@@ -445,6 +460,7 @@ export function SearchOverlay() {
                 spellCheck={false}
                 autoComplete="off"
                 data-tv-text-auto="true"
+                data-ai-mode={aiMode ? "true" : undefined}
               />
               {aiMode && storeQuery === null && (
                 <AiExampleHint

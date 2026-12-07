@@ -11,6 +11,7 @@ import {
   type Sample,
 } from "@/lib/memory-profiler";
 import { getNativeMem, getRamTier } from "@/lib/native-memory";
+import { GLOBAL_HOTKEY_EVENT, type GlobalHotkeyDetail } from "@/lib/gamepad/dispatch";
 import { effectiveBinding, eventToBinding } from "@/lib/hotkeys";
 import { useSettings } from "@/lib/settings";
 
@@ -53,8 +54,16 @@ export function MemoryHud() {
         setOpen((v) => !v);
       }
     };
+    const onPad = (ev: Event) => {
+      const { id, repeat } = (ev as CustomEvent<GlobalHotkeyDetail>).detail;
+      if (id === "globalMemoryMonitor" && !repeat) setOpen((v) => !v);
+    };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener(GLOBAL_HOTKEY_EVENT, onPad);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener(GLOBAL_HOTKEY_EVENT, onPad);
+    };
   }, [monitorKey]);
 
   if (!open) return null;

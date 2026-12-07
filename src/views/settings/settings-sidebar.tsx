@@ -60,6 +60,7 @@ const PAGE_LABELS: Record<string, string> = {
   "hotkeys.behaviour": "Keyboard behavior",
   "controllers.setup": "Controllers",
   "controllers.mapping": "Buttons & sticks",
+  "controllers.shortcuts": "Controller shortcuts",
   "tv.devices": "TV devices",
   "tv.look": "TV appearance",
   "tv.watching": "TV playback",

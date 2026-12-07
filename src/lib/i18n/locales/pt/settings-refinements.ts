@@ -1009,6 +1009,95 @@ const settingsRefinements: Record<string, string> = {
   "Focus player controls": "Focar controles do player",
   "Focus the player control bar to navigate its buttons with the D-pad or arrow keys. Press again or press Back to return to playback shortcuts.":
     "Foca a barra de controles do player para navegar pelos botões com o direcional ou setas. Pressione novamente ou pressione Voltar para retornar aos atalhos de reprodução.",
+  "Activate the focused item or open the on-screen keyboard on text fields. Cannot be left empty.":
+    "Ativa o item focado ou abre o teclado virtual em campos de texto. Não pode ficar vazio.",
+  "Adjust the controller keyboard shown when activating text fields.":
+    "Ajuste o teclado do controle exibido ao ativar campos de texto.",
+  "Always assigned to the D-pad so focus navigation can never be locked out.":
+    "Sempre atribuído ao D-pad para que a navegação de foco nunca fique bloqueada.",
+  Bind: "Vincular",
+  "Bind controller buttons and combinations independently of your keyboard shortcuts. Clearing a keyboard key never disables your controller.":
+    "Vincule botões e combinações do controle de forma independente dos atalhos de teclado. Limpar uma tecla nunca desativa seu controle.",
+  "Change the controller button for {name}": "Alterar o botão do controle para {name}",
+  "Change the shortcut for {name}": "Alterar o atalho para {name}",
+  "Clear the controller button for {name}": "Limpar o botão do controle para {name}",
+  "Close menus and overlays, or return to the navigation bar. Cannot be left empty.":
+    "Fecha menus e sobreposições, ou volta para a barra de navegação. Não pode ficar vazio.",
+  "Context menu / Options": "Menu de contexto / Opções",
+  "Controller buttons and shortcuts are configured separately under Controllers.":
+    "Os botões e atalhos do controle são configurados separadamente em Controles.",
+  "Controller shortcuts": "Atalhos do controle",
+  "DualShock 4 connected": "DualShock 4 conectado",
+  "Every keyboard shortcut Harbor responds to. Click a binding to rebind it.":
+    "Todos os atalhos de teclado aos quais o Harbor responde. Clique em uma atribuição para alterar.",
+  "Filter by scope": "Filtrar por escopo",
+  Fixed: "Fixo",
+  "Hold Ctrl or Cmd and scroll to resize Harbor's interface smoothly. This one cannot be changed.":
+    "Segure Ctrl ou Cmd e role para redimensionar a interface do Harbor suavemente. Este atalho não pode ser alterado.",
+  "Home / Top": "Início / Topo",
+  "In the manga reader.": "No leitor de mangá.",
+  "Jump back to Home while browsing. Guide stays available as a secondary shortcut.":
+    "Volta para o Início durante a navegação. Guide continua disponível como atalho secundário.",
+  "Keep my buttons": "Manter meus botões",
+  "Navigation buttons": "Botões de navegação",
+  "Next tab": "Próxima aba",
+  "Nintendo controller connected": "Controle Nintendo conectado",
+  "No shortcuts match your filter.": "Nenhum atalho corresponde ao seu filtro.",
+  "On-screen keyboard size": "Tamanho do teclado virtual",
+  "Open context options for the focused item while browsing.":
+    "Abre as opções de contexto do item focado durante a navegação.",
+  "Playback, navigation, and controller shortcuts stay as they are.":
+    "Reprodução, navegação e atalhos do controle permanecem como estão.",
+  "Press a controller button, or hold {mods} and press another for a combination. A shoulder or trigger used in a combination does its own job when you let go of it. Press Esc to cancel.":
+    "Pressione um botão do controle ou segure {mods} e pressione outro para uma combinação. Um gatilho ou botão superior usado em combinação executa sua própria função ao soltá-lo. Pressione Esc para cancelar.",
+  "Previous tab": "Aba anterior",
+  "Remap the base buttons used to navigate Harbor. The D-pad always moves focus, and Select and Back can never be left unbound (rebinding one to the other swaps them automatically).":
+    "Remapeie os botões base usados para navegar no Harbor. O D-pad sempre move o foco, e Selecionar e Voltar nunca podem ficar sem atribuição (reatribuir um ao outro faz a troca automática).",
+  "Reset buttons": "Redefinir botões",
+  "Reset controller shortcuts ({n})": "Redefinir atalhos do controle ({n})",
+  "Reset controller shortcuts?": "Redefinir atalhos do controle?",
+  "Reset navigation buttons": "Redefinir botões de navegação",
+  "Reset navigation buttons?": "Redefinir botões de navegação?",
+  "Scale of the controller on-screen keyboard on screen.":
+    "Escala do teclado virtual do controle na tela.",
+  "Search controller shortcuts or buttons…": "Buscar atalhos ou botões do controle…",
+  "Search keyboard shortcuts or keys…": "Buscar atalhos de teclado ou teclas…",
+  "Select, Back, Home, tabs, and Options return to their defaults.":
+    "Selecionar, Voltar, Início, abas e Opções voltam aos padrões.",
+  "Shift + key takes priority over the fine/big step of {action}.":
+    "Shift + tecla tem prioridade sobre o ajuste fino/amplo de {action}.",
+  "Swapped buttons with {action} so both actions stay bound.":
+    "Botões trocados com {action} para manter ambas as ações atribuídas.",
+  "Switch to the next tab or page section where supported.":
+    "Muda para a próxima aba ou seção da página quando suportado.",
+  "Switch to the previous tab or page section where supported.":
+    "Muda para a aba ou seção anterior da página quando suportado.",
+  "The D-pad is reserved for moving focus and cannot be reassigned.":
+    "O D-pad é reservado para mover o foco e não pode ser reatribuído.",
+  "To bind controller buttons, connect a controller and turn on controller support under Setup.":
+    "Para vincular botões do controle, conecte um controle e ative o suporte em Configuração.",
+  Unbound: "Sem atribuição",
+  "Use a game controller to browse Harbor and control playback. Tune sticks, remap navigation buttons, and bind controller shortcuts.":
+    "Use um controle para navegar no Harbor e controlar a reprodução. Ajuste analógicos, remapeie botões de navegação e vincule atalhos do controle.",
+  "Use a game controller to browse Harbor and control playback. Works with Xbox, PlayStation, Nintendo, and most USB or Bluetooth gamepads.":
+    "Use um controle para navegar no Harbor e controlar a reprodução. Funciona com controles Xbox, PlayStation, Nintendo e a maioria dos gamepads USB ou Bluetooth.",
+  "What a quick press on Select ({button}) does on a Continue Watching card.":
+    "O que um toque rápido em Selecionar ({button}) faz em um card de Continuar assistindo.",
+  "What holding Select ({button}) on any card does. Set to Off for instant press on every card.":
+    "O que segurar Selecionar ({button}) em qualquer card faz. Defina como Desativado para toque instantâneo em todos os cards.",
+  "What the secondary button ({button}) does when a card is focused while browsing.":
+    "O que o botão secundário ({button}) faz quando um card está focado durante a navegação.",
+  "While picking a word in the subtitles with the Pick a word in the subtitles shortcut. These buttons take over only then, so they can reuse the player's.":
+    "Ao escolher uma palavra nas legendas com o atalho Escolher uma palavra nas legendas. Esses botões assumem apenas nesse momento, podendo reutilizar os do player.",
+  "Your keyboard shortcuts stay untouched.": "Seus atalhos de teclado permanecem intactos.",
+  "Your {n} custom controller shortcuts will return to their defaults.":
+    "Seus {n} atalhos personalizados do controle voltarão aos padrões.",
+  "{button} is currently assigned to Select or Back, so navigation takes priority over card secondary actions.":
+    "{button} está atribuído atualmente a Selecionar ou Voltar, então a navegação tem prioridade sobre ações secundárias do card.",
+  "{key} is currently bound to {action}. Rebind {action} first so Select and Back always stay assigned.":
+    "{key} está atribuído atualmente a {action}. Reatribua {action} primeiro para que Selecionar e Voltar continuem sempre atribuídos.",
+  "{key} is reserved for {role} while browsing. Use a combination with {mods} or pick another button.":
+    "{key} é reservado para {role} durante a navegação. Use uma combinação com {mods} ou escolha outro botão.",
 };
 
 export default settingsRefinements;

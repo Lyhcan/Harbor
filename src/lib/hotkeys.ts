@@ -1121,6 +1121,56 @@ export function sharesKeys(a: HotkeyScope, b: HotkeyScope): boolean {
   return a === b || (a === "Player" && b === "Global") || (a === "Global" && b === "Player");
 }
 
+/** Actions that accept Shift+<their binding> as a fine/big step modifier when Shift+<key> is not explicitly bound elsewhere. */
+export const SHIFT_STEP_HOTKEYS: ReadonlySet<HotkeyId> = new Set([
+  "playerVolumeUp",
+  "playerVolumeDown",
+  "playerSubDelayDown",
+  "playerSubDelayUp",
+]);
+
+export function hasExactBindingInScope(
+  binding: string,
+  overrides: Record<string, string>,
+  scope: HotkeyScope,
+): boolean {
+  if (!binding) return false;
+  return HOTKEYS.some(
+    (h) => sharesKeys(h.scope, scope) && effectiveBinding(h.id, overrides) === binding,
+  );
+}
+
+export function findShiftStepConflict(
+  target: HotkeyId,
+  binding: string,
+  overrides: Record<string, string>,
+): HotkeyId | null {
+  if (!binding || digitGroup(target)) return null;
+  const targetScope = HOTKEY_MAP[target].scope;
+  if (binding.startsWith("shift+")) {
+    const base = binding.slice("shift+".length);
+    for (const stepId of SHIFT_STEP_HOTKEYS) {
+      if (
+        stepId !== target &&
+        sharesKeys(HOTKEY_MAP[stepId].scope, targetScope) &&
+        effectiveBinding(stepId, overrides) === base
+      ) {
+        return stepId;
+      }
+    }
+  } else if (SHIFT_STEP_HOTKEYS.has(target)) {
+    const shifted = `shift+${binding}`;
+    const hit = HOTKEYS.find(
+      (h) =>
+        h.id !== target &&
+        sharesKeys(h.scope, targetScope) &&
+        effectiveBinding(h.id, overrides) === shifted,
+    );
+    if (hit) return hit.id;
+  }
+  return null;
+}
+
 export function effectiveBinding(id: HotkeyId, overrides: Record<string, string>): string {
   const own = bindingOverride(id, overrides);
   if (own !== undefined) return own;

@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { GLOBAL_HOTKEY_EVENT, type GlobalHotkeyDetail } from "@/lib/gamepad/dispatch";
 import { MOVIE_GENRES } from "@/lib/feed/tags";
 import { metaLooksAnime } from "@/lib/anime-detect";
 import { useParental } from "@/lib/parental";
@@ -612,8 +613,18 @@ export function SearchProvider({ children }: { children: ReactNode }) {
         setOpen(false);
       }
     };
+    const onPad = (ev: Event) => {
+      const { id, repeat } = (ev as CustomEvent<GlobalHotkeyDetail>).detail;
+      if (repeat) return;
+      if (id === "globalSearchOverlay") setOpen((o) => !o);
+      else if (id === "globalSearchFocus") setOpen(true);
+    };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener(GLOBAL_HOTKEY_EVENT, onPad);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener(GLOBAL_HOTKEY_EVENT, onPad);
+    };
   }, [open, overlayKey]);
 
   const setQuery = useCallback((q: string) => setQueryState(q), []);

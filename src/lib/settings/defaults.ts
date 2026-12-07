@@ -651,6 +651,7 @@ export const DEFAULT: Settings = {
   animeRows: { order: [], hidden: [], renamed: {} },
   hotkeys: {},
   gamepadHotkeys: {},
+  controllerNavBindings: {},
   animeFavoriteGenres: [],
   animeExcludeOrigins: ["CN"],
   animeHideWatchedPicks: true,

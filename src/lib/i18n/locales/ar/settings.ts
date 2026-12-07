@@ -1285,8 +1285,6 @@ const settings: Record<string, string> = {
   "Use your operating system's native title bar and window buttons instead of Harbor's built-in ones. Handy if the in-app buttons ever feel out of reach, like during playback.":
     "استخدم شريط عنوان النظام وأزرار النافذة الأصلية بدلاً من المدمجة في Harbor. مفيد إذا كانت الأزرار داخل التطبيق صعبة الوصول، كما يحدث أثناء التشغيل.",
   "{name} imported to your library": "{name} تم استيرادها إلى مكتبتك",
-  "Click any binding to rebind it. Press Esc while capturing to cancel. Letters ignore Shift (so K and Shift+K trigger the same action).":
-    "انقر على أي اختصار لإعادة تعيينه. اضغط Esc أثناء التسجيل للإلغاء. الأحرف تتجاهل Shift (لذا K و Shift+K يؤديان نفس الإجراء).",
   Global: "عام",
   "Anywhere in Harbor.": "في أي مكان في Harbor.",
   NAVIGATION: "التنقل",

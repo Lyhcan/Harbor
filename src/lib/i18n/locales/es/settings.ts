@@ -346,8 +346,6 @@ const settings: Record<string, string> = {
   "Click {b1} in the top right. Pick the {b2} template (it's the default, should already be selected).":
     "Haz clic en {b1} en la esquina superior derecha. Elige la plantilla {b2} (es la predeterminada y ya debería estar seleccionada).",
   "Click {kbd}.": "Haz clic en {kbd}.",
-  "Click any binding to rebind it. Press Esc while capturing to cancel. Letters ignore Shift (so K and Shift+K trigger the same action).":
-    "Haz clic en cualquier asignación para cambiarla. Presiona Esc durante la captura para cancelar. Las letras ignoran Shift (por lo que K y Shift+K activan la misma acción).",
   "Click any control in the live preview to move, hide, or reorder it.":
     "Haz clic en cualquier control de la vista previa en vivo para moverlo, ocultarlo o cambiar su orden.",
   "Click the button below to open Cloudflare's Workers page.":

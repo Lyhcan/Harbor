@@ -975,6 +975,95 @@ const settingsRefinements: Record<string, string> = {
   "Focus player controls": "प्लेयर नियंत्रण पर फ़ोकस करें",
   "Focus the player control bar to navigate its buttons with the D-pad or arrow keys. Press again or press Back to return to playback shortcuts.":
     "डी-पैड या तीर कुंजियों से बटनों के बीच जाने के लिए प्लेयर नियंत्रण बार पर फ़ोकस करता है। प्लेबैक शॉर्टकट पर लौटने के लिए फिर से दबाएं या वापस दबाएं।",
+  "Activate the focused item or open the on-screen keyboard on text fields. Cannot be left empty.":
+    "फ़ोकस किए गए आइटम को सक्रिय करता है या टेक्स्ट फ़ील्ड पर ऑन-स्क्रीन कीबोर्ड खोलता है। इसे खाली नहीं छोड़ा जा सकता।",
+  "Adjust the controller keyboard shown when activating text fields.":
+    "टेक्स्ट फ़ील्ड सक्रिय करने पर दिखने वाले कंट्रोलर कीबोर्ड को समायोजित करें।",
+  "Always assigned to the D-pad so focus navigation can never be locked out.":
+    "हमेशा डी-पैड को असाइन रहता है ताकि फ़ोकस नेविगेशन कभी लॉक न हो।",
+  Bind: "बांधें",
+  "Bind controller buttons and combinations independently of your keyboard shortcuts. Clearing a keyboard key never disables your controller.":
+    "कंट्रोलर बटन और संयोजन अपने कीबोर्ड शॉर्टकट से स्वतंत्र रूप से सेट करें। कीबोर्ड कुंजी साफ़ करने से कंट्रोलर कभी बंद नहीं होता।",
+  "Change the controller button for {name}": "{name} के लिए कंट्रोलर बटन बदलें",
+  "Change the shortcut for {name}": "{name} के लिए शॉर्टकट बदलें",
+  "Clear the controller button for {name}": "{name} के लिए कंट्रोलर बटन हटाएं",
+  "Close menus and overlays, or return to the navigation bar. Cannot be left empty.":
+    "मेनू और ओवरले बंद करता है, या नेविगेशन बार पर लौटता है। इसे खाली नहीं छोड़ा जा सकता।",
+  "Context menu / Options": "संदर्भ मेनू / विकल्प",
+  "Controller buttons and shortcuts are configured separately under Controllers.":
+    "कंट्रोलर बटन और शॉर्टकट कंट्रोलर अनुभाग में अलग से कॉन्फ़िगर किए जाते हैं।",
+  "Controller shortcuts": "कंट्रोलर शॉर्टकट",
+  "DualShock 4 connected": "DualShock 4 कनेक्ट हुआ",
+  "Every keyboard shortcut Harbor responds to. Click a binding to rebind it.":
+    "हर कीबोर्ड शॉर्टकट जिस पर Harbor प्रतिक्रिया देता है। बदलने के लिए किसी भी असाइनमेंट पर क्लिक करें।",
+  "Filter by scope": "दायरे के अनुसार फ़िल्टर करें",
+  Fixed: "निश्चित",
+  "Hold Ctrl or Cmd and scroll to resize Harbor's interface smoothly. This one cannot be changed.":
+    "Harbor इंटरफ़ेस का आकार आसानी से बदलने के लिए Ctrl या Cmd दबाकर स्क्रॉल करें। इसे बदला नहीं जा सकता।",
+  "Home / Top": "होम / शीर्ष",
+  "In the manga reader.": "मंगा रीडर में।",
+  "Jump back to Home while browsing. Guide stays available as a secondary shortcut.":
+    "ब्राउज़ करते समय होम पर वापस जाएं। Guide द्वितीयक शॉर्टकट के रूप में उपलब्ध रहता है।",
+  "Keep my buttons": "मेरे बटन रखें",
+  "Navigation buttons": "नेविगेशन बटन",
+  "Next tab": "अगला टैब",
+  "Nintendo controller connected": "Nintendo कंट्रोलर कनेक्ट हुआ",
+  "No shortcuts match your filter.": "आपके फ़िल्टर से कोई शॉर्टकट मेल नहीं खाता।",
+  "On-screen keyboard size": "ऑन-स्क्रीन कीबोर्ड का आकार",
+  "Open context options for the focused item while browsing.":
+    "ब्राउज़ करते समय फ़ोकस किए गए आइटम के संदर्भ विकल्प खोलता है।",
+  "Playback, navigation, and controller shortcuts stay as they are.":
+    "प्लेबैक, नेविगेशन और कंट्रोलर शॉर्टकट वैसे ही बने रहते हैं।",
+  "Press a controller button, or hold {mods} and press another for a combination. A shoulder or trigger used in a combination does its own job when you let go of it. Press Esc to cancel.":
+    "कोई कंट्रोलर बटन दबाएं, या संयोजन के लिए {mods} दबाकर दूसरा बटन दबाएं। संयोजन में प्रयुक्त शोल्डर या ट्रिगर बटन छोड़ने पर अपना सामान्य कार्य भी करता है। रद्द करने के लिए Esc दबाएं।",
+  "Previous tab": "पिछला टैब",
+  "Remap the base buttons used to navigate Harbor. The D-pad always moves focus, and Select and Back can never be left unbound (rebinding one to the other swaps them automatically).":
+    "Harbor में नेविगेट करने वाले मुख्य बटनों को फिर से मैप करें। डी-पैड हमेशा फ़ोकस घुमाता है, और चुनें तथा वापस कभी खाली नहीं रह सकते (एक को दूसरे पर सेट करने पर दोनों अपने आप बदल जाते हैं)।",
+  "Reset buttons": "बटन रीसेट करें",
+  "Reset controller shortcuts ({n})": "कंट्रोलर शॉर्टकट रीसेट करें ({n})",
+  "Reset controller shortcuts?": "कंट्रोलर शॉर्टकट रीसेट करें?",
+  "Reset navigation buttons": "नेविगेशन बटन रीसेट करें",
+  "Reset navigation buttons?": "नेविगेशन बटन रीसेट करें?",
+  "Scale of the controller on-screen keyboard on screen.":
+    "स्क्रीन पर कंट्रोलर ऑन-स्क्रीन कीबोर्ड का पैमाना।",
+  "Search controller shortcuts or buttons…": "कंट्रोलर शॉर्टकट या बटन खोजें…",
+  "Search keyboard shortcuts or keys…": "कीबोर्ड शॉर्टकट या कुंजियाँ खोजें…",
+  "Select, Back, Home, tabs, and Options return to their defaults.":
+    "चुनें, वापस, होम, टैब और विकल्प अपने डिफ़ॉल्ट पर लौट आएंगे।",
+  "Shift + key takes priority over the fine/big step of {action}.":
+    "Shift + कुंजी को {action} के सूक्ष्म/बड़े चरण से पहले प्राथमिकता मिलती है।",
+  "Swapped buttons with {action} so both actions stay bound.":
+    "{action} के साथ बटन अदल-बदल किए गए ताकि दोनों क्रियाएं बाउंड रहें।",
+  "Switch to the next tab or page section where supported.":
+    "जहाँ समर्थित हो, अगले टैब या पृष्ठ अनुभाग पर स्विच करता है।",
+  "Switch to the previous tab or page section where supported.":
+    "जहाँ समर्थित हो, पिछले टैब या पृष्ठ अनुभाग पर स्विच करता है।",
+  "The D-pad is reserved for moving focus and cannot be reassigned.":
+    "डी-पैड फ़ोकस घुमाने के लिए आरक्षित है और इसे बदला नहीं जा सकता।",
+  "To bind controller buttons, connect a controller and turn on controller support under Setup.":
+    "कंट्रोलर बटन बाइंड करने के लिए कंट्रोलर कनेक्ट करें और सेटअप में कंट्रोलर सहायता चालू करें।",
+  Unbound: "असाइन नहीं",
+  "Use a game controller to browse Harbor and control playback. Tune sticks, remap navigation buttons, and bind controller shortcuts.":
+    "Harbor ब्राउज़ करने और प्लेबैक नियंत्रित करने के लिए गेम कंट्रोलर का उपयोग करें। स्टिक ट्यून करें, नेविगेशन बटन बदलें और कंट्रोलर शॉर्टकट सेट करें।",
+  "Use a game controller to browse Harbor and control playback. Works with Xbox, PlayStation, Nintendo, and most USB or Bluetooth gamepads.":
+    "Harbor ब्राउज़ करने और प्लेबैक नियंत्रित करने के लिए गेम कंट्रोलर का उपयोग करें। Xbox, PlayStation, Nintendo और अधिकांश USB या Bluetooth गेमपैड के साथ काम करता है।",
+  "What a quick press on Select ({button}) does on a Continue Watching card.":
+    "देखना जारी रखें कार्ड पर चुनें ({button}) को जल्दी दबाने पर क्या होता है।",
+  "What holding Select ({button}) on any card does. Set to Off for instant press on every card.":
+    "किसी भी कार्ड पर चुनें ({button}) दबाए रखने पर क्या होता है। तुरंत प्रतिक्रिया के लिए बंद पर सेट करें।",
+  "What the secondary button ({button}) does when a card is focused while browsing.":
+    "ब्राउज़ करते समय किसी कार्ड पर फ़ोकस होने पर द्वितीयक बटन ({button}) क्या करता है।",
+  "While picking a word in the subtitles with the Pick a word in the subtitles shortcut. These buttons take over only then, so they can reuse the player's.":
+    "सबटाइटल में शब्द चुनें शॉर्टकट के साथ शब्द चुनते समय। ये बटन केवल तभी नियंत्रण लेते हैं, इसलिए वे प्लेयर के बटन का पुनः उपयोग कर सकते हैं।",
+  "Your keyboard shortcuts stay untouched.": "आपके कीबोर्ड शॉर्टकट अपरिवर्तित रहेंगे।",
+  "Your {n} custom controller shortcuts will return to their defaults.":
+    "आपके {n} कस्टम कंट्रोलर शॉर्टकट डिफ़ॉल्ट पर लौट आएंगे।",
+  "{button} is currently assigned to Select or Back, so navigation takes priority over card secondary actions.":
+    "{button} वर्तमान में चुनें या वापस को असाइन है, इसलिए कार्ड की द्वितीयक क्रियाओं से पहले नेविगेशन को प्राथमिकता मिलती है।",
+  "{key} is currently bound to {action}. Rebind {action} first so Select and Back always stay assigned.":
+    "{key} वर्तमान में {action} से जुड़ा है। पहले {action} को बदलें ताकि चुनें और वापस हमेशा असाइन रहें।",
+  "{key} is reserved for {role} while browsing. Use a combination with {mods} or pick another button.":
+    "ब्राउज़ करते समय {key} {role} के लिए आरक्षित है। {mods} के साथ संयोजन उपयोग करें या दूसरा बटन चुनें।",
 };
 
 export default settingsRefinements;

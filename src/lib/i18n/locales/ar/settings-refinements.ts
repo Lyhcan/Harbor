@@ -1013,6 +1013,95 @@ const settingsRefinements: Record<string, string> = {
   "Focus player controls": "التركيز على عناصر تحكم المشغل",
   "Focus the player control bar to navigate its buttons with the D-pad or arrow keys. Press again or press Back to return to playback shortcuts.":
     "يركز على شريط تحكم المشغل للتنقل بين أزراره باستخدام لوحة الاتجاهات أو الأسهم. اضغط مجدداً أو اضغط رجوع للعودة إلى اختصارات التشغيل.",
+  "Activate the focused item or open the on-screen keyboard on text fields. Cannot be left empty.":
+    "تفعيل العنصر المحدد أو فتح لوحة المفاتيح على الشاشة في حقول النص. لا يمكن تركه فارغاً.",
+  "Adjust the controller keyboard shown when activating text fields.":
+    "ضبط لوحة مفاتيح وحدة التحكم التي تظهر عند تفعيل حقول النص.",
+  "Always assigned to the D-pad so focus navigation can never be locked out.":
+    "مخصّص دائماً للوحة الاتجاهات حتى لا يتعذر التنقل بالتركيز أبداً.",
+  Bind: "تعيين",
+  "Bind controller buttons and combinations independently of your keyboard shortcuts. Clearing a keyboard key never disables your controller.":
+    "عيّن أزرار وحدة التحكم ومجموعاتها بشكل مستقل عن اختصارات لوحة المفاتيح. مسح مفتاح من لوحة المفاتيح لا يعطّل وحدة التحكم أبداً.",
+  "Change the controller button for {name}": "تغيير زر وحدة التحكم للإجراء {name}",
+  "Change the shortcut for {name}": "تغيير الاختصار للإجراء {name}",
+  "Clear the controller button for {name}": "مسح زر وحدة التحكم للإجراء {name}",
+  "Close menus and overlays, or return to the navigation bar. Cannot be left empty.":
+    "إغلاق القوائم والنوافذ المنبثقة أو العودة إلى شريط التنقل. لا يمكن تركه فارغاً.",
+  "Context menu / Options": "قائمة السياق / الخيارات",
+  "Controller buttons and shortcuts are configured separately under Controllers.":
+    "تُضبط أزرار وحدة التحكم واختصاراتها بشكل منفصل ضمن وحدات التحكم.",
+  "Controller shortcuts": "اختصارات وحدة التحكم",
+  "DualShock 4 connected": "تم توصيل DualShock 4",
+  "Every keyboard shortcut Harbor responds to. Click a binding to rebind it.":
+    "جميع اختصارات لوحة المفاتيح التي يستجيب لها Harbor. انقر فوق أي تعيين لتغييره.",
+  "Filter by scope": "تصفية حسب النطاق",
+  Fixed: "ثابت",
+  "Hold Ctrl or Cmd and scroll to resize Harbor's interface smoothly. This one cannot be changed.":
+    "اضغط مطولاً على Ctrl أو Cmd ومرّر لتغيير حجم واجهة Harbor بسلاسة. لا يمكن تغيير هذا الاختصار.",
+  "Home / Top": "الرئيسية / الأعلى",
+  "In the manga reader.": "في قارئ المانجا.",
+  "Jump back to Home while browsing. Guide stays available as a secondary shortcut.":
+    "العودة إلى الرئيسية أثناء التصفح. يظل زر Guide متاحاً كاختصار ثانوي.",
+  "Keep my buttons": "الاحتفاظ بأزراري",
+  "Navigation buttons": "أزرار التنقل",
+  "Next tab": "التبويب التالي",
+  "Nintendo controller connected": "تم توصيل وحدة تحكم Nintendo",
+  "No shortcuts match your filter.": "لا توجد اختصارات تطابق التصفية.",
+  "On-screen keyboard size": "حجم لوحة المفاتيح على الشاشة",
+  "Open context options for the focused item while browsing.":
+    "فتح خيارات السياق للعنصر المحدد أثناء التصفح.",
+  "Playback, navigation, and controller shortcuts stay as they are.":
+    "تبقى اختصارات التشغيل والتنقل ووحدة التحكم كما هي.",
+  "Press a controller button, or hold {mods} and press another for a combination. A shoulder or trigger used in a combination does its own job when you let go of it. Press Esc to cancel.":
+    "اضغط على زر وحدة التحكم، أو اضغط مطولاً على {mods} واضغط على زر آخر لإنشاء تركيبة. يقوم زر الكتف أو الزناد بوظيفته المعتادة عند إفلاته. اضغط Esc للإلغاء.",
+  "Previous tab": "التبويب السابق",
+  "Remap the base buttons used to navigate Harbor. The D-pad always moves focus, and Select and Back can never be left unbound (rebinding one to the other swaps them automatically).":
+    "أعد تعيين الأزرار الأساسية للتنقل في Harbor. لوحة الاتجاهات تحرّك التركيز دائماً، ولا يمكن ترك التحديد والرجوع فارغين (تعيين أحدهما مكان الآخر يبدّلهما تلقائياً).",
+  "Reset buttons": "إعادة تعيين الأزرار",
+  "Reset controller shortcuts ({n})": "إعادة تعيين اختصارات وحدة التحكم ({n})",
+  "Reset controller shortcuts?": "إعادة تعيين اختصارات وحدة التحكم؟",
+  "Reset navigation buttons": "إعادة تعيين أزرار التنقل",
+  "Reset navigation buttons?": "إعادة تعيين أزرار التنقل؟",
+  "Scale of the controller on-screen keyboard on screen.":
+    "مقياس لوحة مفاتيح وحدة التحكم على الشاشة.",
+  "Search controller shortcuts or buttons…": "البحث عن اختصارات أو أزرار وحدة التحكم…",
+  "Search keyboard shortcuts or keys…": "البحث عن اختصارات لوحة المفاتيح أو المفاتيح…",
+  "Select, Back, Home, tabs, and Options return to their defaults.":
+    "ستعود أزرار التحديد والرجوع والرئيسية والتبويبات والخيارات إلى إعداداتها الافتراضية.",
+  "Shift + key takes priority over the fine/big step of {action}.":
+    "اختصار Shift + مفتاح له الأولوية على الخطوة الدقيقة/الكبيرة للإجراء {action}.",
+  "Swapped buttons with {action} so both actions stay bound.":
+    "تم تبديل الأزرار مع {action} حتى يظل كلا الإجراءين معيّنين.",
+  "Switch to the next tab or page section where supported.":
+    "التبديل إلى التبويب أو القسم التالي حيثما أمكن.",
+  "Switch to the previous tab or page section where supported.":
+    "التبديل إلى التبويب أو القسم السابق حيثما أمكن.",
+  "The D-pad is reserved for moving focus and cannot be reassigned.":
+    "لوحة الاتجاهات محجوزة لتحريك التركيز ولا يمكن إعادة تعيينها.",
+  "To bind controller buttons, connect a controller and turn on controller support under Setup.":
+    "لتعيين أزرار وحدة التحكم، قم بتوصيل وحدة تحكم وشغّل دعم وحدة التحكم من الإعداد.",
+  Unbound: "غير معيّن",
+  "Use a game controller to browse Harbor and control playback. Tune sticks, remap navigation buttons, and bind controller shortcuts.":
+    "استخدم وحدة تحكم للألعاب لتصفح Harbor والتحكم في التشغيل. اضبط العصي وأزرار التنقل واختصارات وحدة التحكم.",
+  "Use a game controller to browse Harbor and control playback. Works with Xbox, PlayStation, Nintendo, and most USB or Bluetooth gamepads.":
+    "استخدم وحدة تحكم للألعاب لتصفح Harbor والتحكم في التشغيل. يعمل مع Xbox وPlayStation وNintendo ومعظم وحدات التحكم عبر USB أو Bluetooth.",
+  "What a quick press on Select ({button}) does on a Continue Watching card.":
+    "ما يفعله الضغط السريع على التحديد ({button}) على بطاقة متابعة المشاهدة.",
+  "What holding Select ({button}) on any card does. Set to Off for instant press on every card.":
+    "ما يفعله الضغط المطول على التحديد ({button}) على أي بطاقة. اضبطه على إيقاف للاستجابة الفورية.",
+  "What the secondary button ({button}) does when a card is focused while browsing.":
+    "ما يفعله الزر الثانوي ({button}) عند التركيز على بطاقة أثناء التصفح.",
+  "While picking a word in the subtitles with the Pick a word in the subtitles shortcut. These buttons take over only then, so they can reuse the player's.":
+    "أثناء اختيار كلمة في الترجمة باستخدام اختصار اختيار كلمة في الترجمة. تتولى هذه الأزرار التحكم حينها فقط، لذا يمكنها إعادة استخدام أزرار المشغل.",
+  "Your keyboard shortcuts stay untouched.": "تبقى اختصارات لوحة المفاتيح دون تغيير.",
+  "Your {n} custom controller shortcuts will return to their defaults.":
+    "ستعود اختصارات وحدة التحكم المخصّصة ({n}) إلى إعداداتها الافتراضية.",
+  "{button} is currently assigned to Select or Back, so navigation takes priority over card secondary actions.":
+    "الزر {button} معيّن حالياً للتحديد أو الرجوع، لذا للتنقل الأولوية على الإجراءات الثانوية للبطاقات.",
+  "{key} is currently bound to {action}. Rebind {action} first so Select and Back always stay assigned.":
+    "{key} معيّن حالياً للإجراء {action}. أعد تعيين {action} أولاً حتى يظل التحديد والرجوع معيّنين دائماً.",
+  "{key} is reserved for {role} while browsing. Use a combination with {mods} or pick another button.":
+    "{key} محجوز لوظيفة {role} أثناء التصفح. استخدم تركيبة مع {mods} أو اختر زراً آخر.",
 };
 
 export default settingsRefinements;

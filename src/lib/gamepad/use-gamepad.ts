@@ -63,15 +63,14 @@ import {
   type StickDir,
 } from "./sticks";
 import type { GamepadEventPayload, GamepadInfo, GpAxis, GpButton } from "./protocol";
+import { NAV_ARROW, NAV_REPEATABLE, PLAYER_REPEATABLE } from "./mapping";
 import {
-  NAV_ARROW,
-  NAV_BUTTON,
-  NAV_REPEATABLE,
-  PLAYER_AXIS,
-  PLAYER_BUTTON,
-  PLAYER_REPEATABLE,
-  type PlayerKey,
-} from "./mapping";
+  isBrowseChordProtectedByNav,
+  isSecondaryWestReservedByNav,
+  resolveNavAction,
+  resolveNavBindings,
+} from "./nav-bindings";
+import { isControllerTextField, openControllerKeyboard } from "./keyboard-events";
 
 const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
@@ -84,7 +83,7 @@ function isTenFootPlayerMounted(): boolean {
   );
 }
 
-function synthKey({ key, code }: PlayerKey): void {
+function synthKey({ key, code }: { key: string; code: string }): void {
   const init = { key, code, bubbles: true, cancelable: true };
   window.dispatchEvent(new KeyboardEvent("keydown", init));
   window.dispatchEvent(new KeyboardEvent("keyup", init));
@@ -225,8 +224,14 @@ export function useGamepad(): void {
   const cursorRef = useRef(settings.controllerCursorEnabled);
   cursorRef.current = settings.controllerCursorEnabled;
 
-  const bindRef = useRef({ pad: settings.gamepadHotkeys ?? {}, keys: settings.hotkeys ?? {} });
-  bindRef.current = { pad: settings.gamepadHotkeys ?? {}, keys: settings.hotkeys ?? {} };
+  const bindRef = useRef({
+    pad: settings.gamepadHotkeys ?? {},
+    nav: resolveNavBindings(settings.controllerNavBindings),
+  });
+  bindRef.current = {
+    pad: settings.gamepadHotkeys ?? {},
+    nav: resolveNavBindings(settings.controllerNavBindings),
+  };
 
   const backgroundInputRef = useRef(backgroundInput);
   backgroundInputRef.current = backgroundInput;
@@ -330,8 +335,9 @@ export function useGamepad(): void {
     // that some binding combines with is held.
     const fireButton = (button: GpButton, repeat = false, chord: string = button) => {
       if (isGamepadCaptured()) return;
-      const { pad, keys } = bindRef.current;
+      const { pad, nav } = bindRef.current;
       const plain = chord === button;
+      const navAct = plain ? resolveNavAction(button, nav) : null;
       if (playerRef.current && !contentOverlayOpen()) {
         const bpSurface =
           isTenFootPlayerMounted() || (isBigPictureActive() && !desktopUiRef.current);
@@ -343,6 +349,7 @@ export function useGamepad(): void {
           plain,
           isDefault,
           context,
+          navBindings: nav,
         });
 
         if (modalDecision.kind === "bp-dialog-arrow") {
@@ -365,11 +372,23 @@ export function useGamepad(): void {
         }
 
         if (modalDecision.kind === "scope-ui") {
-          const dir = NAV_BUTTON[button];
           if (modalDecision.scope === "controller-keyboard") {
-            if (plain && DPAD.has(button) && dir && (dir === "up" || dir === "down" || dir === "left" || dir === "right")) {
-              keyboardNav(dir);
-            } else if (plain && button === "east" && !repeat) {
+            if (
+              plain &&
+              DPAD.has(button) &&
+              (navAct === "up" || navAct === "down" || navAct === "left" || navAct === "right")
+            ) {
+              keyboardNav(navAct);
+            } else if (plain && button === nav.select && !repeat && !pointerShown()) {
+              const kbRoot = document.querySelector<HTMLElement>("[data-controller-keyboard]");
+              const activeKey =
+                kbRoot &&
+                document.activeElement instanceof HTMLButtonElement &&
+                kbRoot.contains(document.activeElement)
+                  ? document.activeElement
+                  : kbRoot?.querySelector<HTMLButtonElement>("button:not([disabled])");
+              activeKey?.click();
+            } else if (plain && button === nav.back && !repeat) {
               dismissTopPlayerScope();
             }
             return;
@@ -379,14 +398,14 @@ export function useGamepad(): void {
             if (
               plain &&
               DPAD.has(button) &&
-              (dir === "up" || dir === "down" || dir === "left" || dir === "right")
+              (navAct === "up" || navAct === "down" || navAct === "left" || navAct === "right")
             ) {
               markTvKeysModality();
               maybeDispatchControllerActivity();
-              dispatchTvNav(dir, repeat);
+              dispatchTvNav(navAct, repeat);
               return;
             }
-            if (plain && button === "south") {
+            if (plain && button === nav.select) {
               if (!pointerShown()) {
                 markTvKeysModality();
                 maybeDispatchControllerActivity();
@@ -394,14 +413,14 @@ export function useGamepad(): void {
               }
               return;
             }
-            if (plain && button === "east") {
+            if (plain && button === nav.back) {
               if (!repeat) {
                 maybeDispatchControllerActivity();
                 sendLookupCommand("closePopup");
               }
               return;
             }
-            if (plain && button === "west") {
+            if (plain && button === "west" && !isSecondaryWestReservedByNav(nav)) {
               if (!repeat) {
                 const activeEl = document.activeElement;
                 if (activeEl instanceof HTMLElement) {
@@ -430,7 +449,7 @@ export function useGamepad(): void {
               return;
             }
             if (id === "playerPopupBigger" || id === "playerPopupSmaller") {
-              runPadAction(id, keys, repeat);
+              runPadAction(id, repeat);
             }
             return;
           }
@@ -439,14 +458,14 @@ export function useGamepad(): void {
           if (
             plain &&
             DPAD.has(button) &&
-            (dir === "up" || dir === "down" || dir === "left" || dir === "right")
+            (navAct === "up" || navAct === "down" || navAct === "left" || navAct === "right")
           ) {
             markTvKeysModality();
             maybeDispatchControllerActivity();
-            dispatchTvNav(dir, repeat);
+            dispatchTvNav(navAct, repeat);
             return;
           }
-          if (plain && button === "south") {
+          if (plain && button === nav.select) {
             if (!pointerShown()) {
               markTvKeysModality();
               maybeDispatchControllerActivity();
@@ -454,14 +473,14 @@ export function useGamepad(): void {
             }
             return;
           }
-          if (plain && button === "east") {
+          if (plain && button === nav.back) {
             if (!repeat) {
               maybeDispatchControllerActivity();
               dismissTopPlayerScope();
             }
             return;
           }
-          if (plain && button === "west") {
+          if (plain && button === "west" && !isSecondaryWestReservedByNav(nav)) {
             if (!repeat) {
               const activeEl = document.activeElement;
               if (activeEl instanceof HTMLElement) {
@@ -487,37 +506,36 @@ export function useGamepad(): void {
             return;
           }
           if (id === "playerLookupMode" || id === "playerPopupBigger" || id === "playerPopupSmaller") {
-            runPadAction(id, keys, repeat);
+            runPadAction(id, repeat);
           }
           // Swallow everything else in lookup-subtitle so nothing leaks to video.
           return;
         }
 
-        // While the pointer is on screen A is its click, as the mouse button
-        // (gamepad-runner); the left stick hides it to hand A back.
-        if (plain && button === "south" && pointerShown()) return;
+        // While the pointer is on screen Select is its click, as the mouse button
+        // (gamepad-runner); the left stick hides it to hand Select back.
+        if (plain && button === nav.select && pointerShown()) return;
 
         if (modalDecision.kind === "player-chrome") {
-          const dir = NAV_BUTTON[button];
           if (id === "playerFocusControls") {
-            if (!repeat) runPadAction("playerFocusControls", keys, repeat);
+            if (!repeat) runPadAction("playerFocusControls", repeat);
             return;
           }
-          if (plain && button === "east") {
+          if (plain && button === nav.back) {
             if (!repeat) dismissTopPlayerScope();
             return;
           }
           if (
             plain &&
             DPAD.has(button) &&
-            (dir === "up" || dir === "down" || dir === "left" || dir === "right")
+            (navAct === "up" || navAct === "down" || navAct === "left" || navAct === "right")
           ) {
             markTvKeysModality();
             maybeDispatchControllerActivity();
-            dispatchTvNav(dir, repeat);
+            dispatchTvNav(navAct, repeat);
             return;
           }
-          if (plain && button === "south" && (!id || isDefault)) {
+          if (plain && button === nav.select && (!id || isDefault)) {
             const activeEl = document.activeElement instanceof HTMLElement ? document.activeElement : null;
             const clickableInPlayer =
               !!activeEl &&
@@ -531,10 +549,10 @@ export function useGamepad(): void {
               dispatchTvNav("select", repeat);
               return;
             }
-            if (!repeat) runPadAction("playerPlayPause", keys, repeat);
+            if (!repeat) runPadAction("playerPlayPause", repeat);
             return;
           }
-          if (plain && button === "west") {
+          if (plain && button === "west" && !isSecondaryWestReservedByNav(nav)) {
             const activeEl = document.activeElement;
             if (activeEl instanceof HTMLElement && activeEl.closest("[data-player-ai-subtitles]")) {
               if (!repeat) {
@@ -551,46 +569,66 @@ export function useGamepad(): void {
         }
 
         // The on-screen keyboard still takes the D-pad.
-        const dir = NAV_BUTTON[button];
-        if (plain && DPAD.has(button) && dir && keyboardNav(dir)) return;
+        if (plain && DPAD.has(button) && navAct && keyboardNav(navAct)) return;
         // A button the user bound acts like a keyboard hotkey: it does its
         // job without bringing up the controls. So does the D-pad always, as
         // the arrow keys do.
         if (!DPAD.has(button) && (!id || isDefault)) {
-          if (button === "south") markTvKeysModality();
+          if (button === nav.select) markTvKeysModality();
           maybeDispatchControllerActivity();
         }
-        const navigates = button === "south" && (!id || isDefault);
+        const navigates = button === nav.select && (!id || isDefault);
         const allowPromptSelect =
           modalDecision.kind === "passthrough" && modalDecision.allowPromptSelect;
         if (!(plain && allowPromptSelect && navigates)) {
           if (!id || HOTKEY_MAP[id].scope === "Word lookup") return;
           if (id === "playerPlayPause") {
-            if (!repeat) runPadAction("playerPlayPause", keys, repeat);
+            if (!repeat) runPadAction("playerPlayPause", repeat);
             return;
           }
-          // Untouched defaults still press the key they always pressed, so
-          // menus that listen for Escape or Space behave exactly as before.
-          // The D-pad runs its action directly, so the arrow keys it used to
-          // press cannot move around the controls.
-          const legacy = isDefault && !DPAD.has(button) ? PLAYER_BUTTON[button] : undefined;
-          if (legacy) synthKey(legacy);
-          else runPadAction(id, keys, repeat);
+          runPadAction(id, repeat);
           return;
         }
       } else {
-        const id = padAction(pad, "browse", chord);
+        const kbRoot = document.querySelector<HTMLElement>("[data-controller-keyboard]");
+        if (kbRoot) {
+          if (!plain) return;
+          if (navAct === "up" || navAct === "down" || navAct === "left" || navAct === "right") {
+            keyboardNav(navAct);
+          } else if (navAct === "back") {
+            if (!repeat) dispatchTvNav("back", false);
+          } else if (navAct === "select" && !repeat && !pointerShown()) {
+            const activeKey =
+              document.activeElement instanceof HTMLButtonElement &&
+              kbRoot.contains(document.activeElement)
+                ? document.activeElement
+                : kbRoot.querySelector<HTMLButtonElement>("button:not([disabled])");
+            activeKey?.click();
+          }
+          return;
+        }
+        const blockedBrowseNav = plain && isBrowseChordProtectedByNav(chord, nav).protected;
+        const id = blockedBrowseNav ? null : padAction(pad, "browse", chord);
         if (id && HOTKEY_MAP[id].scope !== "Player" && HOTKEY_MAP[id].scope !== "Word lookup") {
           if (id === "globalFocusNav" && isBigPictureActive()) return;
-          runPadAction(id, keys, repeat);
+          runPadAction(id, repeat);
           return;
         }
         if (!plain) return;
+        if (navAct === "select" && !repeat && !pointerShown()) {
+          const activeEl = document.activeElement;
+          if (
+            isControllerTextField(activeEl) &&
+            !activeEl.hasAttribute("data-controller-keyboard-managed")
+          ) {
+            openControllerKeyboard(activeEl);
+            return;
+          }
+        }
       }
-      const nav = NAV_BUTTON[button];
-      if (nav && !keyboardNav(nav)) {
+      if (navAct && !keyboardNav(navAct)) {
         markTvKeysModality();
-        dispatchTvNav(nav, repeat);
+        dispatchTvNav(navAct, repeat);
         document.activeElement?.dispatchEvent(
           new CustomEvent("harbor-controller-focus", { bubbles: true }),
         );
@@ -618,12 +656,13 @@ export function useGamepad(): void {
 
     const onButton = (padId: number, button: GpButton, pressed: boolean) => {
       const heldModifiers = getHeldModifiers(padId);
+      const { pad, nav } = bindRef.current;
       if (!pressed) {
-        if (button === "east" && lookupPopupBack.onRelease(padId)) {
+        if (button === nav.back && lookupPopupBack.onRelease(padId)) {
           return;
         }
         if (
-          button === "south" &&
+          button === nav.select &&
           southHold.onRelease(padId, (host, action, trigger) => {
             dispatchCardAction(host, action, trigger);
           })
@@ -639,14 +678,13 @@ export function useGamepad(): void {
         return;
       }
       if (isGamepadCaptured()) return;
-      if (button !== "south" && southHold.hasPending(padId)) {
+      if (button !== nav.select && southHold.hasPending(padId)) {
         southHold.cancel(padId);
       }
-      if (button !== "east" && lookupPopupBack.hasPending(padId)) {
+      if (button !== nav.back && lookupPopupBack.hasPending(padId)) {
         lookupPopupBack.cancel(padId);
       }
       hidePhysicalCursor();
-      const { pad } = bindRef.current;
       const modifier = PAD_MODIFIERS.find((m) => m !== button && heldModifiers.has(m));
       if (!modifier && PAD_MODIFIERS.includes(button) && modifierInUse(pad, padMode(), button)) {
         heldModifiers.set(button, false);
@@ -654,7 +692,7 @@ export function useGamepad(): void {
       }
       if (modifier) heldModifiers.set(modifier, true);
       const chord = modifier ? `${modifier}+${button}` : button;
-      if (playerRef.current && !contentOverlayOpen() && !modifier && button === "east") {
+      if (playerRef.current && !contentOverlayOpen() && !modifier && button === nav.back) {
         const topScope = getTopPlayerScope();
         if (
           (topScope === "sub-popover" || topScope === "lookup-popup") &&
@@ -681,8 +719,10 @@ export function useGamepad(): void {
         }
       }
       if (!modifier && isBrowseCardActionContext()) {
-        if (button === "south") {
-          const id = padAction(pad, "normal", "south");
+        if (button === nav.select) {
+          const id = isBrowseChordProtectedByNav(button, nav).protected
+            ? null
+            : padAction(pad, "browse", button);
           const hasGlobalOverride =
             !!id && HOTKEY_MAP[id].scope !== "Player" && HOTKEY_MAP[id].scope !== "Word lookup";
           if (!hasGlobalOverride) {
@@ -696,13 +736,13 @@ export function useGamepad(): void {
                 onCardAction: (targetHost, action, trigger) => {
                   dispatchCardAction(targetHost, action, trigger);
                 },
-                onImmediateSelect: () => fireButton("south", false, "south"),
+                onImmediateSelect: () => fireButton(button, false, button),
               });
               return;
             }
           }
-        } else if (button === "west") {
-          const id = padAction(pad, "normal", "west");
+        } else if (button === "west" && !isSecondaryWestReservedByNav(nav)) {
+          const id = padAction(pad, "browse", "west");
           const hasGlobalOverride =
             !!id && HOTKEY_MAP[id].scope !== "Player" && HOTKEY_MAP[id].scope !== "Word lookup";
           if (!hasGlobalOverride) {
@@ -887,7 +927,7 @@ export function useGamepad(): void {
           }
           return;
         }
-        // Right stick inside player when cursor is disabled keeps legacy volume control on Y in player-idle.
+        // Right stick inside player when cursor is disabled keeps volume control on Y in player-idle.
         if (topScope === "player-idle" && !cursorRef.current && configuredRole !== "off") {
           const threshold = Math.max(Math.max(0, dz), DIGITAL_STICK_DEADZONE_FLOOR);
           const dir: StickDir | null = Math.abs(y) > threshold ? (y < 0 ? "up" : "down") : null;
@@ -895,14 +935,12 @@ export function useGamepad(): void {
           stickDir.set(stickKey, dir);
           stopRepeat(repeatKey);
           if (dir) {
-            const key = PLAYER_AXIS.ry?.[dir === "up" ? "neg" : "pos"];
-            if (key) {
-              startRepeat(repeatKey, () => {
-                if (isGamepadCaptured()) return;
-                maybeDispatchControllerActivity();
-                synthKey(key);
-              });
-            }
+            const volumeAction = dir === "up" ? "playerVolumeUp" : "playerVolumeDown";
+            startRepeat(repeatKey, (r) => {
+              if (isGamepadCaptured()) return;
+              maybeDispatchControllerActivity();
+              runPadAction(volumeAction, r);
+            });
           }
           return;
         }

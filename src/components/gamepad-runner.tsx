@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { GamepadCursor } from "@/components/gamepad-cursor";
 import { isBigPictureActive } from "@/lib/big-picture";
-import { tvHover } from "@/lib/keyboard-navigation";
+import { pushBackHandler } from "@/lib/back-intercept";
+import { tvFocus, tvHover } from "@/lib/keyboard-navigation";
 import { useGamepadCapture } from "@/lib/gamepad/capture";
 import { liveAxes, useLiveButtons } from "@/lib/gamepad/live";
 import { useGamepads } from "@/lib/gamepad/store";
@@ -25,6 +26,21 @@ import {
 } from "@/lib/gamepad/sticks";
 import { takeTouchDelta } from "@/lib/gamepad/touchpad";
 import { padAction } from "@/lib/gamepad/bindings";
+import { resolveNavBindings } from "@/lib/gamepad/nav-bindings";
+import {
+  OPEN_CONTROLLER_KEYBOARD_EVENT,
+  isControllerTextField,
+  type ControllerTextField,
+  type OpenControllerKeyboardDetail,
+} from "@/lib/gamepad/keyboard-events";
+import {
+  KEYBOARD_NUMBER_ROW,
+  getKeyboardRows,
+  isSearchField,
+  typeInto,
+  type KeyboardLanguage,
+  type KeyboardLayerMode,
+} from "@/lib/gamepad/controller-keyboard-utils";
 import { getTopPlayerScope, registerPlayerScope } from "@/lib/player/input-scope";
 import { useSettings } from "@/lib/settings";
 import { useT } from "@/lib/i18n";
@@ -56,11 +72,8 @@ const TOUCH_GAIN = 1.5;
 const TOUCH_ASPECT = 1080 / 1920;
 const DEFAULT_CURSOR_SPEED = 900;
 
-type TextField = HTMLInputElement | HTMLTextAreaElement;
-const isTextField = (el: unknown): el is TextField =>
-  el instanceof HTMLTextAreaElement ||
-  (el instanceof HTMLInputElement &&
-    ["text", "search", "email", "url", "tel", "password", "number"].includes(el.type));
+type TextField = ControllerTextField;
+const isTextField = isControllerTextField;
 
 export function GamepadRunner() {
   useGamepad();
@@ -552,6 +565,7 @@ export function GamepadRunner() {
     };
   }, []);
 
+  const navBindings = resolveNavBindings(settings.controllerNavBindings);
   // The touchpad's click clicks under the cursor too, unless it was bound to
   // an action in Hotkeys.
   const inPlayerScope =
@@ -562,7 +576,7 @@ export function GamepadRunner() {
     settings.controllerTouchpadPointer &&
     !!buttons.touchpad &&
     !padAction(settings.gamepadHotkeys, inPlayerScope ? "normal" : "browse", "touchpad");
-  const clickPressed = !!buttons.south || touchClick;
+  const clickPressed = !!buttons[navBindings.select] || touchClick;
   useEffect(() => {
     if (captured || !clickPressed) return;
     const selectedField =
@@ -573,7 +587,9 @@ export function GamepadRunner() {
       document.activeElement instanceof HTMLButtonElement &&
       document.activeElement.closest("[data-controller-keyboard]")
     ) {
-      document.activeElement.click();
+      if (pointerShown() || touchClick) {
+        document.activeElement.click();
+      }
       return;
     }
     const target = document.elementFromPoint(position.current.x, position.current.y);
@@ -642,38 +658,115 @@ export function GamepadRunner() {
   }, [clickPressed, captured]);
 
   useEffect(() => {
-    if (!captured && buttons.west && keyboard) typeInto(keyboard, "Backspace");
-  }, [buttons.west, keyboard, captured]);
+    if (
+      !captured &&
+      buttons.west &&
+      keyboard &&
+      navBindings.select !== "west" &&
+      navBindings.back !== "west"
+    ) {
+      typeInto(keyboard, "Backspace");
+    }
+  }, [buttons.west, keyboard, captured, navBindings.select, navBindings.back]);
 
   useEffect(() => {
-    if (!captured && buttons.north && keyboard) typeInto(keyboard, " ");
-  }, [buttons.north, keyboard, captured]);
+    if (
+      !captured &&
+      buttons.north &&
+      keyboard &&
+      navBindings.select !== "north" &&
+      navBindings.back !== "north"
+    ) {
+      typeInto(keyboard, " ");
+    }
+  }, [buttons.north, keyboard, captured, navBindings.select, navBindings.back]);
+
+  const closeKeyboard = useCallback(
+    (opts?: { moveToSearchResults?: boolean }) => {
+      const target = keyboard;
+      setKeyboard(null);
+      requestAnimationFrame(() => {
+        if (opts?.moveToSearchResults && target?.isConnected) {
+          const overlay = target.closest<HTMLElement>("[data-search-overlay]");
+          const body = overlay?.querySelector<HTMLElement>(".harbor-search-body");
+          const firstResult = body?.querySelector<HTMLElement>(
+            'a[href]:not([tabindex="-1"]), button:not([disabled]):not([tabindex="-1"]), [tabindex="0"]',
+          );
+          if (firstResult) {
+            target.removeAttribute("data-search-editing");
+            tvFocus(firstResult);
+            return;
+          }
+        }
+        if (target?.isConnected) {
+          tvFocus(target);
+        }
+      });
+    },
+    [keyboard],
+  );
+
+  useEffect(() => {
+    const onOpen = (ev: Event) => {
+      const field = (ev as CustomEvent<OpenControllerKeyboardDetail>).detail?.field;
+      if (!field?.isConnected) return;
+      if (field.hasAttribute("data-controller-keyboard-managed")) {
+        setKeyboard(null);
+        field.click();
+        return;
+      }
+      controllerField.current = field;
+      setKeyboard(field);
+    };
+    window.addEventListener(OPEN_CONTROLLER_KEYBOARD_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_CONTROLLER_KEYBOARD_EVENT, onOpen);
+  }, []);
 
   useEffect(() => {
     if (!keyboard?.isConnected) return;
-    return registerPlayerScope({
+    const unsubScope = registerPlayerScope({
       kind: "controller-keyboard",
       container: () => document.querySelector<HTMLElement>("[data-controller-keyboard]"),
-      onDismiss: () => setKeyboard(null),
+      onDismiss: () => closeKeyboard(),
       keepChromeOpen: false,
     });
-  }, [keyboard]);
+    const unsubBack = pushBackHandler(() => {
+      closeKeyboard();
+      return true;
+    });
+    const raf = requestAnimationFrame(() => {
+      const root = document.querySelector<HTMLElement>("[data-controller-keyboard]");
+      if (root && !root.contains(document.activeElement)) {
+        root.querySelector<HTMLButtonElement>("button:not([disabled])")?.focus({
+          preventScroll: true,
+        });
+      }
+    });
+    return () => {
+      cancelAnimationFrame(raf);
+      unsubBack();
+      unsubScope();
+    };
+  }, [keyboard, closeKeyboard]);
 
   useEffect(() => {
     if (!keyboard) return;
     const close = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setKeyboard(null);
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      closeKeyboard();
     };
     const observer = new MutationObserver(() => {
       if (!keyboard.isConnected) setKeyboard(null);
     });
-    window.addEventListener("keydown", close);
+    window.addEventListener("keydown", close, true);
     observer.observe(document.body, { childList: true, subtree: true });
     return () => {
-      window.removeEventListener("keydown", close);
+      window.removeEventListener("keydown", close, true);
       observer.disconnect();
     };
-  }, [keyboard]);
+  }, [keyboard, closeKeyboard]);
 
   useEffect(() => {
     if (pads.length > 0) return;
@@ -699,7 +792,8 @@ export function GamepadRunner() {
         <ControllerKeyboard
           input={keyboard}
           size={settings.controllerKeyboardSize}
-          onClose={() => setKeyboard(null)}
+          onClose={() => closeKeyboard()}
+          onConfirm={(moveToResults) => closeKeyboard({ moveToSearchResults: moveToResults })}
         />
       )}
       <div
@@ -718,22 +812,21 @@ export function GamepadRunner() {
   );
 }
 
-const KEYS = {
-  English: ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"],
-  العربية: ["ضصثقفغعهخحجد", "شسيبلاتنمكط", "ئءؤرلاىةوزظ"],
-};
-
 function ControllerKeyboard({
   input,
   size,
   onClose,
+  onConfirm,
 }: {
   input: TextField;
   size: number;
   onClose: () => void;
+  onConfirm: (moveToSearchResults: boolean) => void;
 }) {
   const t = useT();
-  const [language, setLanguage] = useState<keyof typeof KEYS>("English");
+  const [language, setLanguage] = useState<KeyboardLanguage>("English");
+  const [mode, setMode] = useState<KeyboardLayerMode>("letters");
+  const [shifted, setShifted] = useState(false);
   const [pressed, setPressed] = useState("");
   const flash = (key: string) => {
     setPressed(key);
@@ -743,95 +836,124 @@ function ControllerKeyboard({
     flash(key);
     typeInto(input, key);
   };
+  const rows = getKeyboardRows({ language, mode, shifted });
+  const search = isSearchField(input);
+  const keyClass = (key: string) =>
+    `h-12 w-12 rounded-full bg-elevated text-lg font-semibold text-ink transition hover:bg-accent/20 hover:ring-4 hover:ring-accent/30 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-accent/60 ${
+      pressed === key ? "scale-75 bg-accent text-canvas" : ""
+    }`;
+
+  const confirm = () => {
+    flash("Enter");
+    const inSearchOverlay = input.closest("[data-search-overlay]") !== null;
+    if (inSearchOverlay) {
+      if (input.hasAttribute("data-ai-mode")) {
+        typeInto(input, "Enter");
+      }
+      onConfirm(true);
+      return;
+    }
+    typeInto(input, "Enter");
+    onConfirm(false);
+  };
+
   return (
     <div
       data-controller-keyboard
+      data-tv-focus-scope="true"
       className="fixed inset-x-0 bottom-0 z-[2147483646] flex flex-col items-center gap-2 border-t border-edge bg-canvas/95 p-4 shadow-2xl backdrop-blur-xl"
       style={{ transform: `scale(${size / 100})`, transformOrigin: "bottom center" }}
     >
       <div className="flex gap-2">
-        {"1234567890".split("").map((key) => (
-          <button
-            key={key}
-            onClick={() => tap(key)}
-            className={`h-12 w-12 rounded-full bg-elevated text-lg font-semibold text-ink transition hover:bg-accent/20 hover:ring-4 hover:ring-accent/30 ${pressed === key ? "scale-75 bg-accent text-canvas" : ""}`}
-          >
+        {KEYBOARD_NUMBER_ROW.split("").map((key) => (
+          <button key={key} type="button" onClick={() => tap(key)} className={keyClass(key)}>
             {key}
           </button>
         ))}
       </div>
-      {KEYS[language].map((row) => (
-        <div key={row} className="flex gap-2">
+      {rows.map((row, rowIndex) => (
+        <div key={`${mode}-${language}-${rowIndex}`} className="flex gap-2">
           {[...row].map((key) => (
-            <button
-              key={key}
-              onClick={() => tap(key)}
-              className={`h-12 w-12 rounded-full bg-elevated text-lg font-semibold text-ink transition hover:bg-accent/20 hover:ring-4 hover:ring-accent/30 ${pressed === key ? "scale-75 bg-accent text-canvas" : ""}`}
-            >
+            <button key={key} type="button" onClick={() => tap(key)} className={keyClass(key)}>
               {key}
             </button>
           ))}
         </div>
       ))}
-      <div className="flex gap-2">
+      <div className="flex flex-wrap justify-center gap-2">
+        {mode === "letters" && language === "English" && (
+          <button
+            type="button"
+            aria-pressed={shifted}
+            aria-label={t("Shift")}
+            onClick={() => {
+              flash("Shift");
+              setShifted((s) => !s);
+            }}
+            className={`h-12 px-5 rounded-xl font-semibold transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-accent/50 ${
+              shifted
+                ? "bg-accent text-canvas"
+                : "bg-elevated text-ink hover:bg-raised"
+            } ${pressed === "Shift" ? "scale-90" : ""}`}
+          >
+            ⇧ {t("Shift")}
+          </button>
+        )}
         <button
+          type="button"
+          aria-pressed={mode === "symbols"}
+          onClick={() => {
+            flash("Symbols");
+            setMode((m) => (m === "letters" ? "symbols" : "letters"));
+          }}
+          className={`h-12 px-5 rounded-xl font-semibold transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-accent/50 ${
+            mode === "symbols"
+              ? "bg-accent text-canvas"
+              : "bg-elevated text-ink hover:bg-raised"
+          } ${pressed === "Symbols" ? "scale-90" : ""}`}
+        >
+          {mode === "symbols" ? "ABC" : "?123"}
+        </button>
+        <button
+          type="button"
           onClick={() => {
             flash("Language");
+            setMode("letters");
             setLanguage(language === "English" ? "العربية" : "English");
           }}
-          className={`h-12 px-6 rounded-xl bg-elevated font-semibold text-ink transition hover:bg-raised focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-accent/50 ${pressed === "Language" ? "scale-90 bg-accent text-canvas" : ""}`}
+          className={`h-12 px-5 rounded-xl bg-elevated font-semibold text-ink transition hover:bg-raised focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-accent/50 ${pressed === "Language" ? "scale-90 bg-accent text-canvas" : ""}`}
         >
           {language === "English" ? "العربية" : t("English")}
         </button>
         <button
+          type="button"
           onClick={() => tap(" ")}
-          className={`h-12 w-64 rounded-xl bg-elevated font-semibold text-ink transition hover:bg-raised focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-accent/50 ${pressed === " " ? "scale-90 bg-accent text-canvas" : ""}`}
+          className={`h-12 w-52 rounded-xl bg-elevated font-semibold text-ink transition hover:bg-raised focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-accent/50 ${pressed === " " ? "scale-90 bg-accent text-canvas" : ""}`}
         >
           {t("Space")}
         </button>
         <button
+          type="button"
           onClick={() => tap("Backspace")}
-          className={`h-12 px-6 rounded-xl bg-elevated font-semibold text-ink transition hover:bg-raised focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-accent/50 ${pressed === "Backspace" ? "scale-90 bg-accent text-canvas" : ""}`}
+          className={`h-12 px-5 rounded-xl bg-elevated font-semibold text-ink transition hover:bg-raised focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-accent/50 ${pressed === "Backspace" ? "scale-90 bg-accent text-canvas" : ""}`}
         >
           {t("Backspace")}
         </button>
         <button
-          onClick={() => tap("Enter")}
+          type="button"
+          onClick={confirm}
           className={`h-12 px-6 rounded-xl bg-accent font-semibold text-canvas transition focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/50 ${pressed === "Enter" ? "scale-90 brightness-75" : ""}`}
         >
-          {t("Search")}
+          {search ? t("Search") : t("Done")}
         </button>
         <button
+          type="button"
           onClick={onClose}
-          className="h-12 px-6 rounded-xl bg-elevated font-semibold text-ink transition hover:bg-raised focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-accent/50 active:scale-90"
+          className="h-12 px-5 rounded-xl bg-elevated font-semibold text-ink transition hover:bg-raised focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-accent/50 active:scale-90"
         >
           {t("Close")}
         </button>
       </div>
     </div>
   );
-}
-
-function typeInto(input: TextField, key: string) {
-  if (key === "Enter")
-    input.dispatchEvent(new KeyboardEvent("keydown", { key, code: key, bubbles: true }));
-  else {
-    const start = input.selectionStart ?? input.value.length;
-    const end = input.selectionEnd ?? start;
-    const value =
-      key === "Backspace"
-        ? input.value.slice(0, Math.max(0, start - 1)) + input.value.slice(end)
-        : input.value.slice(0, start) + key + input.value.slice(end);
-    Object.getOwnPropertyDescriptor(
-      input instanceof HTMLInputElement
-        ? HTMLInputElement.prototype
-        : HTMLTextAreaElement.prototype,
-      "value",
-    )?.set?.call(input, value);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-    input.setSelectionRange(
-      key === "Backspace" ? Math.max(0, start - 1) : start + key.length,
-      key === "Backspace" ? Math.max(0, start - 1) : start + key.length,
-    );
-  }
 }

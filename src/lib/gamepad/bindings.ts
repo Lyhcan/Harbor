@@ -243,7 +243,31 @@ const NAMES: Record<Layout, Record<GpButton, string>> = {
     rstick: "R3",
     touchpad: "Touchpad",
   },
+  nintendo: {
+    south: "B",
+    east: "A",
+    west: "Y",
+    north: "X",
+    lb: "L",
+    rb: "R",
+    lt: "ZL",
+    rt: "ZR",
+    dup: "D-pad ↑",
+    ddown: "D-pad ↓",
+    dleft: "D-pad ←",
+    dright: "D-pad →",
+    start: "+",
+    back: "−",
+    guide: "Home",
+    lstick: "L3",
+    rstick: "R3",
+    touchpad: "Capture",
+  },
 };
+
+export function formatPadButton(button: GpButton, layout: Layout = "xbox"): string {
+  return NAMES[layout][button] ?? button;
+}
 
 export function formatPadChord(chord: string, layout: Layout = "xbox"): string {
   return chord

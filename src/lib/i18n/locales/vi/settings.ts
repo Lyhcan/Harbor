@@ -744,8 +744,6 @@ const settings: Record<string, string> = {
   "Use your operating system's native title bar and window buttons instead of Harbor's built-in ones. Handy if the in-app buttons ever feel out of reach, like during playback.":
     "Dùng thanh tiêu đề và các nút cửa sổ gốc của hệ điều hành thay cho các nút tích hợp của Harbor. Hữu ích khi các nút trong ứng dụng khó thao tác, chẳng hạn lúc đang phát.",
   "{name} imported to your library": "Đã nhập {name} vào thư viện",
-  "Click any binding to rebind it. Press Esc while capturing to cancel. Letters ignore Shift (so K and Shift+K trigger the same action).":
-    "Nhấp vào phím tắt bất kỳ để gán lại. Nhấn Esc trong khi ghi nhận để hủy. Các chữ cái bỏ qua Shift (vì vậy K và Shift+K kích hoạt cùng một thao tác).",
   Global: "Toàn cục",
   "Anywhere in Harbor.": "Ở mọi nơi trong Harbor.",
   NAVIGATION: "ĐIỀU HƯỚNG",

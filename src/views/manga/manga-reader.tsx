@@ -24,6 +24,7 @@ import type { MangaTracker } from "@/lib/manga/sync";
 import { activeMangaSourceId, listMangaSources } from "@/lib/manga/sources";
 import { useProfiles } from "@/lib/profiles";
 import { effectiveBinding, findHotkeyMatch, formatBindingForDisplay } from "@/lib/hotkeys";
+import { MANGA_HOTKEY_EVENT, type MangaHotkeyDetail } from "@/lib/gamepad/dispatch";
 import { useSettings } from "@/lib/settings";
 import { toggleWindowFullscreen } from "@/lib/fullscreen-state";
 import { useWindowFullscreen } from "@/lib/use-window-fullscreen";
@@ -559,8 +560,19 @@ export function MangaReader({
         }
       }
     };
+    const onPad = (ev: Event) => {
+      if (document.querySelector("[data-harbor-context-layer],[data-harbor-image-viewer]")) return;
+      const { id, repeat } = (ev as CustomEvent<MangaHotkeyDetail>).detail;
+      if (repeat) return;
+      if (id === "mangaFullscreen") toggleFullscreen();
+      else if (id === "mangaMatch" && manga.title) enqueueMatchWith(connectedTrackers());
+    };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener(MANGA_HOTKEY_EVENT, onPad);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener(MANGA_HOTKEY_EVENT, onPad);
+    };
   });
 
   useEffect(() => {

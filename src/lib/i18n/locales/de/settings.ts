@@ -385,8 +385,6 @@ const settings: Record<string, string> = {
   Clearing: "Wird geleert",
   "Clearing…": "Wird gelöscht…",
   Click: "Klicken",
-  "Click any binding to rebind it. Press Esc while capturing to cancel. Letters ignore Shift (so K and Shift+K trigger the same action).":
-    "Klicke auf eine beliebige Tastenbelegung, um sie zu ändern. Drücke während der Erfassung Esc, um abzubrechen. Bei Buchstaben wird Shift ignoriert (K und Shift+K lösen also dieselbe Aktion aus).",
   "Click any control in the live preview to move, hide, or reorder it.":
     "Klicke in der Live-Vorschau auf ein beliebiges Bedienelement, um es zu verschieben, auszublenden oder neu anzuordnen.",
   "Click the button below to open Cloudflare's Workers page.":

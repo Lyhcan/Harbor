@@ -1,5 +1,6 @@
 import { ArrowLeft, Loader2, Shuffle, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { pushBackHandler } from "@/lib/back-intercept";
 import { AddonsIcon } from "@/components/icons/addons-icon";
 import { AnimeIcon } from "@/components/icons/anime-icon";
 import { CalendarIcon } from "@/components/icons/calendar-icon";
@@ -260,6 +261,16 @@ export function EmptyState({
     return true;
   });
 
+  useEffect(() => {
+    if (!genreBrowse) return;
+    return pushBackHandler(() => {
+      setGenreBrowse(null);
+      setItems([]);
+      setFilterTab("all");
+      return true;
+    });
+  }, [genreBrowse]);
+
   const onSurprise = async () => {
     if (surpriseBusy) return;
     setSurpriseBusy(true);
@@ -398,10 +409,11 @@ export function EmptyState({
                 key={q}
                 className="group inline-flex items-center gap-1 rounded-full border border-edge-soft bg-elevated/60 ps-3.5 pe-1.5 text-[13.5px] text-ink-muted transition-colors hover:border-edge hover:text-ink"
               >
-                <button onClick={() => setQuery(q)} className="h-10 py-2 pe-1">
+                <button type="button" onClick={() => setQuery(q)} className="h-10 py-2 pe-1">
                   {q}
                 </button>
                 <button
+                  type="button"
                   onClick={(e) => {
                     e.stopPropagation();
                     removeRecent(q);
@@ -423,6 +435,7 @@ export function EmptyState({
           {visibleJumps.map((j) => (
             <button
               key={j.view}
+              type="button"
               onClick={() => {
                 setView(j.view);
                 onClose();
@@ -437,6 +450,7 @@ export function EmptyState({
           ))}
           {!hiddenTabs.liveTv && (
             <button
+              type="button"
               onClick={() => onOpenGuide()}
               className="group flex h-12 items-center gap-2.5 rounded-full border border-edge-soft bg-elevated/50 px-5 text-[14.5px] font-semibold text-ink transition-all hover:border-edge hover:bg-elevated active:scale-[0.97]"
             >
@@ -455,6 +469,7 @@ export function EmptyState({
           {visibleGenres.map((name) => (
             <button
               key={name}
+              type="button"
               onClick={() => setGenreBrowse(name)}
               className="h-10 rounded-full border border-edge-soft bg-elevated/40 px-4 text-[13.5px] font-medium text-ink-muted transition-colors hover:border-edge hover:text-ink"
             >

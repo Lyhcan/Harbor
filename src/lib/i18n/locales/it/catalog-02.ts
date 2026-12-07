@@ -489,8 +489,6 @@ const catalog02: Record<string, string> = {
   "Click Activate in the email": "Fai clic su Attiva nell'email",
   "Click a line": "Fai clic su una riga",
   "Click another": "Fai clic su un altro elemento",
-  "Click any binding to rebind it. Press Esc while capturing to cancel. Letters ignore Shift (so K and Shift+K trigger the same action).":
-    "Fai clic su un'associazione per riassegnarla. Durante l'acquisizione, premi Esc per annullare. Le lettere ignorano Shift, quindi K e Shift+K attivano la stessa azione.",
   "Click any control in the live preview to move, hide, or reorder it.":
     "Fai clic su un controllo nell'anteprima in tempo reale per spostarlo, nasconderlo o riordinarlo.",
   "Click any control to edit it.": "Fai clic su un controllo per modificarlo.",

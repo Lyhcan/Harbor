@@ -1007,6 +1007,95 @@ const settingsRefinements: Record<string, string> = {
   "Focus player controls": "Фокус на панели управления плеера",
   "Focus the player control bar to navigate its buttons with the D-pad or arrow keys. Press again or press Back to return to playback shortcuts.":
     "Переводит фокус на панель управления плеером для перехода по кнопкам крестовиной или стрелками. Нажмите ещё раз или «Назад», чтобы вернуться к клавишам воспроизведения.",
+  "Activate the focused item or open the on-screen keyboard on text fields. Cannot be left empty.":
+    "Активирует выбранный элемент или открывает экранную клавиатуру в текстовых полях. Нельзя оставлять пустым.",
+  "Adjust the controller keyboard shown when activating text fields.":
+    "Настройка экранной клавиатуры геймпада, появляющейся при выборе текстовых полей.",
+  "Always assigned to the D-pad so focus navigation can never be locked out.":
+    "Всегда закреплено за крестовиной, чтобы навигация по фокусу не блокировалась.",
+  Bind: "Назначить",
+  "Bind controller buttons and combinations independently of your keyboard shortcuts. Clearing a keyboard key never disables your controller.":
+    "Назначайте кнопки и комбинации геймпада независимо от клавиш клавиатуры. Очистка клавиши никогда не отключает геймпад.",
+  "Change the controller button for {name}": "Изменить кнопку геймпада для «{name}»",
+  "Change the shortcut for {name}": "Изменить сочетание клавиш для «{name}»",
+  "Clear the controller button for {name}": "Очистить кнопку геймпада для «{name}»",
+  "Close menus and overlays, or return to the navigation bar. Cannot be left empty.":
+    "Закрывает меню и оверлеи или возвращает на панель навигации. Нельзя оставлять пустым.",
+  "Context menu / Options": "Контекстное меню / Опции",
+  "Controller buttons and shortcuts are configured separately under Controllers.":
+    "Кнопки и сочетания геймпада настраиваются отдельно в разделе «Контроллеры».",
+  "Controller shortcuts": "Сочетания контроллера",
+  "DualShock 4 connected": "Подключён DualShock 4",
+  "Every keyboard shortcut Harbor responds to. Click a binding to rebind it.":
+    "Все сочетания клавиш, на которые реагирует Harbor. Нажмите на назначение, чтобы изменить его.",
+  "Filter by scope": "Фильтр по области",
+  Fixed: "Фиксировано",
+  "Hold Ctrl or Cmd and scroll to resize Harbor's interface smoothly. This one cannot be changed.":
+    "Удерживайте Ctrl или Cmd и прокручивайте колесо мыши, чтобы плавно масштабировать интерфейс Harbor. Это действие нельзя изменить.",
+  "Home / Top": "Главная / Наверх",
+  "In the manga reader.": "В читалке манги.",
+  "Jump back to Home while browsing. Guide stays available as a secondary shortcut.":
+    "Переход на главную во время обзора. Кнопка Guide остаётся запасным вариантом.",
+  "Keep my buttons": "Оставить мои кнопки",
+  "Navigation buttons": "Кнопки навигации",
+  "Next tab": "Следующая вкладка",
+  "Nintendo controller connected": "Подключён контроллер Nintendo",
+  "No shortcuts match your filter.": "Нет сочетаний, подходящих под фильтр.",
+  "On-screen keyboard size": "Размер экранной клавиатуры",
+  "Open context options for the focused item while browsing.":
+    "Открывает контекстные действия для выбранной карточки при обзоре.",
+  "Playback, navigation, and controller shortcuts stay as they are.":
+    "Сочетания воспроизведения, навигации и контроллера останутся без изменений.",
+  "Press a controller button, or hold {mods} and press another for a combination. A shoulder or trigger used in a combination does its own job when you let go of it. Press Esc to cancel.":
+    "Нажмите кнопку контроллера или удерживайте {mods} и нажмите другую для комбинации. Бампер или триггер из комбинации всё равно сработает при отпускании. Esc отменяет ввод.",
+  "Previous tab": "Предыдущая вкладка",
+  "Remap the base buttons used to navigate Harbor. The D-pad always moves focus, and Select and Back can never be left unbound (rebinding one to the other swaps them automatically).":
+    "Переназначьте основные кнопки навигации по Harbor. Крестовина всегда перемещает фокус, а «Выбор» и «Назад» не могут оставаться пустыми (назначение одной на другую меняет их местами).",
+  "Reset buttons": "Сбросить кнопки",
+  "Reset controller shortcuts ({n})": "Сбросить сочетания контроллера ({n})",
+  "Reset controller shortcuts?": "Сбросить сочетания контроллера?",
+  "Reset navigation buttons": "Сбросить кнопки навигации",
+  "Reset navigation buttons?": "Сбросить кнопки навигации?",
+  "Scale of the controller on-screen keyboard on screen.":
+    "Масштаб экранной клавиатуры геймпада на экране.",
+  "Search controller shortcuts or buttons…": "Поиск сочетаний или кнопок контроллера…",
+  "Search keyboard shortcuts or keys…": "Поиск сочетаний клавиш или кнопок…",
+  "Select, Back, Home, tabs, and Options return to their defaults.":
+    "«Выбор», «Назад», «Главная», вкладки и «Опции» вернутся к значениям по умолчанию.",
+  "Shift + key takes priority over the fine/big step of {action}.":
+    "Сочетание Shift + клавиша имеет приоритет над точным/крупным шагом для «{action}».",
+  "Swapped buttons with {action} so both actions stay bound.":
+    "Кнопки поменялись местами с «{action}», чтобы оба действия остались назначены.",
+  "Switch to the next tab or page section where supported.":
+    "Переключает на следующую вкладку или раздел страницы, где это поддерживается.",
+  "Switch to the previous tab or page section where supported.":
+    "Переключает на предыдущую вкладку или раздел страницы, где это поддерживается.",
+  "The D-pad is reserved for moving focus and cannot be reassigned.":
+    "Крестовина закреплена за перемещением фокуса и не может быть переназначена.",
+  "To bind controller buttons, connect a controller and turn on controller support under Setup.":
+    "Чтобы назначить кнопки, подключите геймпад и включите поддержку контроллера в «Настройке».",
+  Unbound: "Не назначено",
+  "Use a game controller to browse Harbor and control playback. Tune sticks, remap navigation buttons, and bind controller shortcuts.":
+    "Используйте геймпад для навигации по Harbor и управления воспроизведением. Настройте стики, переназначьте кнопки навигации и задайте сочетания.",
+  "Use a game controller to browse Harbor and control playback. Works with Xbox, PlayStation, Nintendo, and most USB or Bluetooth gamepads.":
+    "Используйте геймпад для навигации по Harbor и управления воспроизведением. Поддерживаются Xbox, PlayStation, Nintendo и большинство USB/Bluetooth-контроллеров.",
+  "What a quick press on Select ({button}) does on a Continue Watching card.":
+    "Что делает быстрое нажатие «Выбора» ({button}) на карточке «Продолжить просмотр».",
+  "What holding Select ({button}) on any card does. Set to Off for instant press on every card.":
+    "Что делает удержание «Выбора» ({button}) на любой карточке. Выберите «Выкл.», чтобы срабатывало сразу.",
+  "What the secondary button ({button}) does when a card is focused while browsing.":
+    "Что делает дополнительная кнопка ({button}), когда карточка выбрана при обзоре.",
+  "While picking a word in the subtitles with the Pick a word in the subtitles shortcut. These buttons take over only then, so they can reuse the player's.":
+    "При выборе слова в субтитрах сочетанием «Выбрать слово в субтитрах». Эти кнопки действуют только в этот момент и могут совпадать с кнопками плеера.",
+  "Your keyboard shortcuts stay untouched.": "Ваши сочетания клавиш клавиатуры не изменятся.",
+  "Your {n} custom controller shortcuts will return to their defaults.":
+    "Ваши пользовательские сочетания контроллера ({n}) вернутся к значениям по умолчанию.",
+  "{button} is currently assigned to Select or Back, so navigation takes priority over card secondary actions.":
+    "Кнопка {button} сейчас назначена на «Выбор» или «Назад», поэтому навигация имеет приоритет над дополнительными действиями карточки.",
+  "{key} is currently bound to {action}. Rebind {action} first so Select and Back always stay assigned.":
+    "Кнопка {key} сейчас назначена для «{action}». Сначала переназначьте «{action}», чтобы «Выбор» и «Назад» всегда оставались заданы.",
+  "{key} is reserved for {role} while browsing. Use a combination with {mods} or pick another button.":
+    "{key} зарезервирована для «{role}» при обзоре. Используйте комбинацию с {mods} или выберите другую кнопку.",
 };
 
 export default settingsRefinements;

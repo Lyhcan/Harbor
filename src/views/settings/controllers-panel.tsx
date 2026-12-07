@@ -2,10 +2,18 @@ import { useState } from "react";
 import { useSubTabs } from "./sub-tabs";
 import { fillStyle, SliderReset } from "@/components/slider";
 import { DEFAULT } from "@/lib/settings/defaults";
-import { Gamepad2 } from "./icons";
+import { Gamepad2, RotateCcw } from "./icons";
+import { HOTKEYS, digitGroup } from "@/lib/hotkeys";
 import { useSettings } from "@/lib/settings";
 import { useT } from "@/lib/i18n";
 import { useGamepads } from "@/lib/gamepad/store";
+import { formatPadButton, padCustomized } from "@/lib/gamepad/bindings";
+import { detectLayout, type Layout } from "@/lib/gamepad/layout";
+import {
+  countNavOverrides,
+  isSecondaryWestReservedByNav,
+  resolveNavBindings,
+} from "@/lib/gamepad/nav-bindings";
 import {
   type ControllerCardHoldAction,
   type ControllerCardSecondaryAction,
@@ -36,31 +44,18 @@ import {
   type FocusOutlineStyle,
 } from "@/lib/gamepad/focus-ring";
 import { ROW_DESC, Section, Segmented, ToggleRow } from "./shared";
-import { SettingGroup, SettingRow } from "./kit";
-import { ButtonGlyph, type GlyphKind } from "./controllers-panel/button-glyphs";
+import { ModalButton, SettingRow, SettingsModal } from "./kit";
+import { usePageActions } from "./page-actions";
 import { ControllerPreview } from "./controllers-panel/controller-preview";
+import { ControllerShortcutsSection } from "./controllers-panel/controller-shortcuts-section";
 import { CursorSection } from "./controllers-panel/cursor-section";
+import { NavButtonsSection } from "./controllers-panel/nav-buttons-section";
 
-type MapRow = { glyph: GlyphKind; action: string };
+type Tab = "setup" | "mapping" | "shortcuts";
 
-const BROWSE_MAP: MapRow[] = [
-  { glyph: "dpad", action: "Move focus" },
-  { glyph: "south", action: "Select" },
-  { glyph: "east", action: "Back" },
-  { glyph: "center", action: "Home" },
-];
-
-const PLAYER_MAP: MapRow[] = [
-  { glyph: "south", action: "Play or pause" },
-  { glyph: "west", action: "Subtitles" },
-  { glyph: "north", action: "Stats overlay" },
-  { glyph: "bumpers", action: "Previous or next episode" },
-  { glyph: "triggers", action: "Seek back or forward" },
-  { glyph: "dpadVertical", action: "Volume up or down" },
-  { glyph: "east", action: "Exit player" },
-];
-
-type Tab = "setup" | "mapping";
+const CONTROLLER_KEYBOARD_SIZE_MIN = 60;
+const CONTROLLER_KEYBOARD_SIZE_MAX = 140;
+const CONTROLLER_KEYBOARD_SIZE_STEP = 5;
 
 const STICK_ROLE_OPTIONS: ReadonlyArray<{ value: ControllerStickRole; label: string }> = [
   { value: "scroll", label: "Scroll" },
@@ -111,28 +106,105 @@ const CARD_SECONDARY_OPTIONS: ReadonlyArray<{
 
 export function ControllersPanel() {
   const [tab, setTab] = useState<Tab>("setup");
+  const [resetKind, setResetKind] = useState<"nav" | "shortcuts" | null>(null);
   const t = useT();
   const { settings, update } = useSettings();
   const gamepads = useGamepads();
   const enabled = settings.controllerSupportEnabled;
+  const layout: Layout = detectLayout(gamepads.map((p) => p.name)) ?? "xbox";
+  const pad = settings.gamepadHotkeys ?? {};
+  const nav = resolveNavBindings(settings.controllerNavBindings);
+  const navOverrideCount = countNavOverrides(settings.controllerNavBindings);
+  const customizedPadActions = HOTKEYS.filter(
+    (h) => !digitGroup(h.id) && padCustomized(pad, h.id),
+  ).length;
+  const padOverrideCount =
+    customizedPadActions > 0 ? customizedPadActions : Object.keys(pad).length > 0 ? 1 : 0;
+
+  usePageActions(
+    tab === "mapping" && navOverrideCount > 0
+      ? [
+          {
+            id: "controllers-reset-nav",
+            label: t("Reset navigation buttons"),
+            tone: "danger",
+            onSelect: () => setResetKind("nav"),
+            icon: <RotateCcw size={18} strokeWidth={2.2} />,
+          },
+        ]
+      : tab === "shortcuts" && padOverrideCount > 0
+        ? [
+            {
+              id: "controllers-reset-shortcuts",
+              label: t("Reset controller shortcuts ({n})", { n: padOverrideCount }),
+              tone: "danger",
+              onSelect: () => setResetKind("shortcuts"),
+              icon: <RotateCcw size={18} strokeWidth={2.2} />,
+            },
+          ]
+        : [],
+    (tab === "mapping" && navOverrideCount > 0) || (tab === "shortcuts" && padOverrideCount > 0)
+      ? "Resetting cannot be undone."
+      : undefined,
+  );
 
   useSubTabs(
     [
       { id: "setup", label: t("Setup") },
-      { id: "mapping", label: t("Buttons & sticks") },
+      { id: "mapping", label: t("Buttons & sticks"), count: navOverrideCount },
+      { id: "shortcuts", label: t("Controller shortcuts"), count: padOverrideCount },
     ],
     tab,
     (id) => setTab(id as Tab),
   );
 
+  const selectButtonLabel = formatPadButton(nav.select, layout);
+  const westButtonLabel = formatPadButton("west", layout);
+  const westReserved = isSecondaryWestReservedByNav(nav);
+
   return (
     <div key={tab} className="harbor-cascade flex flex-col gap-10">
+      <SettingsModal
+        open={resetKind !== null}
+        onClose={() => setResetKind(null)}
+        title={
+          resetKind === "nav"
+            ? t("Reset navigation buttons?")
+            : t("Reset controller shortcuts?")
+        }
+        sub={
+          resetKind === "nav"
+            ? t("Select, Back, Home, tabs, and Options return to their defaults.")
+            : t("Your {n} custom controller shortcuts will return to their defaults.", {
+                n: padOverrideCount,
+              })
+        }
+        actions={
+          <>
+            <ModalButton ghost onClick={() => setResetKind(null)}>
+              {t("Keep my buttons")}
+            </ModalButton>
+            <ModalButton
+              onClick={() => {
+                if (resetKind === "nav") update({ controllerNavBindings: {} });
+                else if (resetKind === "shortcuts") update({ gamepadHotkeys: {} });
+                setResetKind(null);
+              }}
+            >
+              {resetKind === "nav" ? t("Reset buttons") : t("Reset shortcuts")}
+            </ModalButton>
+          </>
+        }
+      >
+        <p className={ROW_DESC}>{t("Your keyboard shortcuts stay untouched.")}</p>
+      </SettingsModal>
+
       {tab === "setup" && (
         <>
           <Section
             title={t("Controller support")}
             subtitle={t(
-              "Use a game controller to browse Harbor and control playback. Works with Xbox, PlayStation, and most USB or Bluetooth gamepads.",
+              "Use a game controller to browse Harbor and control playback. Works with Xbox, PlayStation, Nintendo, and most USB or Bluetooth gamepads.",
             )}
           >
             <ToggleRow
@@ -159,6 +231,25 @@ export function ControllersPanel() {
 
           {enabled && <CursorSection />}
 
+          {enabled && (
+            <Section
+              title={t("On-screen keyboard")}
+              subtitle={t("Adjust the controller keyboard shown when activating text fields.")}
+            >
+              <SliderRow
+                label={t("On-screen keyboard size")}
+                sub={t("Scale of the controller on-screen keyboard on screen.")}
+                min={CONTROLLER_KEYBOARD_SIZE_MIN}
+                max={CONTROLLER_KEYBOARD_SIZE_MAX}
+                step={CONTROLLER_KEYBOARD_SIZE_STEP}
+                value={settings.controllerKeyboardSize}
+                display={`${settings.controllerKeyboardSize}%`}
+                resetTo={DEFAULT.controllerKeyboardSize}
+                onChange={(v) => update({ controllerKeyboardSize: v })}
+              />
+            </Section>
+          )}
+
           <FocusOutlineSection />
 
           <Section
@@ -179,10 +270,10 @@ export function ControllersPanel() {
                 </p>
               </div>
             ) : (
-              gamepads.map((pad) => (
+              gamepads.map((padInfo) => (
                 <SettingRow
-                  key={pad.id}
-                  label={pad.name}
+                  key={padInfo.id}
+                  label={padInfo.name}
                   icon={<Gamepad2 size={20} strokeWidth={1.9} />}
                 >
                   <span className="flex items-center gap-2 text-[15.5px] leading-[22px] text-ink-muted">
@@ -197,27 +288,7 @@ export function ControllersPanel() {
       )}
       {tab === "mapping" && (
         <>
-          <Section
-            title={t("Button map")}
-            subtitle={t(
-              "How the buttons map in each context. Xbox glyphs are listed first, PlayStation second. The layout is fixed and cannot be changed.",
-            )}
-          >
-            <MapGroup heading={t("Browsing")} rows={BROWSE_MAP} />
-            <MapGroup heading={t("In the player")} rows={PLAYER_MAP} />
-            <div className="flex items-start gap-2.5 rounded-[10px] bg-elevated px-4 py-3">
-              <Gamepad2
-                size={18}
-                strokeWidth={1.9}
-                className="mt-[3px] shrink-0 text-ink-subtle"
-              />
-              <p className={`max-w-[66ch] ${ROW_DESC}`}>
-                {t(
-                  "You can bind extra player actions (such as Generate / toggle AI subtitles and Regenerate AI subtitles) or button combinations under Hotkeys.",
-                )}
-              </p>
-            </div>
-          </Section>
+          <NavButtonsSection layout={layout} />
 
           <Section
             title={t("Card actions")}
@@ -229,7 +300,8 @@ export function ControllersPanel() {
               wide
               label={t("Continue Watching quick press")}
               desc={t(
-                "What a quick press on the primary button (A / Cross) does on a Continue Watching card.",
+                "What a quick press on Select ({button}) does on a Continue Watching card.",
+                { button: selectButtonLabel },
               )}
             >
               <Segmented
@@ -244,7 +316,8 @@ export function ControllersPanel() {
               wide
               label={t("Hold Select on cards")}
               desc={t(
-                "What holding the primary button (A / Cross) on any card does. Set to Off for instant press on every card.",
+                "What holding Select ({button}) on any card does. Set to Off for instant press on every card.",
+                { button: selectButtonLabel },
               )}
             >
               <Segmented
@@ -256,9 +329,17 @@ export function ControllersPanel() {
             <SettingRow
               wide
               label={t("Secondary button on cards")}
-              desc={t(
-                "What the secondary button (X / Square) does when a card is focused while browsing.",
-              )}
+              desc={
+                westReserved
+                  ? t(
+                      "{button} is currently assigned to Select or Back, so navigation takes priority over card secondary actions.",
+                      { button: westButtonLabel },
+                    )
+                  : t(
+                      "What the secondary button ({button}) does when a card is focused while browsing.",
+                      { button: westButtonLabel },
+                    )
+              }
             >
               <Segmented
                 value={sanitizeControllerCardSecondaryAction(
@@ -362,24 +443,8 @@ export function ControllersPanel() {
           </Section>
         </>
       )}
+      {tab === "shortcuts" && <ControllerShortcutsSection layout={layout} />}
     </div>
-  );
-}
-
-function MapGroup({ heading, rows }: { heading: string; rows: MapRow[] }) {
-  const t = useT();
-  return (
-    <SettingGroup label={heading}>
-      {rows.map((row) => (
-        <SettingRow key={row.glyph + row.action} label={t(row.action)}>
-          <span className="flex shrink-0 items-center gap-2.5 text-ink">
-            <ButtonGlyph kind={row.glyph} pad="xbox" />
-            <span className="h-5 w-px shrink-0 bg-edge-soft" />
-            <ButtonGlyph kind={row.glyph} pad="ps" />
-          </span>
-        </SettingRow>
-      ))}
-    </SettingGroup>
   );
 }
 

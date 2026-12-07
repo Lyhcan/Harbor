@@ -38,6 +38,7 @@ import {
   sanitizeControllerLookupPopupBackAction,
   sanitizeControllerLookupPopupQuickAction,
 } from "@/lib/gamepad/lookup-popup-config";
+import { sanitizeControllerNavBindings } from "@/lib/gamepad/nav-bindings";
 import {
   sanitizeControllerCursor,
   sanitizeControllerCursorHideMs,
@@ -137,6 +138,12 @@ function legacySeekStep(direction: "back" | "forward"): number | undefined {
   } catch {
     return undefined;
   }
+}
+
+function sanitizeControllerKeyboardSize(value: unknown): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) return DEFAULT.controllerKeyboardSize;
+  const bounded = Math.min(140, Math.max(60, Math.round(value / 5) * 5));
+  return bounded;
 }
 
 function sanitizeCustomColors(c: unknown): CustomColors | null {
@@ -570,6 +577,8 @@ export function parseStoredSettings(raw: string | null): {
           ? parsed.controllerTouchpadPointer
           : DEFAULT.controllerTouchpadPointer,
       controllerCursorHideMs: sanitizeControllerCursorHideMs(parsed.controllerCursorHideMs),
+      controllerKeyboardSize: sanitizeControllerKeyboardSize(parsed.controllerKeyboardSize),
+      controllerNavBindings: sanitizeControllerNavBindings(parsed.controllerNavBindings),
       controllerFocusOutlineThickness: sanitizeFocusOutlineThickness(
         parsed.controllerFocusOutlineThickness,
       ),

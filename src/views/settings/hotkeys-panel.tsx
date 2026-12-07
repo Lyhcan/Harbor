@@ -1,5 +1,5 @@
 import { useSubTabs } from "./sub-tabs";
-import { Gamepad2, Keyboard, RotateCcw, X } from "./icons";
+import { Keyboard, RotateCcw, X } from "./icons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   HOTKEYS,
@@ -10,6 +10,7 @@ import {
   digitModifier,
   effectiveBinding,
   eventToBinding,
+  findShiftStepConflict,
   formatHotkeyBinding,
   isModifierOnly,
   isTypingTarget,
@@ -37,23 +38,15 @@ import {
 } from "@/lib/seek-step";
 import { useSettings } from "@/lib/settings";
 import { useT } from "@/lib/i18n";
-import {
-  bindPad,
-  formatPadChord,
-  padAction,
-  padChordsFor,
-  padCustomized,
-  padModeOf,
-  resetPadFor,
-  unbindPad,
-} from "@/lib/gamepad/bindings";
-import { detectLayout, type Layout } from "@/lib/gamepad/layout";
-import { useGamepads } from "@/lib/gamepad/store";
-import { usePadCapture } from "@/lib/gamepad/use-pad-capture";
 import { Section, ToggleRow } from "./shared";
 import { ModalButton, ROW_DESC, SettingRow, SettingsModal } from "./kit";
-import { SSection } from "./ui";
+import { SButton, SSection } from "./ui";
 import { usePageActions } from "./page-actions";
+import {
+  ShortcutFilterBar,
+  matchesShortcutFilter,
+  type ShortcutScopeFilter,
+} from "./shortcut-filter-bar";
 
 type Tab = "keys" | "behaviour";
 
@@ -88,30 +81,37 @@ export function HotkeysPanel() {
     existing: HotkeyId;
     binding: string;
   } | null>(null);
-  const [resetOpen, setResetOpen] = useState(false);
-  const pad = settings.gamepadHotkeys ?? {};
-  const pads = useGamepads();
-  const layout: Layout = detectLayout(pads.map((p) => p.name)) ?? "xbox";
-  const [padCapturing, setPadCapturing] = useState<HotkeyId | null>(null);
-  const [padConflict, setPadConflict] = useState<{
+  const [shiftNotice, setShiftNotice] = useState<{
     target: HotkeyId;
-    existing: HotkeyId;
-    chord: string;
+    other: HotkeyId;
   } | null>(null);
+  const [resetOpen, setResetOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [scopeFilter, setScopeFilter] = useState<ShortcutScopeFilter>("All");
 
-  usePadCapture(padCapturing != null, (chord) => {
-    const target = padCapturing;
-    setPadCapturing(null);
-    if (!target) return;
-    const mode = padModeOf(HOTKEY_MAP[target].scope);
-    const existing = padAction(pad, mode, chord);
-    if (existing === target) return;
-    if (existing) {
-      setPadConflict({ target, existing, chord });
-      return;
+  const scopeCounts = useMemo(() => {
+    const counts: Record<ShortcutScopeFilter, number> = {
+      All: 0,
+      Global: 0,
+      Player: 0,
+      "Word lookup": 0,
+      Manga: 0,
+    };
+    for (const def of HOTKEYS) {
+      const binding = effectiveBinding(def.id, overrides);
+      const matches = matchesShortcutFilter({
+        def,
+        translatedTexts: [t(def.label), t(def.description), t(def.group ?? "Other")],
+        formattedBindings: binding ? [formatHotkeyBinding(def.id, binding)] : [],
+        query,
+        scope: "All",
+      });
+      if (!matches) continue;
+      counts.All++;
+      counts[def.shownIn ?? def.scope]++;
     }
-    update({ gamepadHotkeys: bindPad(pad, mode, chord, target) });
-  });
+    return counts;
+  }, [overrides, query, t]);
 
   const grouped = useMemo(() => {
     const scopes: Record<HotkeyScope, HotkeyDef[]> = {
@@ -120,18 +120,55 @@ export function HotkeysPanel() {
       "Word lookup": [],
       Manga: [],
     };
-    for (const def of HOTKEYS) scopes[def.shownIn ?? def.scope].push(def);
+    for (const def of HOTKEYS) {
+      const binding = effectiveBinding(def.id, overrides);
+      if (
+        !matchesShortcutFilter({
+          def,
+          translatedTexts: [t(def.label), t(def.description), t(def.group ?? "Other")],
+          formattedBindings: binding ? [formatHotkeyBinding(def.id, binding)] : [],
+          query,
+          scope: scopeFilter,
+        })
+      ) {
+        continue;
+      }
+      scopes[def.shownIn ?? def.scope].push(def);
+    }
     return scopes;
-  }, []);
+  }, [overrides, query, scopeFilter, t]);
+
+  const showWheelScaleRow = matchesShortcutFilter({
+    def: {
+      label: "Adjust interface scale with wheel",
+      description:
+        "Hold Ctrl or Cmd and scroll to resize Harbor's interface smoothly. This one cannot be changed.",
+      group: "Interface",
+      scope: "Global",
+    },
+    translatedTexts: [
+      t("Adjust interface scale with wheel"),
+      t("Hold Ctrl or Cmd and scroll to resize Harbor's interface smoothly. This one cannot be changed."),
+      t("Interface"),
+    ],
+    formattedBindings: ["Ctrl / ⌘ + Scroll"],
+    query,
+    scope: scopeFilter,
+  });
+
+  const totalMatches =
+    (Object.values(grouped) as HotkeyDef[][]).reduce((sum, list) => sum + list.length, 0) +
+    (showWheelScaleRow ? 1 : 0);
 
   const setBinding = (id: HotkeyId, binding: string | null) => {
     const next = { ...overrides };
     if (binding === null || binding === HOTKEY_MAP[id].defaultBinding) delete next[id];
     else next[id] = binding;
     update({ hotkeys: next });
+    return next;
   };
 
-  const resetAll = () => update({ hotkeys: {}, gamepadHotkeys: {} });
+  const resetAll = () => update({ hotkeys: {} });
 
   useEffect(() => {
     if (!capturing) return;
@@ -161,7 +198,9 @@ export function HotkeysPanel() {
         setConflict({ target: capturing, existing: dupe.id, binding });
         return;
       }
-      setBinding(capturing, binding);
+      const nextOverrides = setBinding(capturing, binding);
+      const stepConflict = findShiftStepConflict(capturing, binding, nextOverrides);
+      setShiftNotice(stepConflict ? { target: capturing, other: stepConflict } : null);
       setConflict(null);
       setCapturing(null);
     };
@@ -172,9 +211,7 @@ export function HotkeysPanel() {
     };
   }, [capturing, overrides]);
 
-  const overrideCount =
-    Object.keys(overrides).length +
-    HOTKEYS.filter((h) => !(h.id in overrides) && padCustomized(pad, h.id)).length;
+  const overrideCount = Object.keys(overrides).length;
 
   usePageActions(
     tab === "keys" && overrideCount > 0
@@ -223,135 +260,130 @@ export function HotkeysPanel() {
           </>
         }
       >
-        <p className={ROW_DESC}>{t("Playback and navigation preferences stay as they are.")}</p>
+        <p className={ROW_DESC}>
+          {t("Playback, navigation, and controller shortcuts stay as they are.")}
+        </p>
       </SettingsModal>
       {tab === "keys" && (
         <>
-          <p className={`max-w-[70ch] ${ROW_DESC}`}>
-            {t(
-              "Click any binding to rebind it. Press Esc while capturing to cancel. Shift counts, so K and Shift+K can do different things.",
-            )}{" "}
-            {t(
-              "Controller buttons go next to each key: press one, or hold LB, RB, LT or RT and press another for a combination. A shoulder or trigger used in a combination does its own job when you let go of it.",
-            )}
-          </p>
-          {(!settings.controllerSupportEnabled || pads.length === 0) && (
+          <div className="flex flex-col gap-4">
             <p className={`max-w-[70ch] ${ROW_DESC}`}>
               {t(
-                "To bind controller buttons, connect a controller and turn on controller support under Controllers.",
-              )}
+                "Click any binding to rebind it. Press Esc while capturing to cancel. Shift counts, so K and Shift+K can do different things.",
+              )}{" "}
+              {t("Controller buttons and shortcuts are configured separately under Controllers.")}
             </p>
-          )}
+            <ShortcutFilterBar
+              query={query}
+              onQueryChange={setQuery}
+              scope={scopeFilter}
+              onScopeChange={setScopeFilter}
+              placeholder={t("Search keyboard shortcuts or keys…")}
+              scopeCounts={scopeCounts}
+            />
+          </div>
 
-          {(Object.keys(grouped) as HotkeyScope[]).map((scope) => {
-            const defs = grouped[scope];
-            if (defs.length === 0) return null;
-            const subgroups = new Map<string, HotkeyDef[]>();
-            for (const d of defs) {
-              const g = d.group ?? "Other";
-              const arr = subgroups.get(g) ?? [];
-              arr.push(d);
-              subgroups.set(g, arr);
-            }
-            return (
-              <Section
-                key={scope}
-                title={t(scope)}
-                subtitle={
-                  scope === "Player"
-                    ? t("Inside the playback view.")
-                    : scope === "Word lookup"
-                      ? t(
-                          "While picking a word in the subtitles with the Pick a word in the subtitles shortcut. These keys take over only then, so they can reuse the player's.",
-                        )
-                      : scope === "Manga"
-                        ? t("In the manga reader.")
-                        : t("Anywhere in Harbor.")
-                }
+          {totalMatches === 0 ? (
+            <div className="flex flex-col items-center gap-3 rounded-[12px] border border-dashed border-edge-soft bg-surface/40 px-6 py-10 text-center">
+              <p className={ROW_DESC}>{t("No shortcuts match your filter.")}</p>
+              <SButton
+                onClick={() => {
+                  setQuery("");
+                  setScopeFilter("All");
+                }}
               >
-                {Array.from(subgroups.entries()).map(([groupName, items]) => (
-                  <SSection key={groupName} label={t(groupName)}>
-                    {items.map((def) => (
-                      <HotkeyRow
-                        key={def.id}
-                        def={def}
-                        binding={effectiveBinding(def.id, overrides)}
-                        isCustom={def.id in overrides || padCustomized(pad, def.id)}
-                        isCapturing={capturing === def.id}
-                        conflict={
-                          conflict?.target === def.id
-                            ? t("{key} is used for {action}. Press another key or cancel.", {
-                                key: formatHotkeyBinding(conflict.target, conflict.binding),
-                                action: t(HOTKEY_MAP[conflict.existing].label),
-                              })
-                            : undefined
-                        }
-                        onStartCapture={() => {
-                          setConflict(null);
-                          setCapturing(def.id);
-                        }}
-                        onClear={() => {
-                          setConflict(null);
-                          setBinding(def.id, "");
-                        }}
-                        onReset={() => {
-                          setBinding(def.id, null);
-                          update({ gamepadHotkeys: resetPadFor(pad, def.id) });
-                        }}
-                        onCancel={() => {
-                          setCapturing(null);
-                          setConflict(null);
-                        }}
-                        pad={{
-                          chords: padChordsFor(pad, def.id, padModeOf(def.scope)),
-                          layout,
-                          capturing: padCapturing === def.id,
-                          conflict:
-                            padConflict?.target === def.id
-                              ? t("{key} is used for {action}.", {
-                                  key: formatPadChord(padConflict.chord, layout),
-                                  action: t(HOTKEY_MAP[padConflict.existing].label),
+                {t("Clear filters")}
+              </SButton>
+            </div>
+          ) : (
+            (Object.keys(grouped) as HotkeyScope[]).map((scope) => {
+              const defs = grouped[scope];
+              const includeWheelRow = scope === "Global" && showWheelScaleRow;
+              if (defs.length === 0 && !includeWheelRow) return null;
+              const subgroups = new Map<string, HotkeyDef[]>();
+              for (const d of defs) {
+                const g = d.group ?? "Other";
+                const arr = subgroups.get(g) ?? [];
+                arr.push(d);
+                subgroups.set(g, arr);
+              }
+              if (includeWheelRow && !subgroups.has("Interface")) {
+                subgroups.set("Interface", []);
+              }
+              return (
+                <Section
+                  key={scope}
+                  title={t(scope)}
+                  subtitle={
+                    scope === "Player"
+                      ? t("Inside the playback view.")
+                      : scope === "Word lookup"
+                        ? t(
+                            "While picking a word in the subtitles with the Pick a word in the subtitles shortcut. These keys take over only then, so they can reuse the player's.",
+                          )
+                        : scope === "Manga"
+                          ? t("In the manga reader.")
+                          : t("Anywhere in Harbor.")
+                  }
+                >
+                  {Array.from(subgroups.entries()).map(([groupName, items]) => (
+                    <SSection key={groupName} label={t(groupName)}>
+                      {items.map((def) => (
+                        <HotkeyRow
+                          key={def.id}
+                          def={def}
+                          binding={effectiveBinding(def.id, overrides)}
+                          isCustom={def.id in overrides}
+                          isCapturing={capturing === def.id}
+                          conflict={
+                            conflict?.target === def.id
+                              ? t("{key} is used for {action}. Press another key or cancel.", {
+                                  key: formatHotkeyBinding(conflict.target, conflict.binding),
+                                  action: t(HOTKEY_MAP[conflict.existing].label),
                                 })
-                              : undefined,
-                          onCapture: () => {
-                            setPadConflict(null);
-                            setPadCapturing(def.id);
-                          },
-                          onCancel: () => {
-                            setPadCapturing(null);
-                            setPadConflict(null);
-                          },
-                          onRemove: (chord) =>
-                            update({ gamepadHotkeys: unbindPad(pad, padModeOf(def.scope), chord) }),
-                          onConfirmConflict: () => {
-                            if (!padConflict) return;
-                            update({
-                              gamepadHotkeys: bindPad(
-                                pad,
-                                padModeOf(def.scope),
-                                padConflict.chord,
-                                def.id,
-                              ),
-                            });
-                            setPadConflict(null);
-                          },
-                        }}
-                      />
-                    ))}
-                    {scope === "Global" && groupName === "Interface" && (
-                      <ReadOnlyHotkeyRow
-                        label={t("Adjust interface scale with wheel")}
-                        description={t(
-                          "Hold Ctrl or Cmd and scroll to resize Harbor's interface smoothly. This one cannot be changed.",
-                        )}
-                        binding="Ctrl / ⌘ + Scroll"
-                      />
-                    )}
-                  </SSection>
-                ))}
-              </Section>
-            );
-          })}
+                              : shiftNotice?.target === def.id
+                                ? t(
+                                    "Shift + key takes priority over the fine/big step of {action}.",
+                                    { action: t(HOTKEY_MAP[shiftNotice.other].label) },
+                                  )
+                                : undefined
+                          }
+                          onStartCapture={() => {
+                            setConflict(null);
+                            setShiftNotice(null);
+                            setCapturing(def.id);
+                          }}
+                          onClear={() => {
+                            setConflict(null);
+                            setShiftNotice(null);
+                            setBinding(def.id, "");
+                          }}
+                          onReset={() => {
+                            setConflict(null);
+                            setShiftNotice(null);
+                            setBinding(def.id, null);
+                          }}
+                          onCancel={() => {
+                            setCapturing(null);
+                            setConflict(null);
+                          }}
+                        />
+                      ))}
+                      {scope === "Global" && groupName === "Interface" && showWheelScaleRow && (
+                        <ReadOnlyHotkeyRow
+                          label={t("Adjust interface scale with wheel")}
+                          description={t(
+                            "Hold Ctrl or Cmd and scroll to resize Harbor's interface smoothly. This one cannot be changed.",
+                          )}
+                          binding="Ctrl / ⌘ + Scroll"
+                        />
+                      )}
+                    </SSection>
+                  ))}
+                </Section>
+              );
+            })
+          )}
         </>
       )}
       {tab === "behaviour" && (
@@ -652,83 +684,6 @@ function NumberField({
   );
 }
 
-type PadRowProps = {
-  chords: string[];
-  layout: Layout;
-  capturing: boolean;
-  conflict?: string;
-  onCapture: () => void;
-  onCancel: () => void;
-  onRemove: (chord: string) => void;
-  onConfirmConflict: () => void;
-};
-
-const PAD_CHIP =
-  "group flex h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[8px] border border-edge-soft bg-elevated pl-3 pr-1.5 text-[14px] font-semibold text-ink";
-
-// The controller buttons bound to one action, each removable, plus a button
-// that waits for the next controller press.
-function PadBindings({
-  chords,
-  layout,
-  capturing,
-  conflict,
-  onCapture,
-  onCancel,
-  onRemove,
-  onConfirmConflict,
-  label,
-}: PadRowProps & { label: string }) {
-  const t = useT();
-  return (
-    <div className="flex min-w-0 flex-wrap items-center justify-end gap-1.5">
-      {chords.map((chord) => (
-        <span key={chord} className={PAD_CHIP}>
-          <Gamepad2 size={15} strokeWidth={2.2} className="text-ink-subtle" />
-          {formatPadChord(chord, layout)}
-          <button
-            type="button"
-            onClick={() => onRemove(chord)}
-            aria-label={t("Remove {key} from {name}", {
-              key: formatPadChord(chord, layout),
-              name: label,
-            })}
-            className="flex h-7 w-7 items-center justify-center rounded-[6px] text-ink-subtle transition-colors hover:bg-raised hover:text-ink"
-          >
-            <X size={14} strokeWidth={2.4} />
-          </button>
-        </span>
-      ))}
-      {conflict && !capturing && (
-        <button type="button" onClick={onConfirmConflict} className={QUIET_ACTION}>
-          {t("Use it here")}
-        </button>
-      )}
-      {capturing ? (
-        <>
-          <button type="button" onClick={onCancel} className={QUIET_ACTION}>
-            {t("Cancel")}
-          </button>
-          <span className={BINDING_CAPTURING}>
-            <Gamepad2 size={18} strokeWidth={2.2} />
-            {t("Press a button…")}
-          </span>
-        </>
-      ) : (
-        <button
-          type="button"
-          onClick={onCapture}
-          aria-label={t("Add a controller button for {name}", { name: label })}
-          className={QUIET_ACTION}
-        >
-          <Gamepad2 size={17} strokeWidth={2.2} />
-          {chords.length ? "+" : t("Controller")}
-        </button>
-      )}
-    </div>
-  );
-}
-
 function ReadOnlyHotkeyRow({
   label,
   description,
@@ -755,7 +710,6 @@ function HotkeyRow({
   onClear,
   onReset,
   onCancel,
-  pad,
 }: {
   def: HotkeyDef;
   binding: string;
@@ -766,7 +720,6 @@ function HotkeyRow({
   onClear: () => void;
   onReset: () => void;
   onCancel: () => void;
-  pad: PadRowProps;
 }) {
   const t = useT();
   const pillRef = useRef<HTMLButtonElement>(null);
@@ -784,9 +737,8 @@ function HotkeyRow({
         </span>
       }
       desc={t(def.description)}
-      warn={conflict ?? pad.conflict}
+      warn={conflict}
     >
-      <PadBindings {...pad} label={t(def.label)} />
       {isCapturing && (
         <button type="button" onClick={onCancel} className={QUIET_ACTION}>
           {t("Cancel")}

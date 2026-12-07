@@ -1009,6 +1009,95 @@ const settingsRefinements: Record<string, string> = {
   "Focus player controls": "Oynatıcı denetimlerine odaklan",
   "Focus the player control bar to navigate its buttons with the D-pad or arrow keys. Press again or press Back to return to playback shortcuts.":
     "Düğmeler arasında D-pad veya ok tuşlarıyla gezinmek için oynatıcı denetim çubuğuna odaklanır. Oynatma kısayollarına dönmek için tekrar basın veya Geri'ye basın.",
+  "Activate the focused item or open the on-screen keyboard on text fields. Cannot be left empty.":
+    "Odaklanılan öğeyi etkinleştirir veya metin alanlarında ekran klavyesini açar. Boş bırakılamaz.",
+  "Adjust the controller keyboard shown when activating text fields.":
+    "Metin alanları etkinleştirildiğinde gösterilen kumanda klavyesini ayarlayın.",
+  "Always assigned to the D-pad so focus navigation can never be locked out.":
+    "Odak gezinmesinin asla kilitlenmemesi için her zaman D-pad'e atanır.",
+  Bind: "Ata",
+  "Bind controller buttons and combinations independently of your keyboard shortcuts. Clearing a keyboard key never disables your controller.":
+    "Kumanda düğmelerini ve kombinasyonlarını klavye kısayollarınızdan bağımsız olarak atayın. Bir klavye tuşunu temizlemek kumandanızı devre dışı bırakmaz.",
+  "Change the controller button for {name}": "{name} için kumanda düğmesini değiştir",
+  "Change the shortcut for {name}": "{name} için kısayolu değiştir",
+  "Clear the controller button for {name}": "{name} için kumanda düğmesini temizle",
+  "Close menus and overlays, or return to the navigation bar. Cannot be left empty.":
+    "Menüleri ve katmanları kapatır veya gezinme çubuğuna döner. Boş bırakılamaz.",
+  "Context menu / Options": "Bağlam menüsü / Seçenekler",
+  "Controller buttons and shortcuts are configured separately under Controllers.":
+    "Kumanda düğmeleri ve kısayolları Kumandalar altında ayrı olarak yapılandırılır.",
+  "Controller shortcuts": "Kumanda kısayolları",
+  "DualShock 4 connected": "DualShock 4 bağlandı",
+  "Every keyboard shortcut Harbor responds to. Click a binding to rebind it.":
+    "Harbor'ın yanıt verdiği tüm klavye kısayolları. Değiştirmek için bir atamaya tıklayın.",
+  "Filter by scope": "Kapsama göre filtrele",
+  Fixed: "Sabit",
+  "Hold Ctrl or Cmd and scroll to resize Harbor's interface smoothly. This one cannot be changed.":
+    "Harbor arayüzünü yumuşakça yeniden boyutlandırmak için Ctrl veya Cmd tuşuna basılı tutup kaydırın. Bu kısayol değiştirilemez.",
+  "Home / Top": "Ana Sayfa / En Üst",
+  "In the manga reader.": "Manga okuyucuda.",
+  "Jump back to Home while browsing. Guide stays available as a secondary shortcut.":
+    "Gezinirken Ana Sayfaya geri döner. Guide ikincil kısayol olarak kullanılabilir kalır.",
+  "Keep my buttons": "Düğmelerimi koru",
+  "Navigation buttons": "Gezinme düğmeleri",
+  "Next tab": "Sonraki sekme",
+  "Nintendo controller connected": "Nintendo kumandası bağlandı",
+  "No shortcuts match your filter.": "Filtrenizle eşleşen kısayol yok.",
+  "On-screen keyboard size": "Ekran klavyesi boyutu",
+  "Open context options for the focused item while browsing.":
+    "Gezinirken odaklanılan öğe için bağlam seçeneklerini açar.",
+  "Playback, navigation, and controller shortcuts stay as they are.":
+    "Oynatma, gezinme ve kumanda kısayolları olduğu gibi kalır.",
+  "Press a controller button, or hold {mods} and press another for a combination. A shoulder or trigger used in a combination does its own job when you let go of it. Press Esc to cancel.":
+    "Bir kumanda düğmesine basın veya bir kombinasyon için {mods} tuşuna basılı tutup başka bir düğmeye basın. Kombinasyonda kullanılan bir omuz veya tetik düğmesi bırakıldığında kendi işlevini de yerine getirir. İptal için Esc'ye basın.",
+  "Previous tab": "Önceki sekme",
+  "Remap the base buttons used to navigate Harbor. The D-pad always moves focus, and Select and Back can never be left unbound (rebinding one to the other swaps them automatically).":
+    "Harbor'da gezinmek için kullanılan temel düğmeleri yeniden atayın. D-pad her zaman odağı taşır; Seç ve Geri asla boş bırakılamaz (birini diğerine atamak ikisini otomatik olarak yer değiştirir).",
+  "Reset buttons": "Düğmeleri sıfırla",
+  "Reset controller shortcuts ({n})": "Kumanda kısayollarını sıfırla ({n})",
+  "Reset controller shortcuts?": "Kumanda kısayolları sıfırlansın mı?",
+  "Reset navigation buttons": "Gezinme düğmelerini sıfırla",
+  "Reset navigation buttons?": "Gezinme düğmeleri sıfırlansın mı?",
+  "Scale of the controller on-screen keyboard on screen.":
+    "Ekrandaki kumanda klavyesinin ölçeği.",
+  "Search controller shortcuts or buttons…": "Kumanda kısayolları veya düğmeleri ara…",
+  "Search keyboard shortcuts or keys…": "Klavye kısayolları veya tuşları ara…",
+  "Select, Back, Home, tabs, and Options return to their defaults.":
+    "Seç, Geri, Ana Sayfa, sekmeler ve Seçenekler varsayılana döner.",
+  "Shift + key takes priority over the fine/big step of {action}.":
+    "Shift + tuş, {action} eyleminin ince/büyük adımından önceliklidir.",
+  "Swapped buttons with {action} so both actions stay bound.":
+    "Her iki eylemin de atanmış kalması için düğmeler {action} ile değiştirildi.",
+  "Switch to the next tab or page section where supported.":
+    "Desteklendiği yerlerde sonraki sekmeye veya sayfa bölümüne geçer.",
+  "Switch to the previous tab or page section where supported.":
+    "Desteklendiği yerlerde önceki sekmeye veya sayfa bölümüne geçer.",
+  "The D-pad is reserved for moving focus and cannot be reassigned.":
+    "D-pad odağı taşımak için ayrılmıştır ve yeniden atanamaz.",
+  "To bind controller buttons, connect a controller and turn on controller support under Setup.":
+    "Kumanda düğmelerini atamak için bir kumanda bağlayın ve Kurulum altında kumanda desteğini açın.",
+  Unbound: "Atanmamış",
+  "Use a game controller to browse Harbor and control playback. Tune sticks, remap navigation buttons, and bind controller shortcuts.":
+    "Harbor'da gezinmek ve oynatmayı kontrol etmek için oyun kumandası kullanın. Çubukları ayarlayın, gezinme düğmelerini yeniden atayın ve kumanda kısayolları belirleyin.",
+  "Use a game controller to browse Harbor and control playback. Works with Xbox, PlayStation, Nintendo, and most USB or Bluetooth gamepads.":
+    "Harbor'da gezinmek ve oynatmayı kontrol etmek için oyun kumandası kullanın. Xbox, PlayStation, Nintendo ve çoğu USB veya Bluetooth kumandayla çalışır.",
+  "What a quick press on Select ({button}) does on a Continue Watching card.":
+    "İzlemeye Devam Et kartında Seç ({button}) düğmesine hızlı basmanın ne yapacağı.",
+  "What holding Select ({button}) on any card does. Set to Off for instant press on every card.":
+    "Herhangi bir kartta Seç ({button}) düğmesini basılı tutmanın ne yapacağı. Tüm kartlarda anında tepki için Kapalı yapın.",
+  "What the secondary button ({button}) does when a card is focused while browsing.":
+    "Gezinirken bir karta odaklanıldığında ikincil düğmenin ({button}) ne yapacağı.",
+  "While picking a word in the subtitles with the Pick a word in the subtitles shortcut. These buttons take over only then, so they can reuse the player's.":
+    "Altyazılarda kelime seç kısayoluyla altyazıdan kelime seçerken. Bu düğmeler yalnızca o zaman devreye girer, bu nedenle oynatıcının düğmelerini yeniden kullanabilirler.",
+  "Your keyboard shortcuts stay untouched.": "Klavye kısayollarınız değişmeden kalır.",
+  "Your {n} custom controller shortcuts will return to their defaults.":
+    "{n} özel kumanda kısayolunuz varsayılan değerlerine dönecek.",
+  "{button} is currently assigned to Select or Back, so navigation takes priority over card secondary actions.":
+    "{button} şu anda Seç veya Geri olarak atanmış olduğundan gezinme kartın ikincil eylemlerinden önceliklidir.",
+  "{key} is currently bound to {action}. Rebind {action} first so Select and Back always stay assigned.":
+    "{key} şu anda {action} için atanmış. Seç ve Geri'nin her zaman atanmış kalması için önce {action} atamasını değiştirin.",
+  "{key} is reserved for {role} while browsing. Use a combination with {mods} or pick another button.":
+    "{key} gezinirken {role} için ayrılmıştır. {mods} ile bir kombinasyon kullanın veya başka bir düğme seçin.",
 };
 
 export default settingsRefinements;

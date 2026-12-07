@@ -1005,6 +1005,95 @@ const settingsRefinements: Record<string, string> = {
   "Focus player controls": "Fokus ke kontrol pemutar",
   "Focus the player control bar to navigate its buttons with the D-pad or arrow keys. Press again or press Back to return to playback shortcuts.":
     "Memfokuskan bilah kontrol pemutar untuk menavigasi tombolnya dengan D-pad atau tombol panah. Tekan lagi atau tekan Kembali untuk kembali ke pintasan pemutaran.",
+  "Activate the focused item or open the on-screen keyboard on text fields. Cannot be left empty.":
+    "Mengaktifkan item yang difokuskan atau membuka keyboard di layar pada kolom teks. Tidak boleh dikosongkan.",
+  "Adjust the controller keyboard shown when activating text fields.":
+    "Sesuaikan keyboard kontroler yang ditampilkan saat mengaktifkan kolom teks.",
+  "Always assigned to the D-pad so focus navigation can never be locked out.":
+    "Selalu ditetapkan ke D-pad agar navigasi fokus tidak pernah terkunci.",
+  Bind: "Tetapkan",
+  "Bind controller buttons and combinations independently of your keyboard shortcuts. Clearing a keyboard key never disables your controller.":
+    "Tetapkan tombol dan kombinasi kontroler secara terpisah dari pintasan keyboard. Menghapus tombol keyboard tidak akan menonaktifkan kontroler.",
+  "Change the controller button for {name}": "Ubah tombol kontroler untuk {name}",
+  "Change the shortcut for {name}": "Ubah pintasan untuk {name}",
+  "Clear the controller button for {name}": "Hapus tombol kontroler untuk {name}",
+  "Close menus and overlays, or return to the navigation bar. Cannot be left empty.":
+    "Menutup menu dan overlay, atau kembali ke bilah navigasi. Tidak boleh dikosongkan.",
+  "Context menu / Options": "Menu konteks / Opsi",
+  "Controller buttons and shortcuts are configured separately under Controllers.":
+    "Tombol dan pintasan kontroler dikonfigurasi terpisah di Kontroler.",
+  "Controller shortcuts": "Pintasan kontroler",
+  "DualShock 4 connected": "DualShock 4 terhubung",
+  "Every keyboard shortcut Harbor responds to. Click a binding to rebind it.":
+    "Semua pintasan keyboard yang direspons Harbor. Klik pintasan untuk mengubahnya.",
+  "Filter by scope": "Filter berdasarkan cakupan",
+  Fixed: "Tetap",
+  "Hold Ctrl or Cmd and scroll to resize Harbor's interface smoothly. This one cannot be changed.":
+    "Tahan Ctrl atau Cmd lalu gulir untuk mengubah ukuran antarmuka Harbor dengan mulus. Pintasan ini tidak dapat diubah.",
+  "Home / Top": "Beranda / Atas",
+  "In the manga reader.": "Di pembaca manga.",
+  "Jump back to Home while browsing. Guide stays available as a secondary shortcut.":
+    "Kembali ke Beranda saat menelusuri. Guide tetap tersedia sebagai pintasan sekunder.",
+  "Keep my buttons": "Pertahankan tombol saya",
+  "Navigation buttons": "Tombol navigasi",
+  "Next tab": "Tab berikutnya",
+  "Nintendo controller connected": "Kontroler Nintendo terhubung",
+  "No shortcuts match your filter.": "Tidak ada pintasan yang cocok dengan filter Anda.",
+  "On-screen keyboard size": "Ukuran keyboard di layar",
+  "Open context options for the focused item while browsing.":
+    "Membuka opsi konteks untuk item yang difokuskan saat menelusuri.",
+  "Playback, navigation, and controller shortcuts stay as they are.":
+    "Pemutaran, navigasi, dan pintasan kontroler tetap dipertahankan.",
+  "Press a controller button, or hold {mods} and press another for a combination. A shoulder or trigger used in a combination does its own job when you let go of it. Press Esc to cancel.":
+    "Tekan tombol kontroler, atau tahan {mods} lalu tekan tombol lain untuk kombinasi. Tombol bahu atau pemicu yang dipakai dalam kombinasi tetap menjalankan fungsinya saat dilepas. Tekan Esc untuk batal.",
+  "Previous tab": "Tab sebelumnya",
+  "Remap the base buttons used to navigate Harbor. The D-pad always moves focus, and Select and Back can never be left unbound (rebinding one to the other swaps them automatically).":
+    "Petakan ulang tombol dasar untuk menavigasi Harbor. D-pad selalu memindahkan fokus, dan Pilih serta Kembali tidak boleh kosong (menetapkan salah satunya ke yang lain akan menukarnya otomatis).",
+  "Reset buttons": "Atur ulang tombol",
+  "Reset controller shortcuts ({n})": "Atur ulang pintasan kontroler ({n})",
+  "Reset controller shortcuts?": "Atur ulang pintasan kontroler?",
+  "Reset navigation buttons": "Atur ulang tombol navigasi",
+  "Reset navigation buttons?": "Atur ulang tombol navigasi?",
+  "Scale of the controller on-screen keyboard on screen.":
+    "Skala keyboard di layar kontroler pada tampilan.",
+  "Search controller shortcuts or buttons…": "Cari pintasan atau tombol kontroler…",
+  "Search keyboard shortcuts or keys…": "Cari pintasan keyboard atau tombol…",
+  "Select, Back, Home, tabs, and Options return to their defaults.":
+    "Pilih, Kembali, Beranda, tab, dan Opsi kembali ke pengaturan awal.",
+  "Shift + key takes priority over the fine/big step of {action}.":
+    "Shift + tombol diprioritaskan daripada langkah halus/besar milik {action}.",
+  "Swapped buttons with {action} so both actions stay bound.":
+    "Tombol ditukar dengan {action} agar kedua tindakan tetap terpasang.",
+  "Switch to the next tab or page section where supported.":
+    "Beralih ke tab atau bagian halaman berikutnya jika didukung.",
+  "Switch to the previous tab or page section where supported.":
+    "Beralih ke tab atau bagian halaman sebelumnya jika didukung.",
+  "The D-pad is reserved for moving focus and cannot be reassigned.":
+    "D-pad dicadangkan untuk memindahkan fokus dan tidak dapat ditetapkan ulang.",
+  "To bind controller buttons, connect a controller and turn on controller support under Setup.":
+    "Untuk menetapkan tombol kontroler, hubungkan kontroler dan aktifkan dukungan kontroler di Pengaturan.",
+  Unbound: "Belum ditetapkan",
+  "Use a game controller to browse Harbor and control playback. Tune sticks, remap navigation buttons, and bind controller shortcuts.":
+    "Gunakan kontroler game untuk menelusuri Harbor dan mengontrol pemutaran. Atur stik, petakan ulang tombol navigasi, dan tetapkan pintasan kontroler.",
+  "Use a game controller to browse Harbor and control playback. Works with Xbox, PlayStation, Nintendo, and most USB or Bluetooth gamepads.":
+    "Gunakan kontroler game untuk menelusuri Harbor dan mengontrol pemutaran. Mendukung Xbox, PlayStation, Nintendo, dan sebagian besar gamepad USB atau Bluetooth.",
+  "What a quick press on Select ({button}) does on a Continue Watching card.":
+    "Fungsi tekan cepat tombol Pilih ({button}) pada kartu Lanjutkan Menonton.",
+  "What holding Select ({button}) on any card does. Set to Off for instant press on every card.":
+    "Fungsi menahan tombol Pilih ({button}) pada kartu mana pun. Atur ke Mati untuk tekan instan di setiap kartu.",
+  "What the secondary button ({button}) does when a card is focused while browsing.":
+    "Fungsi tombol sekunder ({button}) saat kartu difokuskan ketika menelusuri.",
+  "While picking a word in the subtitles with the Pick a word in the subtitles shortcut. These buttons take over only then, so they can reuse the player's.":
+    "Saat memilih kata di takarir menggunakan pintasan Pilih kata di takarir. Tombol ini hanya mengambil alih saat itu, sehingga dapat memakai ulang tombol pemutar.",
+  "Your keyboard shortcuts stay untouched.": "Pintasan keyboard Anda tidak akan diubah.",
+  "Your {n} custom controller shortcuts will return to their defaults.":
+    "{n} pintasan kontroler kustom Anda akan kembali ke pengaturan awal.",
+  "{button} is currently assigned to Select or Back, so navigation takes priority over card secondary actions.":
+    "{button} saat ini ditetapkan ke Pilih atau Kembali, sehingga navigasi diprioritaskan di atas aksi sekunder kartu.",
+  "{key} is currently bound to {action}. Rebind {action} first so Select and Back always stay assigned.":
+    "{key} saat ini ditetapkan ke {action}. Ubah {action} terlebih dahulu agar Pilih dan Kembali selalu tetap ditetapkan.",
+  "{key} is reserved for {role} while browsing. Use a combination with {mods} or pick another button.":
+    "{key} dicadangkan untuk {role} saat menelusuri. Gunakan kombinasi dengan {mods} atau pilih tombol lain.",
 };
 
 export default settingsRefinements;

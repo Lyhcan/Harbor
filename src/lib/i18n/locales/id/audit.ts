@@ -220,8 +220,6 @@ const audit: Record<string, string> = {
     "Nama class dan atribut data yang tidak akan berubah antarrilis. Dapat ditargetkan dengan aman melalui CSS Anda.",
   "Classic. Was Harbor's original pair.": "Klasik. Ini adalah pasangan awal Harbor.",
   "Clean transparent": "Transparan minimalis",
-  "Click any binding to rebind it. Press Esc while capturing to cancel. Letters ignore Shift (so K and Shift+K trigger the same action).":
-    "Klik pemetaan tombol mana pun untuk menetapkannya ulang. Tekan Esc saat merekam untuk membatalkan. Huruf mengabaikan Shift (jadi K dan Shift+K memicu tindakan yang sama).",
   "Click any single slot to pick one file, select many PNGs at once, or drop a whole .zip of them. Named files land in their slots automatically, the rest you can place by hand.":
     "Klik slot mana pun untuk memilih satu file, memilih banyak PNG sekaligus, atau meletakkan satu file .zip yang berisi semuanya. File dengan nama yang sesuai akan otomatis masuk ke slotnya, sedangkan sisanya dapat Anda tempatkan secara manual.",
   "Close the cast menu and reopen it to rescan the network.":

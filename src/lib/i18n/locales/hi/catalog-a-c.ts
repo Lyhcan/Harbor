@@ -1578,8 +1578,6 @@ const catalogAC: Record<string, string> = {
   "Click Activate in the email": "ईमेल में 'सक्रिय करें' पर क्लिक करें",
   "Click a line": "किसी पंक्ति पर क्लिक करें",
   "Click another": "किसी और पर क्लिक करें",
-  "Click any binding to rebind it. Press Esc while capturing to cancel. Letters ignore Shift (so K and Shift+K trigger the same action).":
-    "किसी भी बाइंडिंग को दोबारा सेट करने के लिए उस पर क्लिक करें। कैप्चर करते समय रद्द करने के लिए Esc दबाएँ। अक्षरों पर Shift का असर नहीं होता (इसलिए K और Shift+K एक ही क्रिया चलाते हैं)।",
   "Click any control in the live preview to move, hide, or reorder it.":
     "किसी कंट्रोल को खिसकाने, छिपाने या उसका क्रम बदलने के लिए लाइव प्रीव्यू में उस पर क्लिक करें।",
   "Click any control to edit it.": "किसी भी कंट्रोल को संपादित करने के लिए उस पर क्लिक करें।",

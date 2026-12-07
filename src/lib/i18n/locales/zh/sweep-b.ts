@@ -397,8 +397,6 @@ const sweepB: Record<string, string> = {
   "Click a line": "点击一条线",
   "Click Activate in the email": "点击邮件中的“激活”按钮",
   "Click another": "点击另一条",
-  "Click any binding to rebind it. Press Esc while capturing to cancel. Letters ignore Shift (so K and Shift+K trigger the same action).":
-    "点击任意按键绑定即可重新设置。捕获按键时按 Esc 可取消。字母键不区分 Shift（因此 K 和 Shift+K 会触发相同操作）。",
   "Click any control in the live preview to move, hide, or reorder it.":
     "点击实时预览中的任意控件，即可移动、隐藏或调整其顺序。",
   "Click any control to edit it.": "点击任意控件进行编辑。",

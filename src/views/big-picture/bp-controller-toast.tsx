@@ -1,16 +1,19 @@
 import { useEffect, useRef, useState } from "react";
+import { useGamepads } from "@/lib/gamepad/store";
 import { useBpT } from "./bp-i18n";
 
-type Kind = "dualsense" | "xbox" | "generic";
+export type ToastControllerKind = "dualsense" | "dualshock4" | "xbox" | "nintendo" | "generic";
 
-// Read off gamepad.id, which carries the vendor and product for a web pad and the
-// device name for a native gilrs one. Xbox is tested first because a wireless Xbox
-// pad also reads as a "wireless controller".
-function classify(name: string): Kind {
+const DEDUP_WINDOW_MS = 1500;
+
+// Read off gamepad.id or native gilrs device name. Xbox is tested before
+// generic wireless matching; DualSense is separated from DualShock 4.
+export function classifyControllerToastKind(name: string): ToastControllerKind {
   const n = name.toLowerCase();
   if (/xbox|xinput|045e|microsoft/.test(n)) return "xbox";
-  if (/dualsense|dualshock|playstation|sony|054c|0ce6|09cc|05c4|ps5|ps4/.test(n))
-    return "dualsense";
+  if (/nintendo|pro controller|joy-con|joycon|switch|057e/.test(n)) return "nintendo";
+  if (/dualsense|0ce6|0df2|\bps5\b/.test(n)) return "dualsense";
+  if (/dualshock|09cc|05c4|\bps4\b|playstation|\bsony\b|054c/.test(n)) return "dualshock4";
   return "generic";
 }
 
@@ -19,7 +22,7 @@ function classify(name: string): Kind {
 const BODY =
   "M64 15 C 41 15 35 17 29 23 C 21 31 9 52 8 66 C 6 79 16 84 27 80 C 37 77 45 67 55 65 C 61 64 68 64 74 65 C 84 67 92 77 102 80 C 113 84 123 79 121 66 C 120 52 108 31 100 23 C 94 17 88 15 64 15 Z";
 
-function BpControllerArt({ kind }: { kind: Kind }) {
+function BpControllerArt({ kind }: { kind: ToastControllerKind }) {
   const stick = (cx: number, cy: number) => (
     <circle cx={cx} cy={cy} r="8" fill="var(--bp-void)" stroke="var(--bp-edge-2)" strokeWidth="2" />
   );
@@ -36,7 +39,7 @@ function BpControllerArt({ kind }: { kind: Kind }) {
     >
       <path d={BODY} fill="var(--bp-panel-2)" stroke="var(--bp-edge-2)" strokeWidth="2.5" />
 
-      {kind === "xbox" ? (
+      {kind === "xbox" || kind === "nintendo" ? (
         <>
           {stick(43, 40)}
           {stick(78, 60)}
@@ -51,7 +54,7 @@ function BpControllerArt({ kind }: { kind: Kind }) {
           {/* Guide, the one saturated mark */}
           <circle cx="64" cy="34" r="6" fill="var(--bp-live)" />
         </>
-      ) : kind === "dualsense" ? (
+      ) : kind === "dualsense" || kind === "dualshock4" ? (
         <>
           {/* Touchpad with the light-bar accent */}
           <rect
@@ -91,29 +94,54 @@ function BpControllerArt({ kind }: { kind: Kind }) {
   );
 }
 
-function label(kind: Kind, t: (s: string) => string): string {
+function label(kind: ToastControllerKind, t: (s: string) => string): string {
   if (kind === "xbox") return t("Xbox controller connected");
   if (kind === "dualsense") return t("DualSense connected");
+  if (kind === "dualshock4") return t("DualShock 4 connected");
+  if (kind === "nintendo") return t("Nintendo controller connected");
   return t("Controller connected");
 }
 
 // A pad connecting is a moment, not a state, so this slides a card up from the
-// floor, holds it, and drops it. It listens to the browser's own connect event
-// rather than the app's gamepad store, so it fires even when controller-as-input
-// is switched off in settings, and reads DualSense and Xbox alike off gamepad.id.
+// floor, holds it, and drops it. It listens to both native gilrs/HID pads via
+// the gamepad store AND the browser's gamepadconnected event (deduplicating
+// within a short window) so native controllers announce immediately on connect
+// and web-only pads announce even if controller-as-input is switched off.
 export function BpControllerToast() {
   const t = useBpT();
   const seqRef = useRef(0);
-  const [pad, setPad] = useState<{ kind: Kind; key: number } | null>(null);
+  const storePads = useGamepads();
+  const seenIdsRef = useRef<Set<number> | null>(null);
+  const lastAnnouncedRef = useRef<{ kind: ToastControllerKind; at: number } | null>(null);
+  const [pad, setPad] = useState<{ kind: ToastControllerKind; key: number } | null>(null);
   const [shown, setShown] = useState(false);
 
-  // Chromium withholds gamepadconnected until the pad sends its first input, a
-  // privacy gate no path here can skip, so a freshly plugged pad announces on its
-  // first press rather than the instant it is seated.
+  const announce = (name: string) => {
+    const kind = classifyControllerToastKind(name);
+    const now = Date.now();
+    const prev = lastAnnouncedRef.current;
+    if (prev && prev.kind === kind && now - prev.at < DEDUP_WINDOW_MS) {
+      return;
+    }
+    lastAnnouncedRef.current = { kind, at: now };
+    seqRef.current += 1;
+    setPad({ kind, key: seqRef.current });
+  };
+
+  useEffect(() => {
+    const ids = new Set(storePads.map((p) => p.id));
+    if (seenIdsRef.current === null) {
+      seenIdsRef.current = ids;
+      return;
+    }
+    const fresh = storePads.find((p) => !seenIdsRef.current?.has(p.id));
+    seenIdsRef.current = ids;
+    if (fresh) announce(fresh.name);
+  }, [storePads]);
+
   useEffect(() => {
     const onConnect = (e: GamepadEvent) => {
-      seqRef.current += 1;
-      setPad({ kind: classify(e.gamepad.id), key: seqRef.current });
+      announce(e.gamepad.id);
     };
     window.addEventListener("gamepadconnected", onConnect);
     return () => window.removeEventListener("gamepadconnected", onConnect);

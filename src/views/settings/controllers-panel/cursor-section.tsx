@@ -269,7 +269,7 @@ export function CursorSection() {
                   value={hideMs}
                   onChange={(e) => update({ controllerCursorHideMs: parseInt(e.target.value, 10) })}
                   className="harbor-slider min-w-0 flex-1"
-                  style={fillStyle(hideMs, IDLE_MS_MIN, IDLE_MS_MAX, 2)}
+                  style={fillStyle(hideMs, IDLE_MS_MIN, IDLE_MS_MAX, IDLE_MS_STEP)}
                 />
                 <span className="w-[64px] shrink-0 text-end text-[15.5px] font-medium tabular-nums text-ink">
                   {t("{n} s", { n: hideSec })}

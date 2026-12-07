@@ -3,6 +3,7 @@ import {
   PLAYER_SCOPE_PRIORITY,
   type PlayerInputScopeKind,
 } from "@/lib/player/input-scope";
+import { DEFAULT_NAV_BINDINGS, type ResolvedNavBindings } from "./nav-bindings";
 import type { GpButton } from "./protocol";
 
 export type PlayerPadContext = {
@@ -76,8 +77,9 @@ export function resolvePlayerPadModalRouting(params: {
   plain: boolean;
   isDefault: boolean;
   context: PlayerPadContext;
+  navBindings?: ResolvedNavBindings;
 }): PlayerPadRoutingDecision {
-  const { button, plain, isDefault, context } = params;
+  const { button, plain, isDefault, context, navBindings = DEFAULT_NAV_BINDINGS } = params;
   const topScope = context.topScope ?? "player-idle";
 
   if (topScope === "controller-keyboard") {
@@ -90,8 +92,8 @@ export function resolvePlayerPadModalRouting(params: {
     if (plain) {
       const dir = DPAD_DIRS[button];
       if (dir) return { kind: "bp-dialog-arrow", dir };
-      if (button === "south") return { kind: "bp-dialog-select" };
-      if (button === "east") return { kind: "bp-dialog-back" };
+      if (button === navBindings.select) return { kind: "bp-dialog-select" };
+      if (button === navBindings.back) return { kind: "bp-dialog-back" };
     }
     return { kind: "block" };
   }
@@ -110,8 +112,8 @@ export function resolvePlayerPadModalRouting(params: {
     if (plain && isDefault) {
       const dir = DPAD_DIRS[button];
       if (dir) return { kind: "bp-dialog-arrow", dir };
-      if (button === "south") return { kind: "bp-dialog-select" };
-      if (button === "east") return { kind: "bp-dialog-back" };
+      if (button === navBindings.select) return { kind: "bp-dialog-select" };
+      if (button === navBindings.back) return { kind: "bp-dialog-back" };
     }
   }
   if (topScope === "player-chrome") {

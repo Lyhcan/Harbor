@@ -990,6 +990,95 @@ const settingsRefinements: Record<string, string> = {
   "Focus player controls": "플레이어 컨트롤로 포커스 이동",
   "Focus the player control bar to navigate its buttons with the D-pad or arrow keys. Press again or press Back to return to playback shortcuts.":
     "플레이어 컨트롤 모음에 포커스를 맞추어 방향 패드나 화살표 키로 버튼을 이동합니다. 다시 누르거나 뒤로를 누르면 재생 단축키로 돌아갑니다.",
+  "Activate the focused item or open the on-screen keyboard on text fields. Cannot be left empty.":
+    "포커스된 항목을 실행하거나 텍스트 입력란에서 화상 키보드를 엽니다. 비워 둘 수 없습니다.",
+  "Adjust the controller keyboard shown when activating text fields.":
+    "텍스트 입력란을 선택했을 때 표시되는 컨트롤러 화상 키보드를 조정합니다.",
+  "Always assigned to the D-pad so focus navigation can never be locked out.":
+    "포커스 이동이 막히지 않도록 항상 방향 패드에 고정되어 있습니다.",
+  Bind: "지정",
+  "Bind controller buttons and combinations independently of your keyboard shortcuts. Clearing a keyboard key never disables your controller.":
+    "키보드 단축키와 별개로 컨트롤러 버튼과 조합을 지정합니다. 키보드 키를 지워도 컨트롤러는 비활성화되지 않습니다.",
+  "Change the controller button for {name}": "{name}의 컨트롤러 버튼 변경",
+  "Change the shortcut for {name}": "{name}의 단축키 변경",
+  "Clear the controller button for {name}": "{name}의 컨트롤러 버튼 지우기",
+  "Close menus and overlays, or return to the navigation bar. Cannot be left empty.":
+    "메뉴와 오버레이를 닫거나 탐색 모음으로 돌아갑니다. 비워 둘 수 없습니다.",
+  "Context menu / Options": "컨텍스트 메뉴 / 옵션",
+  "Controller buttons and shortcuts are configured separately under Controllers.":
+    "컨트롤러 버튼과 단축키는 컨트롤러 항목에서 따로 설정합니다.",
+  "Controller shortcuts": "컨트롤러 단축키",
+  "DualShock 4 connected": "DualShock 4 연결됨",
+  "Every keyboard shortcut Harbor responds to. Click a binding to rebind it.":
+    "Harbor가 반응하는 모든 키보드 단축키입니다. 변경할 항목을 클릭하세요.",
+  "Filter by scope": "범위별 필터",
+  Fixed: "고정됨",
+  "Hold Ctrl or Cmd and scroll to resize Harbor's interface smoothly. This one cannot be changed.":
+    "Ctrl 또는 Cmd를 누른 채 스크롤해 Harbor 화면 크기를 부드럽게 조절합니다. 이 항목은 변경할 수 없습니다.",
+  "Home / Top": "홈 / 맨 위",
+  "In the manga reader.": "만화 리더에서 사용됩니다.",
+  "Jump back to Home while browsing. Guide stays available as a secondary shortcut.":
+    "탐색 중에 홈으로 바로 돌아갑니다. Guide 버튼도 보조 단축키로 유지됩니다.",
+  "Keep my buttons": "버튼 유지",
+  "Navigation buttons": "탐색 버튼",
+  "Next tab": "다음 탭",
+  "Nintendo controller connected": "Nintendo 컨트롤러 연결됨",
+  "No shortcuts match your filter.": "필터와 일치하는 단축키가 없습니다.",
+  "On-screen keyboard size": "화상 키보드 크기",
+  "Open context options for the focused item while browsing.":
+    "탐색 중 포커스된 항목의 컨텍스트 옵션을 엽니다.",
+  "Playback, navigation, and controller shortcuts stay as they are.":
+    "재생, 탐색 및 컨트롤러 단축키는 그대로 유지됩니다.",
+  "Press a controller button, or hold {mods} and press another for a combination. A shoulder or trigger used in a combination does its own job when you let go of it. Press Esc to cancel.":
+    "컨트롤러 버튼을 누르거나 {mods}를 누른 상태에서 다른 버튼을 눌러 조합을 지정하세요. 조합에 쓰인 숄더/트리거 버튼도 떼면 원래 기능을 수행합니다. Esc로 취소합니다.",
+  "Previous tab": "이전 탭",
+  "Remap the base buttons used to navigate Harbor. The D-pad always moves focus, and Select and Back can never be left unbound (rebinding one to the other swaps them automatically).":
+    "Harbor 탐색에 쓰이는 기본 버튼을 다시 지정합니다. 방향 패드는 항상 포커스를 이동하며, 선택과 뒤로는 비워 둘 수 없습니다(서로의 버튼에 지정하면 자동으로 맞바꿉니다).",
+  "Reset buttons": "버튼 초기화",
+  "Reset controller shortcuts ({n})": "컨트롤러 단축키 초기화 ({n})",
+  "Reset controller shortcuts?": "컨트롤러 단축키를 초기화할까요?",
+  "Reset navigation buttons": "탐색 버튼 초기화",
+  "Reset navigation buttons?": "탐색 버튼을 초기화할까요?",
+  "Scale of the controller on-screen keyboard on screen.":
+    "화면에 표시되는 컨트롤러 화상 키보드의 크기 배율입니다.",
+  "Search controller shortcuts or buttons…": "컨트롤러 단축키 또는 버튼 검색…",
+  "Search keyboard shortcuts or keys…": "키보드 단축키 또는 키 검색…",
+  "Select, Back, Home, tabs, and Options return to their defaults.":
+    "선택, 뒤로, 홈, 탭, 옵션 버튼이 기본값으로 돌아갑니다.",
+  "Shift + key takes priority over the fine/big step of {action}.":
+    "Shift + 키 지정이 {action}의 미세/큰 단계보다 우선 적용됩니다.",
+  "Swapped buttons with {action} so both actions stay bound.":
+    "두 동작 모두 유지되도록 {action}과 버튼을 맞바꾸었습니다.",
+  "Switch to the next tab or page section where supported.":
+    "지원되는 화면에서 다음 탭이나 페이지 섹션으로 전환합니다.",
+  "Switch to the previous tab or page section where supported.":
+    "지원되는 화면에서 이전 탭이나 페이지 섹션으로 전환합니다.",
+  "The D-pad is reserved for moving focus and cannot be reassigned.":
+    "방향 패드는 포커스 이동 전용이므로 다시 지정할 수 없습니다.",
+  "To bind controller buttons, connect a controller and turn on controller support under Setup.":
+    "컨트롤러 버튼을 지정하려면 컨트롤러를 연결하고 설정에서 컨트롤러 지원을 켜세요.",
+  Unbound: "지정 안 됨",
+  "Use a game controller to browse Harbor and control playback. Tune sticks, remap navigation buttons, and bind controller shortcuts.":
+    "게임 컨트롤러로 Harbor를 탐색하고 재생을 제어합니다. 스틱 조정, 탐색 버튼 재지정, 컨트롤러 단축키 설정이 가능합니다.",
+  "Use a game controller to browse Harbor and control playback. Works with Xbox, PlayStation, Nintendo, and most USB or Bluetooth gamepads.":
+    "게임 컨트롤러로 Harbor를 탐색하고 재생을 제어합니다. Xbox, PlayStation, Nintendo 및 대부분의 USB·Bluetooth 게임패드를 지원합니다.",
+  "What a quick press on Select ({button}) does on a Continue Watching card.":
+    "이어 보기 카드에서 선택 ({button}) 버튼을 짧게 눌렀을 때의 동작입니다.",
+  "What holding Select ({button}) on any card does. Set to Off for instant press on every card.":
+    "카드에서 선택 ({button}) 버튼을 길게 눌렀을 때의 동작입니다. 끄기로 설정하면 모든 카드에서 즉시 실행됩니다.",
+  "What the secondary button ({button}) does when a card is focused while browsing.":
+    "탐색 중 카드에 포커스가 있을 때 보조 버튼 ({button})의 동작입니다.",
+  "While picking a word in the subtitles with the Pick a word in the subtitles shortcut. These buttons take over only then, so they can reuse the player's.":
+    "자막에서 단어 선택 단축키로 단어를 고르는 동안의 동작입니다. 이때만 우선 적용되므로 플레이어 버튼을 재사용할 수 있습니다.",
+  "Your keyboard shortcuts stay untouched.": "키보드 단축키는 변경되지 않습니다.",
+  "Your {n} custom controller shortcuts will return to their defaults.":
+    "사용자 지정 컨트롤러 단축키 {n}개가 기본값으로 복원됩니다.",
+  "{button} is currently assigned to Select or Back, so navigation takes priority over card secondary actions.":
+    "{button} 버튼이 현재 선택 또는 뒤로에 지정되어 있어 카드 보조 동작보다 탐색이 우선됩니다.",
+  "{key} is currently bound to {action}. Rebind {action} first so Select and Back always stay assigned.":
+    "{key} 버튼이 현재 {action}에 지정되어 있습니다. 선택과 뒤로가 항상 유지되도록 먼저 {action}을 변경하세요.",
+  "{key} is reserved for {role} while browsing. Use a combination with {mods} or pick another button.":
+    "{key} 버튼은 탐색 중 {role}용으로 예약되어 있습니다. {mods} 조합을 사용하거나 다른 버튼을 선택하세요.",
 };
 
 export default settingsRefinements;

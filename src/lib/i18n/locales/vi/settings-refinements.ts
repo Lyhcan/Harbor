@@ -995,6 +995,95 @@ const settingsRefinements: Record<string, string> = {
   "Focus player controls": "Chuyển tiêu điểm tới điều khiển trình phát",
   "Focus the player control bar to navigate its buttons with the D-pad or arrow keys. Press again or press Back to return to playback shortcuts.":
     "Đưa tiêu điểm vào thanh điều khiển trình phát để di chuyển giữa các nút bằng D-pad hoặc phím mũi tên. Nhấn lại hoặc nhấn Quay lại để về phím tắt phát lại.",
+  "Activate the focused item or open the on-screen keyboard on text fields. Cannot be left empty.":
+    "Kích hoạt mục đang chọn hoặc mở bàn phím ảo trên ô văn bản. Không thể để trống.",
+  "Adjust the controller keyboard shown when activating text fields.":
+    "Điều chỉnh bàn phím tay cầm hiển thị khi kích hoạt ô văn bản.",
+  "Always assigned to the D-pad so focus navigation can never be locked out.":
+    "Luôn được gán cho D-pad để việc điều hướng tiêu điểm không bao giờ bị khóa.",
+  Bind: "Gán",
+  "Bind controller buttons and combinations independently of your keyboard shortcuts. Clearing a keyboard key never disables your controller.":
+    "Gán nút và tổ hợp tay cầm độc lập với phím tắt bàn phím. Xóa một phím bàn phím sẽ không bao giờ tắt tay cầm của bạn.",
+  "Change the controller button for {name}": "Đổi nút tay cầm cho {name}",
+  "Change the shortcut for {name}": "Đổi phím tắt cho {name}",
+  "Clear the controller button for {name}": "Xóa nút tay cầm cho {name}",
+  "Close menus and overlays, or return to the navigation bar. Cannot be left empty.":
+    "Đóng menu và lớp phủ, hoặc quay lại thanh điều hướng. Không thể để trống.",
+  "Context menu / Options": "Menu ngữ cảnh / Tùy chọn",
+  "Controller buttons and shortcuts are configured separately under Controllers.":
+    "Nút và phím tắt tay cầm được cấu hình riêng trong mục Tay cầm.",
+  "Controller shortcuts": "Phím tắt tay cầm",
+  "DualShock 4 connected": "Đã kết nối DualShock 4",
+  "Every keyboard shortcut Harbor responds to. Click a binding to rebind it.":
+    "Mọi phím tắt bàn phím mà Harbor phản hồi. Nhấp vào một phím tắt để gán lại.",
+  "Filter by scope": "Lọc theo phạm vi",
+  Fixed: "Cố định",
+  "Hold Ctrl or Cmd and scroll to resize Harbor's interface smoothly. This one cannot be changed.":
+    "Giữ Ctrl hoặc Cmd rồi cuộn chuột để đổi tỷ lệ giao diện Harbor mượt mà. Phím này không thể thay đổi.",
+  "Home / Top": "Trang chủ / Đầu trang",
+  "In the manga reader.": "Trong trình đọc manga.",
+  "Jump back to Home while browsing. Guide stays available as a secondary shortcut.":
+    "Quay về Trang chủ khi đang duyệt. Nút Guide vẫn khả dụng làm phím tắt phụ.",
+  "Keep my buttons": "Giữ nguyên nút của tôi",
+  "Navigation buttons": "Nút điều hướng",
+  "Next tab": "Tab tiếp theo",
+  "Nintendo controller connected": "Đã kết nối tay cầm Nintendo",
+  "No shortcuts match your filter.": "Không có phím tắt nào khớp bộ lọc.",
+  "On-screen keyboard size": "Kích thước bàn phím ảo",
+  "Open context options for the focused item while browsing.":
+    "Mở tùy chọn ngữ cảnh cho mục đang chọn khi duyệt.",
+  "Playback, navigation, and controller shortcuts stay as they are.":
+    "Phát lại, điều hướng và phím tắt tay cầm vẫn giữ nguyên.",
+  "Press a controller button, or hold {mods} and press another for a combination. A shoulder or trigger used in a combination does its own job when you let go of it. Press Esc to cancel.":
+    "Nhấn một nút tay cầm, hoặc giữ {mods} rồi nhấn nút khác để tạo tổ hợp. Nút vai hoặc cò dùng trong tổ hợp vẫn thực hiện tác vụ riêng khi thả ra. Nhấn Esc để hủy.",
+  "Previous tab": "Tab trước",
+  "Remap the base buttons used to navigate Harbor. The D-pad always moves focus, and Select and Back can never be left unbound (rebinding one to the other swaps them automatically).":
+    "Gán lại các nút cơ bản để điều hướng Harbor. D-pad luôn di chuyển tiêu điểm, và Chọn cùng Quay lại không bao giờ được bỏ trống (gán nút này vào nút kia sẽ tự động hoán đổi).",
+  "Reset buttons": "Đặt lại nút",
+  "Reset controller shortcuts ({n})": "Đặt lại phím tắt tay cầm ({n})",
+  "Reset controller shortcuts?": "Đặt lại phím tắt tay cầm?",
+  "Reset navigation buttons": "Đặt lại nút điều hướng",
+  "Reset navigation buttons?": "Đặt lại nút điều hướng?",
+  "Scale of the controller on-screen keyboard on screen.":
+    "Tỷ lệ hiển thị bàn phím ảo của tay cầm trên màn hình.",
+  "Search controller shortcuts or buttons…": "Tìm phím tắt hoặc nút tay cầm…",
+  "Search keyboard shortcuts or keys…": "Tìm phím tắt bàn phím hoặc phím…",
+  "Select, Back, Home, tabs, and Options return to their defaults.":
+    "Chọn, Quay lại, Trang chủ, các tab và Tùy chọn sẽ trở về mặc định.",
+  "Shift + key takes priority over the fine/big step of {action}.":
+    "Shift + phím được ưu tiên hơn bước chỉnh nhỏ/lớn của {action}.",
+  "Swapped buttons with {action} so both actions stay bound.":
+    "Đã hoán đổi nút với {action} để cả hai thao tác đều được gán.",
+  "Switch to the next tab or page section where supported.":
+    "Chuyển sang tab hoặc phần trang tiếp theo khi được hỗ trợ.",
+  "Switch to the previous tab or page section where supported.":
+    "Chuyển sang tab hoặc phần trang trước đó khi được hỗ trợ.",
+  "The D-pad is reserved for moving focus and cannot be reassigned.":
+    "D-pad được dành riêng để di chuyển tiêu điểm và không thể gán lại.",
+  "To bind controller buttons, connect a controller and turn on controller support under Setup.":
+    "Để gán nút tay cầm, hãy kết nối tay cầm và bật hỗ trợ tay cầm trong mục Thiết lập.",
+  Unbound: "Chưa gán",
+  "Use a game controller to browse Harbor and control playback. Tune sticks, remap navigation buttons, and bind controller shortcuts.":
+    "Dùng tay cầm chơi game để duyệt Harbor và điều khiển phát lại. Tinh chỉnh cần analog, gán lại nút điều hướng và phím tắt tay cầm.",
+  "Use a game controller to browse Harbor and control playback. Works with Xbox, PlayStation, Nintendo, and most USB or Bluetooth gamepads.":
+    "Dùng tay cầm chơi game để duyệt Harbor và điều khiển phát lại. Hoạt động với Xbox, PlayStation, Nintendo và hầu hết tay cầm USB hoặc Bluetooth.",
+  "What a quick press on Select ({button}) does on a Continue Watching card.":
+    "Thao tác khi nhấn nhanh nút Chọn ({button}) trên thẻ Tiếp tục xem.",
+  "What holding Select ({button}) on any card does. Set to Off for instant press on every card.":
+    "Thao tác khi giữ nút Chọn ({button}) trên thẻ bất kỳ. Đặt thành Tắt để phản hồi tức thì trên mọi thẻ.",
+  "What the secondary button ({button}) does when a card is focused while browsing.":
+    "Thao tác của nút phụ ({button}) khi một thẻ đang được chọn lúc duyệt.",
+  "While picking a word in the subtitles with the Pick a word in the subtitles shortcut. These buttons take over only then, so they can reuse the player's.":
+    "Khi chọn từ trong phụ đề bằng phím tắt Chọn từ trong phụ đề. Các nút này chỉ tiếp quản lúc đó nên có thể dùng lại nút của trình phát.",
+  "Your keyboard shortcuts stay untouched.": "Phím tắt bàn phím của bạn vẫn được giữ nguyên.",
+  "Your {n} custom controller shortcuts will return to their defaults.":
+    "{n} phím tắt tay cầm tùy chỉnh của bạn sẽ trở về mặc định.",
+  "{button} is currently assigned to Select or Back, so navigation takes priority over card secondary actions.":
+    "{button} hiện đang được gán cho Chọn hoặc Quay lại, nên điều hướng được ưu tiên hơn thao tác phụ của thẻ.",
+  "{key} is currently bound to {action}. Rebind {action} first so Select and Back always stay assigned.":
+    "{key} hiện đang được gán cho {action}. Hãy gán lại {action} trước để Chọn và Quay lại luôn được giữ gán.",
+  "{key} is reserved for {role} while browsing. Use a combination with {mods} or pick another button.":
+    "{key} được dành riêng cho {role} khi duyệt. Hãy dùng tổ hợp với {mods} hoặc chọn nút khác.",
 };
 
 export default settingsRefinements;

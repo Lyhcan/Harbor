@@ -762,8 +762,6 @@ const settings: Record<string, string> = {
   "Use your operating system's native title bar and window buttons instead of Harbor's built-in ones. Handy if the in-app buttons ever feel out of reach, like during playback.":
     "Use a barra de título e os botões de janela nativos do seu sistema operacional em vez dos integrados do Harbor. Útil se os botões do app ficarem difíceis de alcançar, como durante a reprodução.",
   "{name} imported to your library": "{name} importado para sua biblioteca",
-  "Click any binding to rebind it. Press Esc while capturing to cancel. Letters ignore Shift (so K and Shift+K trigger the same action).":
-    "Clique em qualquer atalho para reatribuí-lo. Pressione Esc durante a captura para cancelar. Letras ignoram Shift (então K e Shift+K acionam a mesma ação).",
   Global: "Global",
   "Anywhere in Harbor.": "Em qualquer lugar do Harbor.",
   NAVIGATION: "NAVEGAÇÃO",

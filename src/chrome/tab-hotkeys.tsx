@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { GLOBAL_HOTKEY_EVENT, type GlobalHotkeyDetail } from "@/lib/gamepad/dispatch";
 import {
   digitFromEvent,
   effectiveBinding,
@@ -30,15 +31,18 @@ export function TabHotkeys() {
     if (!enabled) return;
     const views = order.split(",").filter(Boolean);
     if (views.length === 0) return;
+    const stepView = (step: 1 | -1) => {
+      const at = views.indexOf(view);
+      const next = ((at < 0 ? 0 : at + step) + views.length) % views.length;
+      setView(views[next] as Parameters<typeof setView>[0]);
+    };
     const onKey = (event: KeyboardEvent) => {
       if (!shouldHandleGlobalKeyboardEvent(event)) return;
       const binding = eventToBinding(event);
       const step = binding === nextKey ? 1 : binding === prevKey ? -1 : 0;
       if (step) {
         event.preventDefault();
-        const at = views.indexOf(view);
-        const next = ((at < 0 ? 0 : at + step) + views.length) % views.length;
-        setView(views[next] as Parameters<typeof setView>[0]);
+        stepView(step as 1 | -1);
         return;
       }
       const slot = digitFromEvent(event, digitKey);
@@ -48,9 +52,19 @@ export function TabHotkeys() {
       event.preventDefault();
       setView(target as Parameters<typeof setView>[0]);
     };
+    const onPad = (ev: Event) => {
+      const { id, repeat } = (ev as CustomEvent<GlobalHotkeyDetail>).detail;
+      if (repeat) return;
+      if (id === "globalRoomNext") stepView(1);
+      else if (id === "globalRoomPrev") stepView(-1);
+    };
     // Capture, because the webview claims Ctrl+Tab before a bubble listener sees it.
     window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
+    window.addEventListener(GLOBAL_HOTKEY_EVENT, onPad);
+    return () => {
+      window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener(GLOBAL_HOTKEY_EVENT, onPad);
+    };
   }, [enabled, order, view, setView, nextKey, prevKey, digitKey]);
   return null;
 }
