@@ -1094,6 +1094,14 @@ const settingsRefinements: Record<string, string> = {
     "{key} saat ini ditetapkan ke {action}. Ubah {action} terlebih dahulu agar Pilih dan Kembali selalu tetap ditetapkan.",
   "{key} is reserved for {role} while browsing. Use a combination with {mods} or pick another button.":
     "{key} dicadangkan untuk {role} saat menelusuri. Gunakan kombinasi dengan {mods} atau pilih tombol lain.",
+  "Jump across lines at word edges": "Lompat antarbaris di tepi kata",
+  "When navigating words in Word lookup, stepping past the first or last word jumps to the previous or next subtitle line.":
+    "Saat menavigasi kata di Word lookup, melewati kata pertama atau terakhir akan melompat ke baris subtitle sebelumnya atau berikutnya.",
+  "When jumping to the previous line": "Saat melompat ke baris sebelumnya",
+  "Choose which word is highlighted after stepping backward across a subtitle edge.":
+    "Pilih kata yang disorot setelah melangkah mundur melewati awal baris subtitle.",
+  "Last word": "Kata terakhir",
+  "First word": "Kata pertama",
 };
 
 export default settingsRefinements;

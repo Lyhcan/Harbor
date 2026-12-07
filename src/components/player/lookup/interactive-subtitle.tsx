@@ -3,14 +3,23 @@ import { useSettings } from "@/lib/settings";
 import { aiExplainReady, explainWord } from "@/lib/mining/ai-explain";
 import { useLookupLanguage } from "@/lib/mining/lookup-language";
 import { setWordSelection } from "@/lib/player/word-selection";
+import { playbackToSubTime, subToPlaybackTime } from "@/lib/player/sub-timing";
+import { sanitizeSubLookupEdgePrevLanding } from "@/lib/player/subtitle-history-config";
 import {
+  advanceLookupCueJumpHop,
+  beginLookupCueJump,
+  clearLookupCueJump,
+  enterLookupNavSession,
+  exitLookupNavSession,
+  findNextSelectableCueTarget,
   firstWord,
   markLookupPlayTransition,
   nextWord,
   onLookupCommand,
   prevWord,
-  setLookupNavActive,
+  resolveCueJumpArrival,
   setLookupPopupOpen,
+  useLookupNavSession,
   wordLength,
   wordOnOtherLine,
   type WordPos,
@@ -18,6 +27,14 @@ import {
 import { registerPlayerScope } from "@/lib/player/input-scope";
 import { LookupPopup } from "./lookup-popup";
 import { useSubtitleLookup, type LookupControls, type LookupHit } from "./use-subtitle-lookup";
+
+export type SubtitleLiveCue = {
+  text: string;
+  startSec: number;
+  endSec?: number;
+  mediaRevision?: number;
+  trackId?: string | null;
+};
 
 // Scripts written without spaces between words (CJK, kana, Thai, Lao, Khmer).
 const NO_SPACE_CHAR =
@@ -47,6 +64,9 @@ type Props = {
   // Subtitles hidden by the user: invisible and not hoverable, shown only
   // while a word is picked from them with the keyboard or a controller.
   concealed?: boolean;
+  // Live underlying cue state from the bridge, used to detect cue landing while
+  // the visual text is held anti-flicker during an edge jump.
+  live?: SubtitleLiveCue;
   // In use: hovered, its popup open or a word being picked from it.
   onEngagedChange?: (engaged: boolean) => void;
 };
@@ -60,10 +80,16 @@ export function InteractiveSubtitle({
   endSec,
   native,
   concealed = false,
+  live,
   onEngagedChange,
 }: Props) {
   const { settings } = useSettings();
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
   const lookupLanguage = useLookupLanguage(settings);
+  const lookupLanguageRef = useRef(lookupLanguage);
+  lookupLanguageRef.current = lookupLanguage;
+  const lookupSession = useLookupNavSession();
   const lookup = useSubtitleLookup({
     lines,
     language: lookupLanguage,
@@ -72,6 +98,7 @@ export function InteractiveSubtitle({
     scanKey: settings.subLookupScanKey ?? "none",
     scanDelayMs: settings.subLookupScanDelayMs ?? 20,
     unknownWords: settings.subLookupAiUnknown && aiExplainReady(settings),
+    suspendLineClose: lookupSession.active,
   });
   const markRef = useRef<HTMLSpanElement>(null);
   const [anchor, setAnchor] = useState<DOMRect | null>(null);
@@ -84,7 +111,8 @@ export function InteractiveSubtitle({
   // Picking words with the keyboard or a controller (see lookup-nav). The
   // position is kept apart from the dictionary hit: a word no dictionary
   // knows still gets highlighted, and the next step starts from it.
-  const navRef = useRef<{ pos: WordPos; history: WordPos[]; pausedByNav: boolean } | null>(null);
+  const navRef = useRef<{ pos: WordPos; history: WordPos[] } | null>(null);
+  const navOriginRef = useRef<{ mediaRevision?: number; trackId?: string | null } | null>(null);
   const [navPos, setNavPos] = useState<WordPos | null>(null);
   // In the mode the dictionary is still queried on every step (its match is
   // how far a Japanese word reaches), but the popup only shows on request.
@@ -95,26 +123,117 @@ export function InteractiveSubtitle({
   const lookupAt = lookup.lookupAt;
   const plainClose = lookup.close;
   const setPinned = lookup.setPinned;
+  const jumpDeadlineTimerRef = useRef<number | null>(null);
+  const jumpSettleTimerRef = useRef<number | null>(null);
+  const pendingLandRef = useRef<{ pos: WordPos; history: WordPos[] } | null>(null);
+
+  const liveText = live?.text ?? lines.join("\n");
+  const liveStartSec = live?.startSec ?? startSec;
+  const liveMediaRevision = live?.mediaRevision;
+  const liveTrackId = live?.trackId;
+  const liveRef = useRef({ text: liveText, startSec: liveStartSec });
+  liveRef.current = { text: liveText, startSec: liveStartSec };
+
+  const clearJumpTimers = useCallback(() => {
+    if (jumpDeadlineTimerRef.current != null) {
+      window.clearTimeout(jumpDeadlineTimerRef.current);
+      jumpDeadlineTimerRef.current = null;
+    }
+    if (jumpSettleTimerRef.current != null) {
+      window.clearTimeout(jumpSettleTimerRef.current);
+      jumpSettleTimerRef.current = null;
+    }
+  }, []);
 
   const exitNav = useCallback(() => {
-    const nav = navRef.current;
+    clearJumpTimers();
+    pendingLandRef.current = null;
     navRef.current = null;
+    navOriginRef.current = null;
+    const { pausedByNav } = exitLookupNavSession();
     setNavPos(null);
     setNavPopup(false);
-    setLookupNavActive(false);
     plainClose();
     const c = controlsRef.current;
-    if (nav?.pausedByNav && !c.isPlaying()) {
+    if (pausedByNav && !c.isPlaying()) {
       markLookupPlayTransition();
       c.togglePlay();
     }
-  }, [plainClose]);
+  }, [clearJumpTimers, plainClose]);
+
+  const jumpToAdjacentCue = useCallback(
+    (dir: 1 | -1, landing: "first" | "last") => {
+      const nav = navRef.current;
+      if (!nav) return;
+      const c = controlsRef.current;
+      const cues = c.getTrackCues?.() ?? null;
+      const timing = c.subTiming();
+      const existingPending = lookupSession.pendingJump;
+      const baseText = existingPending ? existingPending.fromText : liveRef.current.text;
+      const baseLines = existingPending ? existingPending.fromLines : lines;
+      const baseStartSec = existingPending ? existingPending.fromStartSec : startSec;
+      const baseEndSec = existingPending ? existingPending.fromEndSec : endSec;
+
+      if (cues?.length && c.seekExact) {
+        const fromSubSec =
+          existingPending?.targetSubStartSec != null
+            ? existingPending.targetSubStartSec
+            : baseStartSec > 0
+              ? baseStartSec
+              : playbackToSubTime(c.getPlaybackPosition?.() ?? 0, timing);
+        const found = findNextSelectableCueTarget(cues, fromSubSec, dir);
+        if (!found) return;
+        clearJumpTimers();
+        pendingLandRef.current = null;
+        beginLookupCueJump({
+          dir,
+          landing,
+          fromText: baseText,
+          fromLines: baseLines,
+          fromStartSec: baseStartSec,
+          fromEndSec: baseEndSec,
+          fromNavPos: nav.pos,
+          targetSubStartSec: found.cueStartSec,
+        });
+        setNavPopup(false);
+        c.seekExact(subToPlaybackTime(found.targetSubSec, timing));
+        return;
+      }
+
+      if (!c.subSeek) return;
+      clearJumpTimers();
+      pendingLandRef.current = null;
+      beginLookupCueJump({
+        dir,
+        landing,
+        fromText: baseText,
+        fromLines: baseLines,
+        fromStartSec: baseStartSec,
+        fromEndSec: baseEndSec,
+        fromNavPos: nav.pos,
+      });
+      setNavPopup(false);
+      void c.subSeek(dir);
+    },
+    [clearJumpTimers, endSec, lines, lookupSession.pendingJump, startSec],
+  );
 
   // Hiding the subtitles takes an open popup with them (not one opened from
   // the pick-a-word mode, which shows the line on purpose).
   useEffect(() => {
     if (concealed && !navRef.current) plainClose();
   }, [concealed, plainClose]);
+
+  // Exit Word lookup cleanly if the media reloads or the user switches/disables the track.
+  useEffect(() => {
+    if (!navRef.current || !navOriginRef.current) return;
+    if (
+      navOriginRef.current.mediaRevision !== liveMediaRevision ||
+      navOriginRef.current.trackId !== liveTrackId
+    ) {
+      exitNav();
+    }
+  }, [liveMediaRevision, liveTrackId, exitNav]);
 
   // In the mode, closing the popup (Escape, a click outside) only hides it;
   // leaving the mode is its own key.
@@ -147,8 +266,9 @@ export function InteractiveSubtitle({
           markLookupPlayTransition();
           c.togglePlay();
         }
-        navRef.current = { pos: start, history: [], pausedByNav: wasPlaying };
-        setLookupNavActive(true);
+        navRef.current = { pos: start, history: [] };
+        navOriginRef.current = { mediaRevision: liveMediaRevision, trackId: liveTrackId };
+        enterLookupNavSession(wasPlaying);
         goTo(start);
         return true;
       }
@@ -169,10 +289,17 @@ export function InteractiveSubtitle({
         return true;
       }
       if (cmd === "popup") {
+        if (lookupSession.pendingJump) return true;
         setNavPopup((open) => !open);
         return true;
       }
       if (cmd === "nextWord") {
+        if (lookupSession.pendingJump) {
+          if (settingsRef.current.subLookupEdgeWrap) {
+            jumpToAdjacentCue(1, "first");
+          }
+          return true;
+        }
         // How far the dictionary match reaches: a Japanese word ends there.
         const hit = hitRef.current;
         const matched =
@@ -183,15 +310,34 @@ export function InteractiveSubtitle({
         if (next) {
           nav.history.push(nav.pos);
           goTo(next);
+        } else if (settingsRef.current.subLookupEdgeWrap) {
+          jumpToAdjacentCue(1, "first");
         }
         return true;
       }
       if (cmd === "prevWord") {
+        if (lookupSession.pendingJump) {
+          if (settingsRef.current.subLookupEdgeWrap) {
+            jumpToAdjacentCue(
+              -1,
+              sanitizeSubLookupEdgePrevLanding(settingsRef.current.subLookupEdgePrevLanding),
+            );
+          }
+          return true;
+        }
         const prev = nav.history.pop() ?? prevWord(lines, nav.pos);
-        if (prev) goTo(prev);
+        if (prev) {
+          goTo(prev);
+        } else if (settingsRef.current.subLookupEdgeWrap) {
+          jumpToAdjacentCue(
+            -1,
+            sanitizeSubLookupEdgePrevLanding(settingsRef.current.subLookupEdgePrevLanding),
+          );
+        }
         return true;
       }
       if (cmd === "prevLine" || cmd === "nextLine") {
+        if (lookupSession.pendingJump) return true;
         const other = wordOnOtherLine(lines, nav.pos, cmd === "nextLine" ? 1 : -1);
         if (other) {
           nav.history = [];
@@ -201,7 +347,115 @@ export function InteractiveSubtitle({
       }
       return false;
     });
-  }, [lines, lookupAt, setPinned, exitNav, plainClose]);
+  }, [
+    lines,
+    lookupAt,
+    setPinned,
+    exitNav,
+    plainClose,
+    closeLookup,
+    jumpToAdjacentCue,
+    lookupSession.pendingJump,
+    liveMediaRevision,
+    liveTrackId,
+  ]);
+
+  // Deterministic cue-jump arrival & consolidation while StageOverlays holds the previous frame.
+  useEffect(() => {
+    const pending = lookupSession.pendingJump;
+    if (!pending || !navRef.current) {
+      clearJumpTimers();
+      return;
+    }
+
+    const token = pending.token;
+    const evaluate = (settled: boolean) => {
+      const currentLive = liveRef.current;
+      const res = resolveCueJumpArrival({
+        pending,
+        token,
+        text: currentLive.text,
+        startSec: currentLive.startSec,
+        langTag: lookupLanguageRef.current,
+        nowMs: Date.now(),
+        settled,
+      });
+      if (res.kind === "ignore-stale") return;
+      if (res.kind === "timeout" || res.kind === "noop-limit") {
+        clearJumpTimers();
+        if (pending.hopCount > 0 && controlsRef.current.seekExact) {
+          controlsRef.current.seekExact(
+            subToPlaybackTime(pending.fromStartSec + 0.02, controlsRef.current.subTiming()),
+          );
+        }
+        clearLookupCueJump(token);
+        return;
+      }
+      if (res.kind === "skip-wordless") {
+        clearJumpTimers();
+        const advanced = advanceLookupCueJumpHop(token, {
+          lastSkippedText: currentLive.text,
+          lastSkippedStartSec: currentLive.startSec,
+        });
+        if (!advanced) {
+          if (pending.hopCount > 0 && controlsRef.current.seekExact) {
+            controlsRef.current.seekExact(
+              subToPlaybackTime(pending.fromStartSec + 0.02, controlsRef.current.subTiming()),
+            );
+          }
+          clearLookupCueJump(token);
+          return;
+        }
+        void controlsRef.current.subSeek?.(pending.dir);
+        return;
+      }
+      if (res.kind === "land") {
+        clearJumpTimers();
+        pendingLandRef.current = { pos: res.pos, history: res.history };
+        clearLookupCueJump(token);
+        return;
+      }
+      // Wait for sub-text/sub-start consolidation when start changed or text changed recently.
+      const startMoved = Math.abs(currentLive.startSec - pending.fromStartSec) > 0.02;
+      if (!settled && currentLive.text.trim() && startMoved && jumpSettleTimerRef.current == null) {
+        jumpSettleTimerRef.current = window.setTimeout(() => {
+          jumpSettleTimerRef.current = null;
+          evaluate(true);
+        }, 45);
+      }
+    };
+
+    const remainingMs = Math.max(0, pending.deadlineMs - Date.now());
+    jumpDeadlineTimerRef.current = window.setTimeout(() => {
+      jumpDeadlineTimerRef.current = null;
+      if (pending.hopCount > 0 && controlsRef.current.seekExact) {
+        controlsRef.current.seekExact(
+          subToPlaybackTime(pending.fromStartSec + 0.02, controlsRef.current.subTiming()),
+        );
+      }
+      clearLookupCueJump(token);
+    }, remainingMs);
+
+    evaluate(false);
+
+    return () => {
+      clearJumpTimers();
+    };
+  }, [lookupSession.pendingJump, liveText, liveStartSec, clearJumpTimers]);
+
+  // Apply landed word position & dictionary query right after the held cue clears and new lines render.
+  const joinedLines = lines.join("\n");
+  useLayoutEffect(() => {
+    if (lookupSession.pendingJump || !pendingLandRef.current || !navRef.current) return;
+    const { pos, history } = pendingLandRef.current;
+    pendingLandRef.current = null;
+    navRef.current = { pos, history };
+    setNavPos(pos);
+    setNavPopup(false);
+    plainClose();
+    lookupAt(pos.line, pos.index);
+    setPinned(true);
+  }, [lookupSession.pendingJump, joinedLines, plainClose, lookupAt, setPinned]);
 
   useEffect(() => {
     if (!navPos) return;
@@ -214,9 +468,13 @@ export function InteractiveSubtitle({
 
   useEffect(
     () => () => {
-      if (navRef.current) setLookupNavActive(false);
+      clearJumpTimers();
+      if (navRef.current) {
+        navRef.current = null;
+        exitLookupNavSession();
+      }
     },
-    [],
+    [clearJumpTimers],
   );
 
   const navHit =
@@ -306,8 +564,6 @@ export function InteractiveSubtitle({
   // selected word the immersion card hotkeys add to the card.
   const owner = useRef({}).current;
   const aiOn = settings.subLookupAiEnabled && aiExplainReady(settings);
-  const settingsRef = useRef(settings);
-  settingsRef.current = settings;
   const selectedTerm = (navPos || popupShown) && lookup.hit ? lookup.result?.terms[0] : undefined;
   const selectedTarget = selectedTerm ? lookup.result?.word || selectedTerm.headword : "";
   useEffect(() => {

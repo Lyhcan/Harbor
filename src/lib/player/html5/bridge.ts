@@ -219,19 +219,22 @@ export function createHtml5Bridge(): PlayerBridge {
     let changed = false;
     const track = subTracks.find((s) => s.id === activeSubId);
     if (!track || !track.cues) {
-      if (snap.subText !== "") {
+      if (snap.subText !== "" || snap.subStartSec !== 0 || snap.subEndSec !== undefined) {
         snap.subText = "";
         snap.subStartSec = 0;
+        snap.subEndSec = undefined;
+        lastCueId = "";
         changed = true;
       }
     } else {
       const cue = findActiveCue(track.cues, t);
-      const cueId = cue ? `${cue.start}|${cue.text}` : "";
+      const cueId = cue ? `${cue.start}|${cue.end}|${cue.text}` : "";
       if (cueId !== lastCueId) {
         lastCueId = cueId;
         const raw = cue?.text ?? "";
         snap.subText = hideSdh ? stripSdhText(raw) : raw;
         snap.subStartSec = cue?.start ?? 0;
+        snap.subEndSec = cue?.end;
         changed = true;
       }
     }
@@ -817,6 +820,7 @@ export function createHtml5Bridge(): PlayerBridge {
       lastCueId = "";
       snap.subText = "";
       snap.subStartSec = 0;
+      snap.subEndSec = undefined;
       snap.secondarySubText = "";
       snap.subDelaySec = 0;
       if (src.subtitles?.length) {
@@ -1006,6 +1010,7 @@ export function createHtml5Bridge(): PlayerBridge {
         lastCueId = "";
         snap.subText = "";
         snap.subStartSec = 0;
+        snap.subEndSec = undefined;
         refreshSnapshot();
         tickCues();
         return;

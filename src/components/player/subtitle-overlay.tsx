@@ -3,8 +3,10 @@ import { useSubtitleLiftCover } from "@/lib/player/controls-inset";
 import { useActiveKid } from "@/lib/profiles";
 import { useSettings } from "@/lib/settings";
 import { miningAvailable } from "@/lib/mining/dictionary";
-import { InteractiveSubtitle } from "./lookup/interactive-subtitle";
+import { InteractiveSubtitle, type SubtitleLiveCue } from "./lookup/interactive-subtitle";
 import type { LookupControls } from "./lookup/use-subtitle-lookup";
+
+export type { SubtitleLiveCue };
 
 const LIFT_GAP_PX = 12;
 
@@ -15,7 +17,12 @@ type Props = {
   secondaryText?: string;
   // Dictionary lookup on hover. `native`: mpv renders this subtitle (ASS), so
   // only an invisible, hoverable copy is drawn here.
-  lookup?: { controls: LookupControls; endSec?: number; native?: boolean };
+  lookup?: {
+    controls: LookupControls;
+    endSec?: number;
+    native?: boolean;
+    live?: SubtitleLiveCue;
+  };
   // Hidden by the Toggle subtitles hotkey: nothing is drawn, except the line
   // while a word is being picked from it.
   hidden?: boolean;
@@ -183,7 +190,6 @@ export const SubtitleOverlay = memo(function SubtitleOverlay({
         </div>
       )}
       <div
-        key={startSec}
         ref={wrapRef}
         className={`pointer-events-none absolute inset-x-0 z-10 flex flex-col gap-1.5 ${alignItems} px-[6%] transition-transform duration-300 ease-out motion-reduce:transition-none`}
         style={{
@@ -204,6 +210,7 @@ export const SubtitleOverlay = memo(function SubtitleOverlay({
               endSec={lookup.endSec}
               native={!!lookup.native}
               concealed={hidden}
+              live={lookup.live}
               onEngagedChange={setEngaged}
             />
           ) : (

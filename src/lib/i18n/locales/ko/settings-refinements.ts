@@ -1079,6 +1079,14 @@ const settingsRefinements: Record<string, string> = {
     "{key} 버튼이 현재 {action}에 지정되어 있습니다. 선택과 뒤로가 항상 유지되도록 먼저 {action}을 변경하세요.",
   "{key} is reserved for {role} while browsing. Use a combination with {mods} or pick another button.":
     "{key} 버튼은 탐색 중 {role}용으로 예약되어 있습니다. {mods} 조합을 사용하거나 다른 버튼을 선택하세요.",
+  "Jump across lines at word edges": "단어 끝에서 줄 간 이동",
+  "When navigating words in Word lookup, stepping past the first or last word jumps to the previous or next subtitle line.":
+    "Word lookup에서 단어를 이동할 때 첫 번째 또는 마지막 단어를 넘어가면 이전 또는 다음 자막 줄로 이동합니다.",
+  "When jumping to the previous line": "이전 줄로 이동할 때",
+  "Choose which word is highlighted after stepping backward across a subtitle edge.":
+    "자막 경계를 넘어 뒤로 이동한 후 강조할 단어를 선택합니다.",
+  "Last word": "마지막 단어",
+  "First word": "첫 번째 단어",
 };
 
 export default settingsRefinements;

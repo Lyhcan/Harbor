@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { SubTiming } from "@/lib/player/sub-timing";
+import type { SubCue } from "@/lib/subtitles/parser";
 import { markLookupPlayTransition } from "@/lib/player/lookup-nav";
 import {
   codePointsToUtf16,
@@ -17,6 +18,11 @@ export type LookupControls = {
   mpvEngine: boolean;
   // Current sub-delay and frame-rate correction, read when a card is added.
   subTiming: () => SubTiming;
+  // Optional callbacks for continuous Word lookup edge navigation across subtitle cues.
+  getTrackCues?: () => SubCue[] | null;
+  seekExact?: (playbackSec: number) => void;
+  subSeek?: (dir: 1 | -1) => Promise<void>;
+  getPlaybackPosition?: () => number;
 };
 
 export type LookupHit = { line: number; start: number; length: number };
@@ -174,6 +180,7 @@ export function useSubtitleLookup({
   scanKey = "none",
   scanDelayMs = 20,
   unknownWords = false,
+  suspendLineClose = false,
 }: {
   lines: string[];
   language: string;
@@ -184,6 +191,8 @@ export function useSubtitleLookup({
   scanDelayMs?: number;
   // Open the popup for words no dictionary knows (for the AI explanation).
   unknownWords?: boolean;
+  // Keep active keyboard/controller Word lookup highlight across cue jumps.
+  suspendLineClose?: boolean;
 }) {
   const [hit, setHit] = useState<LookupHit | null>(null);
   const [result, setResult] = useState<DictLookupResult | null>(null);
@@ -340,8 +349,8 @@ export function useSubtitleLookup({
   // A new subtitle line invalidates the highlight.
   const joined = lines.join("\n");
   useEffect(() => {
-    if (!pausedByUs.current) close();
-  }, [joined, close]);
+    if (!pausedByUs.current && !suspendLineClose) close();
+  }, [joined, close, suspendLineClose]);
 
   useEffect(
     () => () => {

@@ -1096,6 +1096,14 @@ const settingsRefinements: Record<string, string> = {
     "Кнопка {key} сейчас назначена для «{action}». Сначала переназначьте «{action}», чтобы «Выбор» и «Назад» всегда оставались заданы.",
   "{key} is reserved for {role} while browsing. Use a combination with {mods} or pick another button.":
     "{key} зарезервирована для «{role}» при обзоре. Используйте комбинацию с {mods} или выберите другую кнопку.",
+  "Jump across lines at word edges": "Переходить между строками на границах слов",
+  "When navigating words in Word lookup, stepping past the first or last word jumps to the previous or next subtitle line.":
+    "При навигации по словам в Word lookup выход за первое или последнее слово переносит к предыдущей или следующей строке субтитров.",
+  "When jumping to the previous line": "При переходе на предыдущую строку",
+  "Choose which word is highlighted after stepping backward across a subtitle edge.":
+    "Выберите, какое слово выделяется после шага назад за начало строки субтитров.",
+  "Last word": "Последнее слово",
+  "First word": "Первое слово",
 };
 
 export default settingsRefinements;

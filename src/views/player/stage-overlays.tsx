@@ -9,7 +9,8 @@ import { SubtitleOffsetIndicator } from "@/components/player/subtitle-offset-ind
 import { SubStyleBar } from "@/components/player/sub-style-bar";
 import { PictureBar } from "@/components/player/picture-bar";
 import { SubSyncBar } from "@/components/player/sub-sync-bar";
-import { SubtitleOverlay } from "@/components/player/subtitle-overlay";
+import { SubtitleOverlay, type SubtitleLiveCue } from "@/components/player/subtitle-overlay";
+import { useLookupNavSession } from "@/lib/player/lookup-nav";
 import { useSubsHidden } from "@/lib/player/subs-hidden";
 import type { LookupControls } from "@/components/player/lookup/use-subtitle-lookup";
 import {
@@ -88,6 +89,8 @@ export const StageOverlays = memo(function StageOverlays({
   const t = useT();
   const captionsPopout = useCaptionsPopoutOpen();
   const subsHidden = useSubsHidden();
+  const lookupSession = useLookupNavSession();
+  const pendingLookupJump = lookupSession.active ? lookupSession.pendingJump : null;
   const showVolumeIndicator = volumeIndicator.visible;
   const showActionIndicator = actionIndicator.visible && !holdSpeedActive;
   const showSpeedIndicator = speedIndicator.visible && !holdSpeedActive;
@@ -95,21 +98,44 @@ export const StageOverlays = memo(function StageOverlays({
   const topVolumeShowing =
     ((showVolumeIndicator || showActionIndicator) && volumeHudPosition === "top") ||
     (showSpeedIndicator && speedHudPosition === "top");
-  const primarySubtitleVisible =
-    !subAssNative && snap.subtitleTracks.some((track) => track.selected);
+  const selectedTrackId = snap.subtitleTracks.find((track) => track.selected)?.id ?? null;
+  const primarySubtitleVisible = !subAssNative && selectedTrackId != null;
+  const holdPrimary = !subAssNative && !!pendingLookupJump;
+  const liveCue: SubtitleLiveCue = {
+    text: snap.subText,
+    startSec: snap.subStartSec,
+    endSec: snap.subEndSec,
+    mediaRevision: snap.mediaRevision,
+    trackId: selectedTrackId,
+  };
+  const heldJumpText = pendingLookupJump?.fromText ?? "";
+  const primaryText = holdPrimary
+    ? heldJumpText
+    : primarySubtitleVisible
+      ? snap.subText
+      : "";
+  const primaryStartSec = holdPrimary
+    ? pendingLookupJump.fromStartSec
+    : primarySubtitleVisible
+      ? snap.subStartSec
+      : 0;
+  const primaryEndSec = holdPrimary ? pendingLookupJump.fromEndSec : snap.subEndSec;
+  const nativeText = pendingLookupJump ? heldJumpText : snap.subText;
+  const nativeStartSec = pendingLookupJump ? pendingLookupJump.fromStartSec : snap.subStartSec;
+  const nativeEndSec = pendingLookupJump ? pendingLookupJump.fromEndSec : snap.subEndSec;
   return (
     <>
       {(!pipMode || subShowInPip) &&
         !captionsPopout &&
         (!subAssNative || snap.secondarySubText) && (
           <SubtitleOverlay
-            text={primarySubtitleVisible ? snap.subText : ""}
-            startSec={primarySubtitleVisible ? snap.subStartSec : 0}
+            text={primaryText}
+            startSec={primaryStartSec}
             scale={pipMode ? 0.45 : 1}
             secondaryText={snap.secondarySubText}
             lookup={
-              lookupControls && !pipMode && primarySubtitleVisible
-                ? { controls: lookupControls, endSec: snap.subEndSec }
+              lookupControls && !pipMode && (primarySubtitleVisible || holdPrimary)
+                ? { controls: lookupControls, endSec: primaryEndSec, live: liveCue }
                 : undefined
             }
             hidden={subsHidden}
@@ -120,11 +146,16 @@ export const StageOverlays = memo(function StageOverlays({
         subAssNative &&
         engine === "mpv" &&
         lookupControls &&
-        snap.subText && (
+        (snap.subText || pendingLookupJump) && (
           <SubtitleOverlay
-            text={snap.subText}
-            startSec={snap.subStartSec}
-            lookup={{ controls: lookupControls, endSec: snap.subEndSec, native: true }}
+            text={nativeText}
+            startSec={nativeStartSec}
+            lookup={{
+              controls: lookupControls,
+              endSec: nativeEndSec,
+              native: true,
+              live: liveCue,
+            }}
             hidden={subsHidden}
           />
         )}

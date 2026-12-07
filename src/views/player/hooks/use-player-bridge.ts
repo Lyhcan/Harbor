@@ -46,8 +46,10 @@ function snapChangedIgnoringClock(a: PlayerSnapshot, b: PlayerSnapshot): boolean
     a.subDelaySec !== b.subDelaySec ||
     a.audioDelaySec !== b.audioDelaySec ||
     a.subtitleFps !== b.subtitleFps ||
+    a.videoFps !== b.videoFps ||
     a.subText !== b.subText ||
     a.subStartSec !== b.subStartSec ||
+    a.subEndSec !== b.subEndSec ||
     a.secondarySubText !== b.secondarySubText ||
     a.noAudio !== b.noAudio ||
     a.audioNormalize !== b.audioNormalize ||

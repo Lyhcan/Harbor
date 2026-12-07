@@ -1084,6 +1084,14 @@ const settingsRefinements: Record<string, string> = {
     "{key} hiện đang được gán cho {action}. Hãy gán lại {action} trước để Chọn và Quay lại luôn được giữ gán.",
   "{key} is reserved for {role} while browsing. Use a combination with {mods} or pick another button.":
     "{key} được dành riêng cho {role} khi duyệt. Hãy dùng tổ hợp với {mods} hoặc chọn nút khác.",
+  "Jump across lines at word edges": "Nhảy sang dòng khác ở rìa từ",
+  "When navigating words in Word lookup, stepping past the first or last word jumps to the previous or next subtitle line.":
+    "Khi di chuyển giữa các từ trong Word lookup, vượt quá từ đầu tiên hoặc cuối cùng sẽ nhảy sang dòng phụ đề trước hoặc tiếp theo.",
+  "When jumping to the previous line": "Khi nhảy về dòng trước",
+  "Choose which word is highlighted after stepping backward across a subtitle edge.":
+    "Chọn từ sẽ được tô sáng sau khi lùi qua rìa đầu của một dòng phụ đề.",
+  "Last word": "Từ cuối cùng",
+  "First word": "Từ đầu tiên",
 };
 
 export default settingsRefinements;

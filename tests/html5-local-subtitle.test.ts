@@ -60,8 +60,10 @@ test("HTML5 reads a Windows subtitle path through the file API and selects its c
   const bridge = createHtml5Bridge();
   bridge.attach(dom.window.document.getElementById("player")!);
   let tracks: TrackInfo[] = [];
+  let lastEndSec: number | undefined;
   const unsubscribe = bridge.subscribe((snap) => {
     tracks = snap.subtitleTracks;
+    lastEndSec = snap.subEndSec;
   });
   try {
     assert.equal(await bridge.addSubtitle(path, "ar", "Arabic", true, { imported: true }), true);
@@ -71,6 +73,13 @@ test("HTML5 reads a Windows subtitle path through the file API and selects its c
     assert.equal(groupByLang([track])[0]?.langDisplay, "Unknown");
     assert.deepEqual(bridge.getSelectedTrackCues?.(), [{ start: 1.25, end: 3, text }]);
     assert.equal(bridge.getSelectedTrackUrl?.(), path);
+    // Advance video currentTime into cue [1.25, 3] and trigger timeupdate so tickCues populates subEndSec.
+    const video = dom.window.document.querySelector("video")!;
+    Object.defineProperty(video, "currentTime", { configurable: true, value: 2.0 });
+    dom.window.requestAnimationFrame(() => {});
+    // Also verify tickCues ran directly via subDelay trigger (calls tickCues synchronously).
+    bridge.setSubDelay(0);
+    assert.equal(lastEndSec, 3);
     assert.deepEqual(commands, [
       ["plugin:fs|stat", path],
       ["plugin:fs|read_file", path],

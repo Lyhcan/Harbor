@@ -74,6 +74,28 @@ import { adoptLegacyPlaylists, readPlaylists } from "@/lib/iptv/playlists-store"
 import { sanitizeDisplaySelection } from "@/lib/monitors";
 import { migratePublicRelayUrl } from "@/lib/together/relay-version";
 import { sanitizeAiSubtitlesSettings } from "@/lib/ai-subtitles/settings";
+import {
+  DEFAULT_SUB_HISTORY_ACCENT_COLOR,
+  DEFAULT_SUB_HISTORY_BG_COLOR,
+  DEFAULT_SUB_HISTORY_TEXT_COLOR,
+  sanitizeSubHistoryAutoScroll,
+  sanitizeSubHistoryBlur,
+  sanitizeSubHistoryColor,
+  sanitizeSubHistoryCorner,
+  sanitizeSubHistoryFontSize,
+  sanitizeSubHistoryLayout,
+  sanitizeSubHistoryLineClickAction,
+  sanitizeSubHistoryMatchTheme,
+  sanitizeSubHistoryMaxHeight,
+  sanitizeSubHistoryMaxLines,
+  sanitizeSubHistoryOpacity,
+  sanitizeSubHistoryScope,
+  sanitizeSubHistoryShowSecondary,
+  sanitizeSubHistoryShowTimestamps,
+  sanitizeSubHistoryWidth,
+  sanitizeSubLookupEdgePrevLanding,
+  sanitizeSubLookupEdgeWrap,
+} from "@/lib/player/subtitle-history-config";
 
 const HEX_RE = /^#[0-9a-f]{6}$/i;
 
@@ -601,6 +623,36 @@ export function parseStoredSettings(raw: string | null): {
         typeof parsed.subLookupKeepScreenClean === "boolean"
           ? parsed.subLookupKeepScreenClean
           : DEFAULT.subLookupKeepScreenClean,
+      subLookupEdgeWrap: sanitizeSubLookupEdgeWrap(parsed.subLookupEdgeWrap),
+      subLookupEdgePrevLanding: sanitizeSubLookupEdgePrevLanding(parsed.subLookupEdgePrevLanding),
+      subHistoryLayout: sanitizeSubHistoryLayout(parsed.subHistoryLayout),
+      subHistoryCorner: sanitizeSubHistoryCorner(parsed.subHistoryCorner),
+      subHistoryMatchTheme: sanitizeSubHistoryMatchTheme(parsed.subHistoryMatchTheme),
+      subHistoryBgColor: sanitizeSubHistoryColor(
+        parsed.subHistoryBgColor,
+        DEFAULT_SUB_HISTORY_BG_COLOR,
+      ),
+      subHistoryTextColor: sanitizeSubHistoryColor(
+        parsed.subHistoryTextColor,
+        DEFAULT_SUB_HISTORY_TEXT_COLOR,
+      ),
+      subHistoryAccentColor: sanitizeSubHistoryColor(
+        parsed.subHistoryAccentColor,
+        DEFAULT_SUB_HISTORY_ACCENT_COLOR,
+      ),
+      subHistoryOpacity: sanitizeSubHistoryOpacity(parsed.subHistoryOpacity),
+      subHistoryBlur: sanitizeSubHistoryBlur(parsed.subHistoryBlur),
+      subHistoryFontSize: sanitizeSubHistoryFontSize(parsed.subHistoryFontSize),
+      subHistoryWidth: sanitizeSubHistoryWidth(parsed.subHistoryWidth),
+      subHistoryMaxHeight: sanitizeSubHistoryMaxHeight(parsed.subHistoryMaxHeight),
+      subHistoryMaxLines: sanitizeSubHistoryMaxLines(parsed.subHistoryMaxLines),
+      subHistoryShowTimestamps: sanitizeSubHistoryShowTimestamps(parsed.subHistoryShowTimestamps),
+      subHistoryShowSecondary: sanitizeSubHistoryShowSecondary(parsed.subHistoryShowSecondary),
+      subHistoryAutoScroll: sanitizeSubHistoryAutoScroll(parsed.subHistoryAutoScroll),
+      subHistoryScope: sanitizeSubHistoryScope(parsed.subHistoryScope),
+      subHistoryLineClickAction: sanitizeSubHistoryLineClickAction(
+        parsed.subHistoryLineClickAction,
+      ),
       fullscreenClockFormat: sanitizeFullscreenClockFormat(parsed.fullscreenClockFormat),
       fullscreenClockStyle: sanitizeFullscreenClockStyle(parsed.fullscreenClockStyle),
       fullscreenClockShowSeconds:

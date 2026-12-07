@@ -1102,6 +1102,14 @@ const settingsRefinements: Record<string, string> = {
     "{key} معيّن حالياً للإجراء {action}. أعد تعيين {action} أولاً حتى يظل التحديد والرجوع معيّنين دائماً.",
   "{key} is reserved for {role} while browsing. Use a combination with {mods} or pick another button.":
     "{key} محجوز لوظيفة {role} أثناء التصفح. استخدم تركيبة مع {mods} أو اختر زراً آخر.",
+  "Jump across lines at word edges": "الانتقال بين السطور عند أطراف الكلمات",
+  "When navigating words in Word lookup, stepping past the first or last word jumps to the previous or next subtitle line.":
+    "أثناء التنقل بين الكلمات في Word lookup، يؤدي تجاوز الكلمة الأولى أو الأخيرة إلى الانتقال لسطر الترجمة السابق أو التالي.",
+  "When jumping to the previous line": "عند الانتقال إلى السطر السابق",
+  "Choose which word is highlighted after stepping backward across a subtitle edge.":
+    "اختر الكلمة التي يتم تمييزها بعد الرجوع عبر بداية سطر الترجمة.",
+  "Last word": "الكلمة الأخيرة",
+  "First word": "الكلمة الأولى",
 };
 
 export default settingsRefinements;

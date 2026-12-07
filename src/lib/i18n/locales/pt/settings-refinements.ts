@@ -1098,6 +1098,14 @@ const settingsRefinements: Record<string, string> = {
     "{key} está atribuído atualmente a {action}. Reatribua {action} primeiro para que Selecionar e Voltar continuem sempre atribuídos.",
   "{key} is reserved for {role} while browsing. Use a combination with {mods} or pick another button.":
     "{key} é reservado para {role} durante a navegação. Use uma combinação com {mods} ou escolha outro botão.",
+  "Jump across lines at word edges": "Pular entre linhas nas pontas das palavras",
+  "When navigating words in Word lookup, stepping past the first or last word jumps to the previous or next subtitle line.":
+    "Ao navegar pelas palavras no Word lookup, avançar além da última palavra ou voltar além da primeira pula para a linha de legenda seguinte ou anterior.",
+  "When jumping to the previous line": "Ao pular para a linha anterior",
+  "Choose which word is highlighted after stepping backward across a subtitle edge.":
+    "Escolha qual palavra fica destacada ao voltar além do início da legenda.",
+  "Last word": "Última palavra",
+  "First word": "Primeira palavra",
 };
 
 export default settingsRefinements;

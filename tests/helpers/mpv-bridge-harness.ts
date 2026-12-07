@@ -1,5 +1,7 @@
 // @ts-expect-error Node test types are intentionally outside the browser-only tsconfig.
 import { readFileSync } from "node:fs";
+// @ts-expect-error Node test types are intentionally outside the browser-only tsconfig.
+import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import * as snapshots from "../../src/lib/player/bridge.ts";
 import * as selection from "../../src/lib/player/subtitle-selection.ts";
@@ -11,7 +13,12 @@ import * as translationJobs from "../../src/lib/subtitles/translation-jobs.ts";
 import * as addedSubs from "../../src/lib/subtitles/added-subs.ts";
 import * as language from "../../src/lib/subtitles/language.ts";
 import * as pauseTrace from "../../src/lib/player/pause-trace.ts";
-import { SubtitlePreparationError as RealSubtitlePreparationError } from "../../src/lib/subtitles/prepare.ts";
+import { decodeSubtitleBytes } from "../../src/lib/subtitles/encoding.ts";
+import { parseSubtitle } from "../../src/lib/subtitles/parser.ts";
+import {
+  SUBTITLE_PREPARATION_LIMITS,
+  SubtitlePreparationError as RealSubtitlePreparationError,
+} from "../../src/lib/subtitles/prepare.ts";
 import type { PlayerBridge, PlayerSnapshot } from "../../src/lib/player/bridge.ts";
 import type { MpvOptions } from "../../src/lib/player/mpv.ts";
 
@@ -110,7 +117,26 @@ export function mpvBridgeHarness(
     "@/lib/native-memory": { getTotalPhysBytes: () => totalPhysBytes },
     "@/lib/subtitles/prepare": {
       prepareSubtitle: (input: { url: string }) => prepare(input),
+      SUBTITLE_PREPARATION_LIMITS,
       SubtitlePreparationError: RealSubtitlePreparationError,
+    },
+    "@/lib/subtitles/encoding": { decodeSubtitleBytes },
+    "@/lib/subtitles/parser": { parseSubtitle },
+    "@/lib/subtitles/save-to-disk": {
+      readNonNetworkSubtitleBytes: async (
+        url: string,
+        maxBytes = SUBTITLE_PREPARATION_LIMITS.networkBytes,
+      ) => {
+        const target = /^file:/i.test(url) ? fileURLToPath(url) : url;
+        const bytes = new Uint8Array(readFileSync(target));
+        if (bytes.length > maxBytes) {
+          throw new RealSubtitlePreparationError(
+            "network-limit",
+            "subtitle file exceeds the byte limit",
+          );
+        }
+        return bytes;
+      },
     },
     "@/lib/subtitles/provider-auth": { subtitleTrackDownloadHeaders: () => undefined },
     "@/lib/subtitles/prepared-registry": { takePreparedSubtitle: () => null },

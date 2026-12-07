@@ -8,7 +8,10 @@ import type { MiningContext } from "@/lib/mining/anki";
 export type WordSelection = Pick<
   MiningContext,
   "term" | "sentence" | "matchStart" | "matchLength" | "aiExplanation"
->;
+> & {
+  /** Playback time range when the selected word came from outside the live cue (e.g. subtitle history). */
+  clipRange?: { start: number; end: number };
+};
 
 let current: { owner: object; selection: WordSelection } | null = null;
 

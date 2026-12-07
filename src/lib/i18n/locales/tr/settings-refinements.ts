@@ -1098,6 +1098,14 @@ const settingsRefinements: Record<string, string> = {
     "{key} şu anda {action} için atanmış. Seç ve Geri'nin her zaman atanmış kalması için önce {action} atamasını değiştirin.",
   "{key} is reserved for {role} while browsing. Use a combination with {mods} or pick another button.":
     "{key} gezinirken {role} için ayrılmıştır. {mods} ile bir kombinasyon kullanın veya başka bir düğme seçin.",
+  "Jump across lines at word edges": "Kelime kenarlarında satırlar arasında atla",
+  "When navigating words in Word lookup, stepping past the first or last word jumps to the previous or next subtitle line.":
+    "Word lookup modunda kelimeler arasında gezinirken ilk veya son kelimenin ötesine geçmek önceki ya da sonraki altyazı satırına atlar.",
+  "When jumping to the previous line": "Önceki satıra atlarken",
+  "Choose which word is highlighted after stepping backward across a subtitle edge.":
+    "Altyazı kenarından geriye geçildikten sonra hangi kelimenin vurgulanacağını seçin.",
+  "Last word": "Son kelime",
+  "First word": "İlk kelime",
 };
 
 export default settingsRefinements;

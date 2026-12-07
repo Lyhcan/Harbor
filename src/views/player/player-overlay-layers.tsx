@@ -1,4 +1,6 @@
 import { memo, useEffect, useMemo, type ComponentProps, type RefObject } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import { getPlaybackPosition } from "@/lib/player/playback-clock";
 import { DrawCanvas, StrokesLayer, type Stroke } from "@/components/player/draw-canvas";
 import { cropTransform } from "./hooks/use-video-fill";
 import type { HoldSpeed } from "./hooks/use-hold-speed";
@@ -261,6 +263,14 @@ export const PlayerOverlayLayers = memo(function PlayerOverlayLayers(p: PlayerOv
       // Hidden subtitles stay hidden however the lookup copy swaps them.
       setNativeSubVisible: (on) => bridgeRef.current?.setSubVisible(on && !isSubsHidden()),
       subTiming: () => snapRef.current ?? { subDelaySec: 0 },
+      getTrackCues: () => bridgeRef.current?.getSelectedTrackCues() ?? null,
+      seekExact: (playbackSec) => bridgeRef.current?.seek(Math.max(0, playbackSec), "exact"),
+      subSeek: async (dir) => {
+        if (bridgeRef.current?.capabilities().engine === "mpv") {
+          await invoke("mpv_command", { cmd: ["sub-seek", dir] }).catch(() => {});
+        }
+      },
+      getPlaybackPosition,
       title: lookupTitle,
       mpvEngine: engine === "mpv",
     }),

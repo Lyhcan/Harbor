@@ -32,6 +32,10 @@ import {
   type ControllerLookupPopupQuickAction,
 } from "@/lib/gamepad/lookup-popup-config";
 import {
+  sanitizeSubLookupEdgePrevLanding,
+  type SubLookupEdgePrevLanding,
+} from "@/lib/player/subtitle-history-config";
+import {
   moveWordAudioSource,
   sanitizeWordAudioSources,
   wordAudioLanguage,
@@ -208,6 +212,32 @@ function DictionarySection() {
           <option value="anki">{t("Add to Anki")}</option>
           <option value="ai">{t("AI explain")}</option>
           <option value="off">{t("Off")}</option>
+        </select>
+      </Row>
+      <ToggleRow
+        label={t("Jump across lines at word edges")}
+        sub={t(
+          "When navigating words in Word lookup, stepping past the first or last word jumps to the previous or next subtitle line.",
+        )}
+        value={settings.subLookupEdgeWrap}
+        onChange={(v) => update({ subLookupEdgeWrap: v })}
+      />
+      <Row
+        label={t("When jumping to the previous line")}
+        sub={t("Choose which word is highlighted after stepping backward across a subtitle edge.")}
+      >
+        <select
+          disabled={!settings.subLookupEdgeWrap}
+          value={sanitizeSubLookupEdgePrevLanding(settings.subLookupEdgePrevLanding)}
+          onChange={(e) =>
+            update({
+              subLookupEdgePrevLanding: e.target.value as SubLookupEdgePrevLanding,
+            })
+          }
+          className={`${selectCls} disabled:opacity-50`}
+        >
+          <option value="last">{t("Last word")}</option>
+          <option value="first">{t("First word")}</option>
         </select>
       </Row>
       <ToggleRow

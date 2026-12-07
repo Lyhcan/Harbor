@@ -4862,8 +4862,131 @@ pub async fn mpv_sentence_clip(
     Err("clip encode failed: ffmpeg has none of the AVIF, WebP or GIF encoders".into())
 }
 
+struct TempDirGuard(PathBuf);
+
+impl Drop for TempDirGuard {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn normalize_screenshot_timestamp(raw_sec: f64) -> Result<f64, String> {
+    if !raw_sec.is_finite() {
+        return Err("invalid screenshot timestamp".to_string());
+    }
+    Ok(raw_sec.max(0.0))
+}
+
+fn hdr_tonemap_vf_for_gamma(gamma: &str) -> Option<String> {
+    let trc = match gamma.trim() {
+        "pq" => "smpte2084",
+        "hlg" => "arib-std-b67",
+        _ => return None,
+    };
+    Some(format!(
+        "lavfi=[setparams=color_primaries=bt2020:color_trc={}:colorspace=bt2020nc:range=tv,zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p]",
+        trc
+    ))
+}
+
+#[allow(clippy::too_many_arguments)]
+fn build_timestamp_screenshot_args(
+    input: &str,
+    sec: f64,
+    out_dir: &std::path::Path,
+    vid: Option<&str>,
+    vf: Option<&str>,
+    user_agent: Option<&str>,
+    header_fields: Option<&str>,
+) -> Vec<String> {
+    let mut args: Vec<String> = vec![
+        "--no-terminal".into(),
+        "--really-quiet".into(),
+        "--no-config".into(),
+        "--load-scripts=no".into(),
+        "--ytdl=no".into(),
+        "--ao=null".into(),
+        "--no-audio".into(),
+        "--no-sub".into(),
+        "--cache=yes".into(),
+        "--cache-secs=0".into(),
+        "--demuxer-readahead-secs=0".into(),
+        "--network-timeout=30".into(),
+        "--vd-lavc-threads=1".into(),
+        "--frames=1".into(),
+        format!("--start={:.3}", sec),
+        "--vo=image".into(),
+        "--vo-image-format=jpg".into(),
+        "--vo-image-jpeg-quality=72".into(),
+        "--vo-image-high-bit-depth=no".into(),
+        "--vo-image-tag-colorspace=no".into(),
+        format!("--vo-image-outdir={}", out_dir.to_string_lossy()),
+    ];
+    if let Some(vf) = vf.filter(|s| !s.is_empty()) {
+        args.push(format!("--vf={}", vf));
+    }
+    if let Some(vid) = vid.filter(|s| !s.trim().is_empty() && s.trim() != "no" && s.trim() != "auto") {
+        args.push(format!("--vid={}", vid));
+    }
+    if let Some(ua) = user_agent.filter(|s| !s.is_empty()) {
+        args.push(format!("--user-agent={}", ua));
+    }
+    if let Some(h) = header_fields.filter(|s| !s.is_empty()) {
+        args.push(format!("--http-header-fields={}", h));
+    }
+    args.push("--".into());
+    args.push(input.to_string());
+    args
+}
+
+async fn run_timestamp_screenshot_once(
+    mpv_bin: &std::path::Path,
+    args: &[String],
+    out_dir: &std::path::Path,
+) -> Result<Option<Vec<u8>>, String> {
+    let mut cmd = tokio::process::Command::new(mpv_bin);
+    cmd.args(args)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .kill_on_drop(true);
+    #[cfg(windows)]
+    cmd.creation_flags(0x0800_0000);
+
+    let status = tokio::time::timeout(Duration::from_secs(30), cmd.status())
+        .await
+        .map_err(|_| "timestamp screenshot timed out".to_string())?
+        .map_err(|e| format!("spawn mpv screenshot: {}", e))?;
+
+    if !status.success() {
+        return Ok(None);
+    }
+    let mut entries = std::fs::read_dir(out_dir)
+        .map_err(|e| format!("read screenshot dir: {}", e))?
+        .filter_map(|e| e.ok().map(|entry| entry.path()))
+        .filter(|p| {
+            p.extension()
+                .and_then(|ext| ext.to_str())
+                .map(|ext| ext.eq_ignore_ascii_case("jpg") || ext.eq_ignore_ascii_case("jpeg"))
+                .unwrap_or(false)
+        })
+        .collect::<Vec<_>>();
+    entries.sort();
+    for path in entries {
+        if let Ok(bytes) = std::fs::read(&path) {
+            if !bytes.is_empty() {
+                return Ok(Some(bytes));
+            }
+        }
+    }
+    Ok(None)
+}
+
 #[tauri::command]
-pub async fn mpv_screenshot_data_url(state: State<'_, MpvState>) -> Result<String, String> {
+pub async fn mpv_screenshot_data_url(
+    state: State<'_, MpvState>,
+    at_sec: Option<f64>,
+) -> Result<String, String> {
     use base64::{engine::general_purpose::STANDARD as B64, Engine as _};
     let mpv = {
         let g = state.inner.lock().await;
@@ -4871,6 +4994,80 @@ pub async fn mpv_screenshot_data_url(state: State<'_, MpvState>) -> Result<Strin
             .map(|s| s.mpv.clone())
             .ok_or_else(|| "mpv not started".to_string())?
     };
+
+    if let Some(raw_sec) = at_sec {
+        let sec = normalize_screenshot_timestamp(raw_sec)?;
+        let src = mpv
+            .get_property::<String>("path")
+            .map_err(|e| format!("no source path: {}", e))?;
+        let vid = mpv
+            .get_property::<String>("vid")
+            .ok()
+            .filter(|v| !v.trim().is_empty() && v.trim() != "no" && v.trim() != "auto");
+        let gamma = mpv
+            .get_property::<String>("video-params/gamma")
+            .unwrap_or_default();
+        let user_agent = mpv
+            .get_property::<String>("user-agent")
+            .ok()
+            .filter(|s| !s.is_empty());
+        let header_fields = mpv
+            .get_property::<String>("http-header-fields")
+            .ok()
+            .filter(|s| !s.is_empty());
+        let mpv_bin = crate::thumbs::locate_mpv().ok_or_else(|| "mpv binary not found".to_string())?;
+        let dir = std::env::temp_dir().join(format!("harbor-shot-{}", Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).map_err(|e| format!("temp dir: {}", e))?;
+        let _guard = TempDirGuard(dir.clone());
+
+        let tonemap_vf = hdr_tonemap_vf_for_gamma(&gamma);
+        let args = build_timestamp_screenshot_args(
+            &src,
+            sec,
+            &dir,
+            vid.as_deref(),
+            tonemap_vf.as_deref(),
+            user_agent.as_deref(),
+            header_fields.as_deref(),
+        );
+        let bytes = match run_timestamp_screenshot_once(&mpv_bin, &args, &dir).await {
+            Ok(Some(bytes)) => bytes,
+            Ok(None) if tonemap_vf.is_some() => {
+                // Retry without zscale/tonemap in case a system mpv build lacks zscale.
+                let fallback_args = build_timestamp_screenshot_args(
+                    &src,
+                    sec,
+                    &dir,
+                    vid.as_deref(),
+                    None,
+                    user_agent.as_deref(),
+                    header_fields.as_deref(),
+                );
+                run_timestamp_screenshot_once(&mpv_bin, &fallback_args, &dir)
+                    .await?
+                    .ok_or_else(|| "timestamp screenshot failed".to_string())?
+            }
+            Ok(None) => return Err("timestamp screenshot failed".to_string()),
+            Err(e) if tonemap_vf.is_some() => {
+                let fallback_args = build_timestamp_screenshot_args(
+                    &src,
+                    sec,
+                    &dir,
+                    vid.as_deref(),
+                    None,
+                    user_agent.as_deref(),
+                    header_fields.as_deref(),
+                );
+                run_timestamp_screenshot_once(&mpv_bin, &fallback_args, &dir)
+                    .await?
+                    .ok_or(e)?
+            }
+            Err(e) => return Err(e),
+        };
+        let encoded = B64.encode(&bytes);
+        return Ok(format!("data:image/jpeg;base64,{}", encoded));
+    }
+
     let temp = std::env::temp_dir().join(format!("harbor-cw-{}.jpg", Uuid::new_v4()));
     let path_str = temp.to_string_lossy().to_string();
     let _ = mpv.set_property("screenshot-format", "jpg");
@@ -7035,5 +7232,62 @@ mod resume_trace_tests {
             )
             .is_none());
         assert!(trace.active.is_none());
+    }
+}
+
+#[cfg(test)]
+mod timestamp_screenshot_tests {
+    use super::{
+        build_timestamp_screenshot_args, hdr_tonemap_vf_for_gamma, normalize_screenshot_timestamp,
+    };
+    use std::path::PathBuf;
+
+    #[test]
+    fn timestamp_screenshot_normalizes_and_rejects_non_finite() {
+        assert_eq!(normalize_screenshot_timestamp(12.345), Ok(12.345));
+        assert_eq!(normalize_screenshot_timestamp(-2.0), Ok(0.0));
+        assert!(normalize_screenshot_timestamp(f64::NAN).is_err());
+        assert!(normalize_screenshot_timestamp(f64::INFINITY).is_err());
+    }
+
+    #[test]
+    fn timestamp_screenshot_args_include_clean_no_audio_no_sub_headers_and_hdr_tonemap() {
+        assert_eq!(hdr_tonemap_vf_for_gamma("bt.1886"), None);
+        let pq_vf = hdr_tonemap_vf_for_gamma("pq").expect("pq tonemap");
+        assert!(pq_vf.contains("color_trc=smpte2084"));
+        assert!(pq_vf.contains("tonemap=hable"));
+        let hlg_vf = hdr_tonemap_vf_for_gamma("hlg").expect("hlg tonemap");
+        assert!(hlg_vf.contains("color_trc=arib-std-b67"));
+
+        let out_dir = PathBuf::from("harbor-shot-test");
+        let args = build_timestamp_screenshot_args(
+            "https://cdn.example/video.mkv",
+            42.5,
+            &out_dir,
+            Some("1"),
+            Some(&pq_vf),
+            Some("CustomUA/1.0"),
+            Some("Authorization: Bearer abc"),
+        );
+        for required in [
+            "--no-config",
+            "--ao=null",
+            "--no-audio",
+            "--no-sub",
+            "--frames=1",
+            "--start=42.500",
+            "--vo=image",
+            "--vo-image-format=jpg",
+            "--vo-image-jpeg-quality=72",
+            "--vid=1",
+            "--user-agent=CustomUA/1.0",
+            "--http-header-fields=Authorization: Bearer abc",
+            "--",
+            "https://cdn.example/video.mkv",
+        ] {
+            assert!(args.iter().any(|a| a == required), "missing arg {}", required);
+        }
+        assert!(args.iter().any(|a| a.starts_with("--vf=lavfi=[")));
+        assert!(args.iter().any(|a| a.starts_with("--vo-image-outdir=")));
     }
 }

@@ -1064,6 +1064,14 @@ const settingsRefinements: Record<string, string> = {
     "{key} वर्तमान में {action} से जुड़ा है। पहले {action} को बदलें ताकि चुनें और वापस हमेशा असाइन रहें।",
   "{key} is reserved for {role} while browsing. Use a combination with {mods} or pick another button.":
     "ब्राउज़ करते समय {key} {role} के लिए आरक्षित है। {mods} के साथ संयोजन उपयोग करें या दूसरा बटन चुनें।",
+  "Jump across lines at word edges": "शब्द के सिरों पर पंक्तियों के बीच जाएँ",
+  "When navigating words in Word lookup, stepping past the first or last word jumps to the previous or next subtitle line.":
+    "Word lookup में शब्दों के बीच जाते समय, पहले या अंतिम शब्द से आगे बढ़ने पर पिछली या अगली सबटाइटल पंक्ति पर चला जाता है।",
+  "When jumping to the previous line": "पिछली पंक्ति पर जाने पर",
+  "Choose which word is highlighted after stepping backward across a subtitle edge.":
+    "चुनें कि सबटाइटल के सिरे से पीछे जाने के बाद कौन-सा शब्द हाइलाइट होगा।",
+  "Last word": "अंतिम शब्द",
+  "First word": "पहला शब्द",
 };
 
 export default settingsRefinements;

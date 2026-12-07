@@ -139,6 +139,28 @@ export function useImmersion(params: {
         toggleRecording(action.slice("record-".length) as ImmersionTarget);
         return;
       }
+      const selection = getWordSelection();
+      const selRange =
+        selection?.clipRange &&
+        Number.isFinite(selection.clipRange.start) &&
+        Number.isFinite(selection.clipRange.end) &&
+        selection.clipRange.end > selection.clipRange.start
+          ? selection.clipRange
+          : null;
+      const pad = settingsRef.current.ankiAudioPadSec;
+      if (selRange) {
+        void run(
+          action as ImmersionTarget,
+          {
+            sentence: selection!.sentence,
+            start: Math.max(0, selRange.start),
+            end: selRange.end,
+            pad,
+          },
+          false,
+        );
+        return;
+      }
       const snap = snapRef.current;
       const line = snap ? lineFromSnapshot(snap) : null;
       if (!line) {
@@ -148,7 +170,6 @@ export function useImmersion(params: {
         );
         return;
       }
-      const pad = settingsRef.current.ankiAudioPadSec;
       void run(
         action as ImmersionTarget,
         { sentence: line.text, start: line.start, end: line.end, pad },

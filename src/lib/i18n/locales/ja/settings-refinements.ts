@@ -1092,6 +1092,14 @@ const settingsRefinements: Record<string, string> = {
     "{key} は現在「{action}」に割り当てられています。「決定」と「戻る」を常に維持するため、先に「{action}」を変更してください。",
   "{key} is reserved for {role} while browsing. Use a combination with {mods} or pick another button.":
     "{key} はブラウズ中の「{role}」用に予約されています。{mods} との組み合わせを使うか、別のボタンを選択してください。",
+  "Jump across lines at word edges": "単語の端で前後の行へ移動",
+  "When navigating words in Word lookup, stepping past the first or last word jumps to the previous or next subtitle line.":
+    "Word lookupで単語を移動する際、最初または最後の単語を越えると前後の字幕行へジャンプします。",
+  "When jumping to the previous line": "前の行へジャンプしたときの選択位置",
+  "Choose which word is highlighted after stepping backward across a subtitle edge.":
+    "字幕の先頭を越えて戻ったときに強調表示する単語を選びます。",
+  "Last word": "最後の単語",
+  "First word": "最初の単語",
 };
 
 export default settingsRefinements;

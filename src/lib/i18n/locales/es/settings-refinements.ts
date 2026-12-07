@@ -1103,6 +1103,14 @@ const settingsRefinements: Record<string, string> = {
     "{key} está asignado actualmente a {action}. Reasigna {action} primero para que Seleccionar y Atrás sigan siempre asignados.",
   "{key} is reserved for {role} while browsing. Use a combination with {mods} or pick another button.":
     "{key} está reservado para {role} al navegar. Usa una combinación con {mods} o elige otro botón.",
+  "Jump across lines at word edges": "Saltar entre líneas en los extremos",
+  "When navigating words in Word lookup, stepping past the first or last word jumps to the previous or next subtitle line.":
+    "Al navegar entre palabras en Word lookup, pasar de la primera o última palabra salta a la línea de subtítulo anterior o siguiente.",
+  "When jumping to the previous line": "Al saltar a la línea anterior",
+  "Choose which word is highlighted after stepping backward across a subtitle edge.":
+    "Elige qué palabra queda seleccionada al retroceder más allá del borde de un subtítulo.",
+  "Last word": "Última palabra",
+  "First word": "Primera palabra",
 };
 
 export default settingsRefinements;

@@ -1,5 +1,12 @@
 import { invoke } from "@tauri-apps/api/core";
-import { SubtitlePreparationError, prepareSubtitle } from "@/lib/subtitles/prepare";
+import {
+  SUBTITLE_PREPARATION_LIMITS,
+  SubtitlePreparationError,
+  prepareSubtitle,
+} from "@/lib/subtitles/prepare";
+import { decodeSubtitleBytes } from "@/lib/subtitles/encoding";
+import { readNonNetworkSubtitleBytes } from "@/lib/subtitles/save-to-disk";
+import { parseSubtitle, type SubCue, type SubFormat } from "@/lib/subtitles/parser";
 import { subtitleTrackDownloadHeaders } from "@/lib/subtitles/provider-auth";
 import { takePreparedSubtitle } from "@/lib/subtitles/prepared-registry";
 import { markLimitReached } from "@/lib/subtitles/limit-signal";
@@ -22,7 +29,6 @@ import { autoBufferProfile, formatMpvBytes, isBlockedDiskCacheOptionLine } from 
 import type { MpvDiskCache } from "./disk-cache";
 import { getTotalPhysBytes } from "@/lib/native-memory";
 import type { SubtitleLoadMetadata } from "@/lib/subtitles/types";
-import type { SubCue } from "@/lib/subtitles/parser";
 import {
   invalidateMpvSubtitleFpsContext,
   markMpvSubtitleFpsSessionRecreated,
@@ -296,6 +302,39 @@ function normalizeMediaPath(path: string): string {
   return path.replace(/\\/g, "/");
 }
 
+function localSubtitleFormatFromPath(path: string, hint?: SubFormat): SubFormat | undefined {
+  if (hint) return hint;
+  const clean = path.split(/[?#]/, 1)[0]?.toLowerCase() ?? "";
+  if (clean.endsWith(".srt")) return "srt";
+  if (clean.endsWith(".vtt")) return "vtt";
+  if (clean.endsWith(".ass")) return "ass";
+  if (clean.endsWith(".ssa")) return "ssa";
+  return undefined;
+}
+
+async function parseLocalSubtitleCues(
+  url: string,
+  options: { encoding?: string; lang?: string; format?: SubFormat } = {},
+): Promise<SubCue[] | undefined> {
+  if (!url || /^https?:/i.test(url)) return undefined;
+  const clean = url.split(/[?#]/, 1)[0]?.toLowerCase() ?? "";
+  if (/\.(sup|idx|pgs|sub)$/i.test(clean)) return undefined;
+  try {
+    const bytes = await readNonNetworkSubtitleBytes(
+      url,
+      SUBTITLE_PREPARATION_LIMITS.subtitleFileBytes,
+    );
+    const decoded = decodeSubtitleBytes(bytes, {
+      encoding: options.encoding,
+      lang: options.lang,
+    });
+    const cues = parseSubtitle(decoded, localSubtitleFormatFromPath(url, options.format));
+    return cues.length > 0 ? cues : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
   let host: HTMLElement | null = null;
   let snap: PlayerSnapshot = initialPlayerSnapshot();
@@ -379,6 +418,7 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
       // mpv may not deliver an empty sub-text event when the track is disabled.
       snap.subText = "";
       snap.subStartSec = 0;
+      snap.subEndSec = undefined;
     }
   };
   let subtitleAddSelectionId = 0;
@@ -454,6 +494,8 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
           });
           continue;
         }
+      } else {
+        preparedCues = await parseLocalSubtitleCues(mpvUrl, { lang: subtitle.lang });
       }
       if (expectedLoadId !== mediaLoadId) {
         cleanup?.();
@@ -1356,6 +1398,7 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
       primarySubtitleOff = false;
       snap.subText = "";
       snap.subStartSec = 0;
+      snap.subEndSec = undefined;
       snap.secondarySubText = "";
       secondarySid = null;
       snap.positionSec = 0;
@@ -1519,6 +1562,7 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
       lastUserSeekAt = Date.now();
       snap.subText = "";
       snap.subStartSec = 0;
+      snap.subEndSec = undefined;
       snap.secondarySubText = "";
       emit();
       const flags = precision === "keyframes" ? "absolute+keyframes" : "absolute+exact";
@@ -1707,8 +1751,12 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
       const requestMediaRevision = mediaRevision;
       const norm = filePath.replace(/\\/g, "/");
       const existingMeta = urlByExternalFilename.get(norm);
+      let cuesUpdated = false;
       if (existingMeta) {
-        if (updates?.cues) existingMeta.cues = updates.cues;
+        if (updates?.cues) {
+          existingMeta.cues = updates.cues;
+          cuesUpdated = true;
+        }
         if (updates?.title) existingMeta.title = updates.title;
       }
       if (updates?.title) {
@@ -1718,7 +1766,9 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
           changed = true;
           return { ...track, title: updates.title };
         });
-        if (changed) emit();
+        if (changed || cuesUpdated) emit();
+      } else if (cuesUpdated) {
+        emit();
       }
       try {
         return await enqueueSubtitleTransition(async () => {
@@ -2064,6 +2114,12 @@ export function createMpvBridge(mpvOptions?: MpvOptions): PlayerBridge {
         }
         return false;
       }
+    } else if (!preparedCues && !metadata?.cues) {
+      preparedCues = await parseLocalSubtitleCues(url, {
+        encoding: metadata?.encoding,
+        lang: addLang,
+        format: metadata?.format,
+      });
     }
     if (requestMediaRevision !== mediaRevision) {
       preparedCleanup?.();

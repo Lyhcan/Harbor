@@ -1110,6 +1110,14 @@ const settingsRefinements: Record<string, string> = {
     "{key} ist derzeit {action} zugewiesen. Belege zuerst {action} neu, damit Auswählen und Zurück immer belegt bleiben.",
   "{key} is reserved for {role} while browsing. Use a combination with {mods} or pick another button.":
     "{key} ist beim Stöbern für {role} reserviert. Nutze eine Kombination mit {mods} oder wähle eine andere Taste.",
+  "Jump across lines at word edges": "An Wortgrenzen zur nächsten Zeile springen",
+  "When navigating words in Word lookup, stepping past the first or last word jumps to the previous or next subtitle line.":
+    "Beim Navigieren zwischen Wörtern in Word lookup springt das Überschreiten des ersten oder letzten Worts zur vorherigen oder nächsten Untertitelzeile.",
+  "When jumping to the previous line": "Beim Sprung zur vorherigen Zeile",
+  "Choose which word is highlighted after stepping backward across a subtitle edge.":
+    "Wähle, welches Wort nach dem Zurückspringen über den Zeilenanfang hervorgehoben wird.",
+  "Last word": "Letztes Wort",
+  "First word": "Erstes Wort",
 };
 
 export default settingsRefinements;

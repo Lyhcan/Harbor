@@ -26,6 +26,13 @@ import type { UiLanguage } from "@/lib/i18n/languages";
 import type { DisplaySelection } from "@/lib/monitors";
 import type { WordAudioSource } from "@/lib/mining/word-audio-core";
 import type { AiSubtitlesSettings } from "@/lib/ai-subtitles/settings";
+import type {
+  SubHistoryCorner,
+  SubHistoryLayout,
+  SubHistoryLineClickAction,
+  SubHistoryScope,
+  SubLookupEdgePrevLanding,
+} from "@/lib/player/subtitle-history-config";
 
 export type StreamingService =
   | "netflix"
@@ -952,6 +959,28 @@ export type Settings = {
   subLookupPauseOnHover: boolean;
   // Keep player controls hidden during automatic Word lookup pauses and suppress controller chrome wake.
   subLookupKeepScreenClean: boolean;
+  // Jump to the next/previous subtitle line when stepping past the last/first word in Word lookup.
+  subLookupEdgeWrap: boolean;
+  // Where Word lookup lands when stepping backward across the start of a subtitle line.
+  subLookupEdgePrevLanding: SubLookupEdgePrevLanding;
+  // Subtitle history overlay preferences (consumed in the overlay stage).
+  subHistoryLayout: SubHistoryLayout;
+  subHistoryCorner: SubHistoryCorner;
+  subHistoryMatchTheme: boolean;
+  subHistoryBgColor: string;
+  subHistoryTextColor: string;
+  subHistoryAccentColor: string;
+  subHistoryOpacity: number;
+  subHistoryBlur: number;
+  subHistoryFontSize: number;
+  subHistoryWidth: number;
+  subHistoryMaxHeight: number;
+  subHistoryMaxLines: number;
+  subHistoryShowTimestamps: boolean;
+  subHistoryShowSecondary: boolean;
+  subHistoryAutoScroll: boolean;
+  subHistoryScope: SubHistoryScope;
+  subHistoryLineClickAction: SubHistoryLineClickAction;
   // Keep the popup open when the pointer leaves it; it then closes on a click
   // outside it or Escape.
   subLookupStayOpen: boolean;

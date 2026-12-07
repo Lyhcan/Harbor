@@ -1111,6 +1111,14 @@ const settingsRefinements: Record<string, string> = {
     "{key} is currently bound to {action}. Rebind {action} first so Select and Back always stay assigned.",
   "{key} is reserved for {role} while browsing. Use a combination with {mods} or pick another button.":
     "{key} is reserved for {role} while browsing. Use a combination with {mods} or pick another button.",
+  "Jump across lines at word edges": "Jump across lines at word edges",
+  "When navigating words in Word lookup, stepping past the first or last word jumps to the previous or next subtitle line.":
+    "When navigating words in Word lookup, stepping past the first or last word jumps to the previous or next subtitle line.",
+  "When jumping to the previous line": "When jumping to the previous line",
+  "Choose which word is highlighted after stepping backward across a subtitle edge.":
+    "Choose which word is highlighted after stepping backward across a subtitle edge.",
+  "Last word": "Last word",
+  "First word": "First word",
 };
 
 export default settingsRefinements;

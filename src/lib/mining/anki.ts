@@ -4,6 +4,7 @@ import type { DictTerm } from "./dictionary";
 import { aiTextToHtml } from "./ai-explain";
 import { escapeHtml, termGlossaryHtml } from "./glossary-html";
 import { firstWordAudio } from "./word-audio";
+import { getPlaybackPosition } from "@/lib/player/playback-clock";
 import { subToPlaybackTime, type SubTiming } from "@/lib/player/sub-timing";
 
 export function ankiInvoke<T = unknown>(
@@ -97,6 +98,8 @@ export type MiningContext = {
   // Added from the AI explanation's own button: "Definition (selected
   // dictionary)" holds the explanation instead of the entry's definitions.
   definitionFromAi?: boolean;
+  // Current playback position override (for deterministic testing).
+  playbackPositionSec?: number;
 };
 
 export function furiganaAnki(term: DictTerm): string {
@@ -134,6 +137,53 @@ export async function storeMedia(
 export function dataUrlBase64(url: string): string {
   const i = url.indexOf(",");
   return i >= 0 ? url.slice(i + 1) : url;
+}
+
+export const SCREENSHOT_AT_SEC_THRESHOLD_SEC = 0.5;
+
+/** Picks a timestamp screenshot target (`atSec`) when the mined speech range
+ *  differs from the live playhead by more than 0.5 s; returns undefined when
+ *  the live video frame is already within the spoken line. */
+export function resolveScreenshotAtSec(
+  range: { start: number | null; end: number | null },
+  currentPlaybackSec: number | null | undefined,
+): number | undefined {
+  if (
+    range.start == null ||
+    !Number.isFinite(range.start) ||
+    currentPlaybackSec == null ||
+    !Number.isFinite(currentPlaybackSec)
+  ) {
+    return undefined;
+  }
+  const start = Math.max(0, range.start);
+  const end =
+    range.end != null && Number.isFinite(range.end) && range.end > start ? range.end : start;
+  if (
+    currentPlaybackSec >= start - SCREENSHOT_AT_SEC_THRESHOLD_SEC &&
+    currentPlaybackSec <= end + SCREENSHOT_AT_SEC_THRESHOLD_SEC
+  ) {
+    return undefined;
+  }
+  return Math.max(0, (start + end) / 2);
+}
+
+/** Captures an Anki screenshot data URL, seeking a helper mpv to the spoken
+ *  line's midpoint when mining a past line, with fallback to the live frame. */
+export async function captureAnkiScreenshot(
+  range: { start: number | null; end: number | null },
+  warn: (m: string) => void,
+  currentPlaybackSec: number | null | undefined = getPlaybackPosition(),
+): Promise<string> {
+  const atSec = resolveScreenshotAtSec(range, currentPlaybackSec);
+  if (atSec !== undefined) {
+    try {
+      return await invoke<string>("mpv_screenshot_data_url", { atSec });
+    } catch {
+      warn("Timestamp screenshot failed; used current frame instead");
+    }
+  }
+  return invoke<string>("mpv_screenshot_data_url");
 }
 
 // mpv's sub-start/sub-end leave sub-delay and the frame-rate correction out,
@@ -214,7 +264,8 @@ async function fieldValue(
         warn("Screenshot needs the mpv player");
         return "";
       }
-      const url = await invoke<string>("mpv_screenshot_data_url");
+      const line = linePlaybackTime(settings, ctx);
+      const url = await captureAnkiScreenshot(line, warn, ctx.playbackPositionSec);
       const name = await storeMedia(settings, `harbor_${stamp()}.jpg`, dataUrlBase64(url));
       return `<img src="${escapeHtml(name)}">`;
     }

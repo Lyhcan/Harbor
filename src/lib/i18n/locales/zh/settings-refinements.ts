@@ -1035,6 +1035,14 @@ const settingsRefinements: Record<string, string> = {
     "{key} 当前已绑定到 {action}。请先重新绑定 {action}，以确保“选择”和“返回”始终保持分配。",
   "{key} is reserved for {role} while browsing. Use a combination with {mods} or pick another button.":
     "{key} 在浏览时保留用于“{role}”。请配合 {mods} 使用组合键或选择其他按键。",
+  "Jump across lines at word edges": "在词边界跨行跳转",
+  "When navigating words in Word lookup, stepping past the first or last word jumps to the previous or next subtitle line.":
+    "在 Word lookup 中浏览单词时，超出第一个或最后一个词后将自动跳转到上一行或下一行字幕。",
+  "When jumping to the previous line": "跳转到上一行时",
+  "Choose which word is highlighted after stepping backward across a subtitle edge.":
+    "选择跨过字幕起点向后跳转后高亮显示哪一个词。",
+  "Last word": "最后一个词",
+  "First word": "第一个词",
 };
 
 export default settingsRefinements;

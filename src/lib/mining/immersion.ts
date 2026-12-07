@@ -4,11 +4,12 @@ import {
   addNoteFromLookup,
   ankiInvoke,
   ankiModelFields,
-  dataUrlBase64,
+  captureAnkiScreenshot,
   noteFieldsFromLookup,
   stamp,
   storeMedia,
   type MiningContext,
+  dataUrlBase64,
 } from "./anki";
 import { locateWord, type WordSelection } from "@/lib/player/word-selection";
 import { escapeHtml } from "./glossary-html";
@@ -111,8 +112,12 @@ async function sentenceAudio(settings: Settings, clip: ImmersionClip): Promise<s
   return `[sound:${name}]`;
 }
 
-async function picture(settings: Settings): Promise<string> {
-  const url = await invoke<string>("mpv_screenshot_data_url");
+async function picture(
+  settings: Settings,
+  clip: ImmersionClip,
+  warn: (m: string) => void,
+): Promise<string> {
+  const url = await captureAnkiScreenshot({ start: clip.start, end: clip.end }, warn);
   const name = await storeMedia(settings, `harbor_${stamp()}.jpg`, dataUrlBase64(url));
   return `<img src="${escapeHtml(name)}">`;
 }
@@ -156,7 +161,7 @@ function sentenceProfile(
   for (const [field, src] of Object.entries(settings.ankiFieldMap || {})) {
     if (SENTENCE_SOURCES.has(src)) fields[field] = async () => sentenceHtml(clip.sentence);
     else if (src === "sentence-audio") fields[field] = () => sentenceAudio(settings, clip);
-    else if (src === "picture") fields[field] = () => picture(settings);
+    else if (src === "picture") fields[field] = () => picture(settings, clip, warn);
     else if (src === "clip") fields[field] = () => animatedClip(settings, clip, warn);
     else if (src === "title") fields[field] = async () => escapeHtml(title);
   }

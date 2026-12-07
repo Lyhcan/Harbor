@@ -1097,6 +1097,14 @@ const settingsRefinements: Record<string, string> = {
     "{key} jest obecnie przypisany do {action}. Zmień najpierw {action}, aby Wybierz i Wstecz pozostały zawsze przypisane.",
   "{key} is reserved for {role} while browsing. Use a combination with {mods} or pick another button.":
     "{key} jest zarezerwowany dla akcji {role} podczas przeglądania. Użyj kombinacji z {mods} lub wybierz inny przycisk.",
+  "Jump across lines at word edges": "Przeskakuj między wierszami na krawędziach słów",
+  "When navigating words in Word lookup, stepping past the first or last word jumps to the previous or next subtitle line.":
+    "Podczas nawigacji po słowach w Word lookup wyjście poza pierwsze lub ostatnie słowo przenosi do poprzedniego lub następnego wiersza napisów.",
+  "When jumping to the previous line": "Po przejściu do poprzedniego wiersza",
+  "Choose which word is highlighted after stepping backward across a subtitle edge.":
+    "Wybierz, które słowo zostanie podświetlone po cofnięciu się poza początek wiersza napisów.",
+  "Last word": "Ostatnie słowo",
+  "First word": "Pierwsze słowo",
 };
 
 export default settingsRefinements;
