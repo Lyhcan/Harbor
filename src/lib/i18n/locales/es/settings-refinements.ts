@@ -990,6 +990,30 @@ const settingsRefinements: Record<string, string> = {
   "What the secondary button (X / Square) does when a card is focused while browsing.":
     "Qué hace el botón secundario (X / Cuadrado) cuando una tarjeta tiene el foco al navegar.",
   "Context menu": "Menú contextual",
+  "Keep the screen clean during Word lookup": "Mantener la pantalla limpia durante Word lookup",
+  "Hides player controls during automatic Word lookup pauses and prevents controller navigation from waking them. Manual pauses are unaffected.":
+    "Oculta los controles del reproductor durante las pausas automáticas de Word lookup y evita que la navegación con mando los muestre. Las pausas manuales no cambian.",
+  "Controller Back button in dictionary popup": "Botón Atrás del mando en el popup del diccionario",
+  "Choose what B / Circle does while the dictionary popup is open during Word lookup.":
+    "Elige qué hace B / Círculo mientras el popup del diccionario está abierto en Word lookup.",
+  "Close popup (hold to exit Word lookup)": "Cerrar popup (mantener para salir de Word lookup)",
+  "Exit Word lookup immediately": "Salir de Word lookup inmediatamente",
+  "Controller quick action (Y / Triangle) in dictionary popup":
+    "Acción rápida del mando (Y / Triángulo) en el popup del diccionario",
+  "Runs on the currently focused term in the dictionary popup (or the first term if none is focused).":
+    "Se ejecuta en el término enfocado en el popup del diccionario (o en el primero si ninguno tiene el foco).",
+  "Play word audio": "Reproducir audio de la palabra",
+  "Add to Anki": "Añadir a Anki",
+  "AI explain": "Explicar con IA",
+  "Reset {label}": "Restablecer {label}",
+  Seek: "Búsqueda",
+  Volume: "Volumen",
+  "Focus navigation menu": "Enfocar menú de navegación",
+  "Move focus to the main navigation bar from anywhere outside the player.":
+    "Mueve el foco a la barra de navegación principal desde cualquier lugar fuera del reproductor.",
+  "Focus player controls": "Enfocar controles del reproductor",
+  "Focus the player control bar to navigate its buttons with the D-pad or arrow keys. Press again or press Back to return to playback shortcuts.":
+    "Enfoca la barra de controles del reproductor para navegar por sus botones con la cruceta o las flechas. Pulsa de nuevo o pulsa Atrás para volver a los atajos de reproducción.",
 };
 
 export default settingsRefinements;

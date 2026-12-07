@@ -994,6 +994,30 @@ const settingsRefinements: Record<string, string> = {
   "What the secondary button (X / Square) does when a card is focused while browsing.":
     "Action du bouton secondaire (X / Carré) lorsqu'une carte est sélectionnée lors de la navigation.",
   "Context menu": "Menu contextuel",
+  "Keep the screen clean during Word lookup": "Garder l'écran épuré pendant Word lookup",
+  "Hides player controls during automatic Word lookup pauses and prevents controller navigation from waking them. Manual pauses are unaffected.":
+    "Masque les contrôles du lecteur pendant les pauses automatiques de Word lookup et empêche la navigation à la manette de les afficher. Les pauses manuelles restent inchangées.",
+  "Controller Back button in dictionary popup": "Bouton Retour de la manette dans le popup du dictionnaire",
+  "Choose what B / Circle does while the dictionary popup is open during Word lookup.":
+    "Choisissez l'action de B / Croix-Rond (Cercle) lorsque le popup du dictionnaire est ouvert pendant Word lookup.",
+  "Close popup (hold to exit Word lookup)": "Fermer le popup (maintenir pour quitter Word lookup)",
+  "Exit Word lookup immediately": "Quitter Word lookup immédiatement",
+  "Controller quick action (Y / Triangle) in dictionary popup":
+    "Action rapide de la manette (Y / Triangle) dans le popup du dictionnaire",
+  "Runs on the currently focused term in the dictionary popup (or the first term if none is focused).":
+    "S'exécute sur le terme sélectionné dans le popup du dictionnaire (ou le premier si aucun n'est sélectionné).",
+  "Play word audio": "Lire l'audio du mot",
+  "Add to Anki": "Ajouter à Anki",
+  "AI explain": "Expliquer avec l'IA",
+  "Reset {label}": "Réinitialiser {label}",
+  Seek: "Position",
+  Volume: "Volume",
+  "Focus navigation menu": "Activer le menu de navigation",
+  "Move focus to the main navigation bar from anywhere outside the player.":
+    "Déplace le focus vers la barre de navigation principale depuis n'importe où hors du lecteur.",
+  "Focus player controls": "Activer les commandes du lecteur",
+  "Focus the player control bar to navigate its buttons with the D-pad or arrow keys. Press again or press Back to return to playback shortcuts.":
+    "Place le focus sur la barre de commandes du lecteur pour naviguer entre ses boutons avec la croix directionnelle ou les flèches. Appuyez à nouveau ou sur Retour pour revenir aux raccourcis de lecture.",
 };
 
 export default settingsRefinements;

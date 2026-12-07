@@ -4,6 +4,10 @@ import type {
   ControllerCardSecondaryAction,
   ControllerContinueTapAction,
 } from "@/lib/gamepad/card-actions-config";
+import type {
+  ControllerLookupPopupBackAction,
+  ControllerLookupPopupQuickAction,
+} from "@/lib/gamepad/lookup-popup-config";
 import type { ControllerCursorId } from "@/lib/gamepad/cursor";
 import type { FocusOutlineColor, FocusOutlineStyle } from "@/lib/gamepad/focus-ring";
 import type { ControllerStickRole } from "@/lib/gamepad/sticks";
@@ -257,6 +261,8 @@ export type Settings = {
   controllerContinueCardTapAction: ControllerContinueTapAction;
   controllerCardHoldAction: ControllerCardHoldAction;
   controllerCardSecondaryAction: ControllerCardSecondaryAction;
+  controllerLookupPopupBackAction: ControllerLookupPopupBackAction;
+  controllerLookupPopupQuickAction: ControllerLookupPopupQuickAction;
   trailerQuality: "auto" | "360p" | "720p" | "1080p" | "best";
   autoplayTrailerQuality: Settings["trailerQuality"];
   detailTrailerAutoplay: boolean;
@@ -942,6 +948,8 @@ export type Settings = {
   // back to subLookupLanguage.
   subLookupLanguageFromTrack: boolean;
   subLookupPauseOnHover: boolean;
+  // Keep player controls hidden during automatic Word lookup pauses and suppress controller chrome wake.
+  subLookupKeepScreenClean: boolean;
   // Keep the popup open when the pointer leaves it; it then closes on a click
   // outside it or Escape.
   subLookupStayOpen: boolean;

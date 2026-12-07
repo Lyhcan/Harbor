@@ -32,6 +32,7 @@ export function StremioVolume({
   const { settings } = useSettings();
   const boostMax = Math.max(1, Math.min(VOL_MAX, settings.volumeBoostMax || 2));
   const [hover, setHover] = useState(false);
+  const [focused, setFocused] = useState(false);
   const [pinned, setPinned] = useState(false);
   const [barNear, setBarNear] = useState(false);
   const allowBoost = capabilities.engine === "mpv" && boostMax > 1;
@@ -74,7 +75,7 @@ export function StremioVolume({
     onVolume(Math.round(next * 100) / 100);
   };
 
-  const showPopup = (hover || pinned) && style === "slider";
+  const showPopup = (hover || pinned || focused) && style === "slider";
   const barWide = barNear || pinned;
   const breakPct = NORMAL_FRACTION * 100;
   const trackGradient = allowBoost
@@ -153,6 +154,11 @@ export function StremioVolume({
         if (e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget)) return;
         setHover(false);
       }}
+      onFocusCapture={() => setFocused(true)}
+      onBlurCapture={(e) => {
+        if (e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget)) return;
+        setFocused(false);
+      }}
       onWheel={onWheel}
     >
       {showPopup ? (
@@ -192,13 +198,32 @@ export function StremioVolume({
       >
         <div
           ref={trackRef}
+          role="slider"
+          tabIndex={showPopup ? 0 : -1}
+          data-focusable={showPopup ? "true" : undefined}
+          data-tv-slider-axis="vertical"
+          aria-label={tr("Volume")}
+          aria-valuemin={0}
+          aria-valuemax={Math.round(max * 100)}
+          aria-valuenow={pct}
+          aria-valuetext={`${pct}%`}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerUp}
           onMouseEnter={() => setBarNear(true)}
           onMouseLeave={() => setBarNear(false)}
-          className={`relative flex ${compact ? "h-32 w-7" : "h-44 w-9"} cursor-pointer touch-none items-stretch justify-center`}
+          onFocus={() => setBarNear(true)}
+          onBlur={() => setBarNear(false)}
+          onKeyDown={(e) => {
+            if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+            e.preventDefault();
+            e.stopPropagation();
+            const step = e.key === "ArrowUp" ? 0.05 : -0.05;
+            const next = Math.max(0, Math.min(max, v + step));
+            onVolume(Math.round(next * 100) / 100);
+          }}
+          className={`relative flex ${compact ? "h-32 w-7" : "h-44 w-9"} cursor-pointer touch-none items-stretch justify-center rounded-full`}
         >
           <div
             className="relative self-stretch rounded-full bg-white/25 transition-[width] duration-150 ease-out"

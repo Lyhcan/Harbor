@@ -39,8 +39,15 @@ import {
   wordAudioSourceEntries,
   type WordAudioCandidate,
 } from "@/lib/mining/word-audio";
-import { onLookupCommand } from "@/lib/player/lookup-nav";
+import { getTvFocusState } from "@/lib/keyboard-navigation";
+import { CONTROLLER_CONTEXT_ACTION_EVENT } from "@/lib/player/input-scope";
+import {
+  isLookupNavActive,
+  onLookupCommand,
+  sendLookupCommand,
+} from "@/lib/player/lookup-nav";
 import { POPUP_BASE_WIDTH, sanitizePopupSize } from "@/lib/player/lookup-popup-size";
+import { usePlayerMenuScope } from "@/lib/player/use-player-menu-scope";
 
 const MAX_TERMS = 8;
 // Wait this long before an automatic AI request, so sweeping the mouse
@@ -109,9 +116,19 @@ export function LookupPopup({ result, anchor, mining, onEnter, onLeave }: Props)
     return () => window.removeEventListener("resize", place);
   }, [anchor, result, scale]);
 
+  usePlayerMenuScope({
+    open: true,
+    kind: "lookup-popup",
+    containerRef: ref,
+    onClose: () => sendLookupCommand("closePopup"),
+    keepChromeOpen: false,
+    autoFocus: () => isLookupNavActive() || getTvFocusState().modality === "keys",
+    restoreFocus: false,
+  });
+
   // Keyboard and controller lookup bindings (see lookup-nav). The buttons are
   // clicked rather than re-implemented so they keep their own states (busy,
-  // duplicate, next voice). Only the first entry's buttons are used.
+  // duplicate, next voice), targeting the focused term first with first-term fallback.
   const aiRef = useRef(ai);
   aiRef.current = ai;
   const scaleRef = useRef(scale);
@@ -122,10 +139,21 @@ export function LookupPopup({ result, anchor, mining, onEnter, onLeave }: Props)
       onLookupCommand((cmd, amount) => {
         const el = ref.current;
         if (!el) return false;
-        if (cmd === "anki") el.querySelector<HTMLButtonElement>("[data-hb-anki-add]")?.click();
-        else if (cmd === "audio")
-          el.querySelector<HTMLButtonElement>("[data-hb-word-audio]:not(:disabled)")?.click();
-        else if (cmd === "ai") {
+        const activeTerm =
+          document.activeElement instanceof Element
+            ? document.activeElement.closest(".hb-lookup-popup [data-hb-term-entry]")
+            : null;
+        if (cmd === "anki") {
+          const btn =
+            activeTerm?.querySelector<HTMLButtonElement>("[data-hb-anki-add]") ??
+            el.querySelector<HTMLButtonElement>("[data-hb-anki-add]");
+          btn?.click();
+        } else if (cmd === "audio") {
+          const btn =
+            activeTerm?.querySelector<HTMLButtonElement>("[data-hb-word-audio]:not(:disabled)") ??
+            el.querySelector<HTMLButtonElement>("[data-hb-word-audio]:not(:disabled)");
+          btn?.click();
+        } else if (cmd === "ai") {
           if (!aiUsable) return false;
           void aiRef.current.generate(aiRef.current.state !== "manual");
         } else if (cmd === "scrollDown" || cmd === "scrollUp") {
@@ -143,18 +171,18 @@ export function LookupPopup({ result, anchor, mining, onEnter, onLeave }: Props)
     return Array.from(byDict, ([d, s]) => scopedDictionaryCss(d, s)).join("\n");
   }, [terms]);
 
-  const host = document.querySelector("[data-harbor-player]") ?? document.body;
   return createPortal(
     <div
       ref={ref}
       role="dialog"
       aria-label="Dictionary"
+      data-tv-focus-scope="true"
       onPointerEnter={onEnter}
       onPointerLeave={(e) => onLeave(!e.nativeEvent.isTrusted)}
       onMouseDown={(e) => e.stopPropagation()}
       onClick={(e) => e.stopPropagation()}
       onWheel={(e) => e.stopPropagation()}
-      className="hb-lookup-popup pointer-events-auto fixed select-text z-[95] overflow-y-auto overscroll-contain rounded-2xl border border-edge-soft bg-elevated/95 text-ink shadow-[0_18px_60px_rgba(0,0,0,0.55)] backdrop-blur-md"
+      className="hb-lookup-popup pointer-events-auto fixed select-text z-[950] overflow-y-auto overscroll-contain rounded-2xl border border-edge-soft bg-elevated/95 text-ink shadow-[0_18px_60px_rgba(0,0,0,0.55)] backdrop-blur-md"
       style={{
         width: `min(${Math.round(POPUP_BASE_WIDTH * scale)}px, calc(100vw - 24px))`,
         left: pos?.left ?? -9999,
@@ -184,7 +212,7 @@ export function LookupPopup({ result, anchor, mining, onEnter, onLeave }: Props)
         ))}
       </div>
     </div>,
-    host,
+    document.body,
   );
 }
 
@@ -317,6 +345,7 @@ function AiExplanationBox({
               <button
                 type="button"
                 title="Cancel"
+                aria-label="Cancel"
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={ai.cancel}
                 className="flex h-6 w-6 items-center justify-center rounded-md text-ink-muted hover:bg-ink/10 hover:text-ink"
@@ -327,6 +356,7 @@ function AiExplanationBox({
             <button
               type="button"
               title={ai.state === "manual" ? "Generate explanation" : "Regenerate explanation"}
+              aria-label={ai.state === "manual" ? "Generate explanation" : "Regenerate explanation"}
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => void ai.generate(ai.state !== "manual")}
               className="flex h-6 items-center gap-1 rounded-md px-1.5 text-[11px] font-semibold text-ink-muted hover:bg-ink/10 hover:text-ink"
@@ -407,7 +437,7 @@ function TermEntry({ term, mining }: { term: DictTerm; mining: Omit<MiningContex
   );
 
   return (
-    <div className="flex flex-col gap-2 px-4 py-3">
+    <div data-hb-term-entry="" className="flex flex-col gap-2 px-4 py-3">
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col">
           <span lang="ja" className="text-[26px] font-semibold leading-[1.35] tracking-tight">
@@ -530,8 +560,15 @@ function WordAudioButton({ term }: { term: DictTerm }) {
   const [playing, setPlaying] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [anchorRect, setAnchorRect] = useState<DOMRect | null>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
+  const btnRef = useRef<HTMLButtonElement>(null);
   const sourcesKey = JSON.stringify([settings.wordAudioSources, settings.localAudioDbPath]);
+
+  const toggleMenu = useCallback(() => {
+    setAnchorRect(btnRef.current?.getBoundingClientRect() ?? null);
+    setMenuOpen((o) => !o);
+  }, []);
 
   useEffect(() => {
     setList(null);
@@ -542,18 +579,32 @@ function WordAudioButton({ term }: { term: DictTerm }) {
   }, [term.headword, term.reading, sourcesKey]);
 
   useEffect(() => {
+    const btn = btnRef.current;
+    if (!btn) return;
+    const onContextAction = (e: Event) => {
+      e.preventDefault();
+      toggleMenu();
+    };
+    btn.addEventListener(CONTROLLER_CONTEXT_ACTION_EVENT, onContextAction);
+    return () => btn.removeEventListener(CONTROLLER_CONTEXT_ACTION_EVENT, onContextAction);
+  }, [toggleMenu]);
+
+  useEffect(() => {
     if (!menuOpen) return;
     const onDown = (e: PointerEvent) => {
-      if (!(e.target instanceof Node) || !wrapRef.current?.contains(e.target)) setMenuOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setMenuOpen(false);
+      const target = e.target;
+      if (
+        target instanceof Node &&
+        (wrapRef.current?.contains(target) ||
+          (target instanceof Element && target.closest("[data-hb-word-audio-menu]")))
+      ) {
+        return;
+      }
+      setMenuOpen(false);
     };
     window.addEventListener("pointerdown", onDown, true);
-    window.addEventListener("keydown", onKey, true);
     return () => {
       window.removeEventListener("pointerdown", onDown, true);
-      window.removeEventListener("keydown", onKey, true);
     };
   }, [menuOpen]);
 
@@ -594,25 +645,36 @@ function WordAudioButton({ term }: { term: DictTerm }) {
   };
 
   const none = list !== null && list.length === 0;
+  const audioTitle =
+    err ??
+    (none
+      ? "No audio found for this word"
+      : playing
+        ? `${playing} — click again for the next voice, right-click for the sources`
+        : "Play the word. Right-click for the sources.");
   return (
     <div ref={wrapRef} className="relative">
       <button
+        ref={btnRef}
         type="button"
         data-hb-word-audio=""
         disabled={none}
-        title={
-          err ??
-          (none
-            ? "No audio found for this word"
-            : playing
-              ? `${playing} — click again for the next voice, right-click for the sources`
-              : "Play the word. Right-click for the sources.")
-        }
+        title={audioTitle}
+        aria-label={audioTitle}
+        aria-haspopup="menu"
+        aria-expanded={menuOpen}
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => void play()}
         onContextMenu={(e) => {
           e.preventDefault();
-          setMenuOpen((o) => !o);
+          toggleMenu();
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) {
+            e.preventDefault();
+            e.stopPropagation();
+            toggleMenu();
+          }
         }}
         className="flex h-8 w-8 items-center justify-center rounded-lg border border-edge-soft text-ink-muted transition-colors hover:border-edge hover:text-ink disabled:opacity-35"
       >
@@ -622,7 +684,14 @@ function WordAudioButton({ term }: { term: DictTerm }) {
           <Volume2 size={15} strokeWidth={2.2} />
         )}
       </button>
-      {menuOpen && <WordAudioMenu term={term} settings={settings} />}
+      {menuOpen && (
+        <WordAudioMenu
+          term={term}
+          settings={settings}
+          anchor={anchorRect}
+          onClose={() => setMenuOpen(false)}
+        />
+      )}
     </div>
   );
 }
@@ -640,12 +709,48 @@ async function audioLoads(candidate: WordAudioCandidate): Promise<boolean> {
 
 // The enabled sources, like Yomitan's audio menu: a source plays its first
 // voice, and a source with several voices lists each of them.
-function WordAudioMenu({ term, settings }: { term: DictTerm; settings: Settings }) {
+function WordAudioMenu({
+  term,
+  settings,
+  anchor,
+  onClose,
+}: {
+  term: DictTerm;
+  settings: Settings;
+  anchor: DOMRect | null;
+  onClose: () => void;
+}) {
   // The menu closes when the word or the sources change, so these stay put while it is open.
   const [entries] = useState(() => wordAudioSourceEntries(settings, term.headword, term.reading));
   const [found, setFound] = useState<Record<number, WordAudioCandidate[]>>({});
   const [status, setStatus] = useState<Record<string, AudioRowStatus>>({});
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   const mark = (key: string, s: AudioRowStatus) => setStatus((m) => ({ ...m, [key]: s }));
+
+  usePlayerMenuScope({
+    open: true,
+    kind: "sub-popover",
+    parentScope: "lookup-popup",
+    keepChromeOpen: false,
+    containerRef: menuRef,
+    onClose,
+    autoFocus: () => isLookupNavActive() || getTvFocusState().modality === "keys",
+    restoreFocus: true,
+  });
+
+  useLayoutEffect(() => {
+    const el = menuRef.current;
+    if (!el || !anchor) return;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const w = el.offsetWidth || 190;
+    const h = el.offsetHeight || 160;
+    const left = Math.max(12, Math.min(vw - w - 12, anchor.right - w));
+    const below = anchor.bottom + 4 + h <= vh - 12;
+    const top = below ? anchor.bottom + 4 : Math.max(12, anchor.top - h - 4);
+    setPos({ top, left });
+  }, [anchor, entries.length]);
 
   // Every source is checked as the menu opens, so each row already shows
   // whether it has audio. Lists and loaded audio are cached, so what the
@@ -731,10 +836,20 @@ function WordAudioMenu({ term, settings }: { term: DictTerm; settings: Settings 
     });
   });
 
-  return (
+  return createPortal(
     <div
+      ref={menuRef}
       role="menu"
-      className="absolute right-0 top-full z-10 mt-1 flex min-w-[190px] flex-col rounded-lg border border-edge-soft bg-elevated py-1 shadow-[0_10px_30px_rgba(0,0,0,0.45)]"
+      aria-label="Word audio sources"
+      data-hb-word-audio-menu=""
+      data-tv-focus-scope="true"
+      onMouseDown={(e) => e.stopPropagation()}
+      onClick={(e) => e.stopPropagation()}
+      style={{
+        left: pos?.left ?? (anchor ? Math.max(12, anchor.right - 190) : -9999),
+        top: pos?.top ?? (anchor ? anchor.bottom + 4 : -9999),
+      }}
+      className="fixed z-[960] flex max-h-[60vh] min-w-[190px] flex-col overflow-y-auto rounded-lg border border-edge-soft bg-elevated py-1 shadow-[0_10px_30px_rgba(0,0,0,0.45)]"
     >
       {rows.map((row) => {
         const s = status[row.key];
@@ -763,7 +878,8 @@ function WordAudioMenu({ term, settings }: { term: DictTerm; settings: Settings 
           </button>
         );
       })}
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -886,14 +1002,16 @@ function AnkiButton({
       : msg);
   const icon = compact ? 12 : 14;
 
+  const openNotesTitle =
+    notes.length > 1 ? `Open the ${notes.length} notes in Anki` : "Open the note in Anki";
+
   return (
     <div className="flex items-center gap-1">
       {notes.length > 0 && (
         <button
           type="button"
-          title={
-            notes.length > 1 ? `Open the ${notes.length} notes in Anki` : "Open the note in Anki"
-          }
+          title={openNotesTitle}
+          aria-label={openNotesTitle}
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => void openNotesInAnki(settings, notes).catch(() => {})}
           className={
@@ -912,7 +1030,7 @@ function AnkiButton({
         onClick={add}
         data-hb-anki-add={compact ? undefined : ""}
         title={title}
-        aria-label={compact ? title : undefined}
+        aria-label={title}
         className={`flex items-center gap-1 font-semibold transition-colors ${
           compact ? "h-6 rounded-md px-1.5 text-[11px]" : "h-8 rounded-lg px-2.5 text-[12px]"
         } ${
@@ -961,5 +1079,5 @@ const POPUP_CSS = `
 .hb-gloss td, .hb-gloss th { border: 1px solid var(--color-edge-soft); padding: 0.1em 0.35em; }
 .hb-gloss .hb-dict-img { display: inline-block; max-width: 100%; vertical-align: middle; }
 .hb-gloss .hb-dict-link { text-decoration: underline; text-underline-offset: 2px; }
-.hb-gloss details > summary { cursor: pointer; color: var(--color-ink-muted); }
+.hb-gloss details > summary { cursor: pointer; color: var(--color-ink-muted); border-radius: 4px; }
 `;

@@ -5,7 +5,7 @@ import { GameAccessProvider } from "@/views/games/game-access-context";
 import { GameLibraryDock } from "@/views/games/game-library-dock";
 import { GameDockWelcome } from "@/views/games/game-dock-welcome";
 import { GameRouteLoading } from "@/views/games/game-route-loading";
-import { hasBackHandlers } from "@/lib/back-intercept";
+import { consumeBack, hasBackHandlers } from "@/lib/back-intercept";
 import { useSportsEnabled } from "@/lib/sports/enabled";
 import { usePlaylists } from "@/lib/iptv/playlists-store";
 import { SportsAccessGate } from "@/views/sports/access-gate";
@@ -176,6 +176,7 @@ import {
   torrentEngineSetOptions,
 } from "@/lib/torrent/local-engine";
 import { findHotkeyMatch, shouldHandleGlobalKeyboardEvent } from "@/lib/hotkeys";
+import { GLOBAL_HOTKEY_EVENT, type GlobalHotkeyDetail } from "@/lib/gamepad/dispatch";
 import { ViewProvider, useView, type Frame, type MetaFilter, type View } from "@/lib/view";
 import { requestOpenProfile, requestEditProfile } from "@/lib/social/open-profile";
 import { openNotificationCenter } from "@/lib/social/notification-open";
@@ -210,7 +211,9 @@ import {
   useKeyboardNavigation,
   tvFocus,
   focusTvPageDefault,
+  getNavFocusTarget,
   isVisible,
+  markTvKeysModality,
 } from "@/lib/keyboard-navigation";
 import { enterBigPicture, useBigPicture } from "@/lib/big-picture";
 import { moveMainToMonitor } from "@/lib/monitors";
@@ -218,7 +221,6 @@ import { BpErrorBoundary } from "@/views/big-picture/bp-error-boundary";
 import { shouldAutoStartBigPicture, shouldOfferBigPicture } from "@/views/big-picture/bp-logic";
 import { BigPictureEntryButton } from "@/views/big-picture/bp-entry-button";
 import { releaseBigPictureFullscreen } from "@/views/big-picture/use-bp-fullscreen";
-import { getNavFocusTarget } from "@/lib/keyboard-navigation/geometry";
 import { SFX } from "@/lib/sfx";
 import { startMediaSessionWindowTracking } from "@/lib/media-session";
 import { QueueBasket } from "@/components/queue-basket/queue-basket";
@@ -1101,12 +1103,13 @@ function Shell({ onReady }: { onReady?: () => void }) {
   }, [onReady, topKind]);
 
   const handleTvBack = useCallback(() => {
-    if (canGoBack || topKind !== "home" || hasBackHandlers()) {
+    if (consumeBack()) return true;
+    if (canGoBack) {
       goBack();
       return true;
     }
     return false;
-  }, [goBack, canGoBack, topKind]);
+  }, [goBack, canGoBack]);
 
   const handleTvBackToNav = useCallback(() => {
     window.scrollTo({ top: 0, left: 0, behavior: "smooth" });
@@ -1406,6 +1409,34 @@ function Shell({ onReady }: { onReady?: () => void }) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [settings.hotkeys]);
+
+  useEffect(() => {
+    const focusNav = () => {
+      if (player || bigPicture || document.querySelector('[data-harbor-multiview-active="true"]')) {
+        return;
+      }
+      markTvKeysModality();
+      handleTvBackToNav();
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (!shouldHandleGlobalKeyboardEvent(e) || e.repeat) return;
+      if (findHotkeyMatch(e, settings.hotkeys ?? {}, "Global") !== "globalFocusNav") return;
+      e.preventDefault();
+      e.stopPropagation();
+      focusNav();
+    };
+    const onPad = (ev: Event) => {
+      const { id, repeat } = (ev as CustomEvent<GlobalHotkeyDetail>).detail;
+      if (id !== "globalFocusNav" || repeat) return;
+      focusNav();
+    };
+    window.addEventListener("keydown", onKey, true);
+    window.addEventListener(GLOBAL_HOTKEY_EVENT, onPad);
+    return () => {
+      window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener(GLOBAL_HOTKEY_EVENT, onPad);
+    };
+  }, [bigPicture, handleTvBackToNav, player, settings.hotkeys]);
 
   useEffect(() => {
     if (typeof window === "undefined" || !("__TAURI_INTERNALS__" in window)) return;

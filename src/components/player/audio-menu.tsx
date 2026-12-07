@@ -9,6 +9,7 @@ import { useT } from "@/lib/i18n";
 import { useMenuSide } from "./menu-side";
 import { Tooltip } from "./transport/tooltip";
 import { watchOutsideMouseDown } from "@/lib/player/overlay-dismiss";
+import { usePlayerMenuScope } from "@/lib/player/use-player-menu-scope";
 
 type Props = {
   tracks: TrackInfo[];
@@ -36,8 +37,17 @@ export function AudioMenu(props: Props) {
   const [open, setOpen] = useState(false);
   const [forceInline, setForceInline] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const { measure } = useMenuSide(wrap, 360);
   const useOverlay = props.useOverlayPopup === true;
+  const inlineOpen = open && (forceInline || !useOverlay);
+  usePlayerMenuScope({
+    open: inlineOpen,
+    kind: "player-menu",
+    containerRef: panelRef,
+    onClose: () => setOpen(false),
+    keepChromeOpen: true,
+  });
   const propsRef = useRef(props);
   propsRef.current = props;
   const onOpenChange = props.onOpenChange;
@@ -129,7 +139,11 @@ export function AudioMenu(props: Props) {
         </button>
       </Tooltip>
       {open && (forceInline || !useOverlay) && (
-        <div className="fixed end-14 bottom-[150px] flex max-h-[calc(100vh-174px)] w-[360px] max-w-[calc(100vw-72px)] flex-col overflow-hidden rounded-md bg-elevated shadow-[0_10px_30px_-12px_rgba(0,0,0,0.6)] animate-menu-pop">
+        <div
+          ref={panelRef}
+          data-tv-focus-scope="true"
+          className="fixed end-14 bottom-[150px] flex max-h-[calc(100vh-174px)] w-[360px] max-w-[calc(100vw-72px)] flex-col overflow-hidden rounded-md bg-elevated shadow-[0_10px_30px_-12px_rgba(0,0,0,0.6)] animate-menu-pop"
+        >
           <AudioMenuBody {...props} onClose={() => setOpen(false)} />
         </div>
       )}

@@ -997,6 +997,30 @@ const settingsRefinements: Record<string, string> = {
   "What the secondary button (X / Square) does when a card is focused while browsing.":
     "Was die Sekundärtaste (X / Quadrat) auslöst, wenn eine Karte fokussiert ist.",
   "Context menu": "Kontextmenü",
+  "Keep the screen clean during Word lookup": "Bildschirm während Word lookup sauber halten",
+  "Hides player controls during automatic Word lookup pauses and prevents controller navigation from waking them. Manual pauses are unaffected.":
+    "Blendet Player-Steuerelemente bei automatischen Word-lookup-Pausen aus und verhindert, dass Controller-Navigation sie einblendet. Manuelle Pausen bleiben unberührt.",
+  "Controller Back button in dictionary popup": "Controller-Zurück-Taste im Wörterbuch-Popup",
+  "Choose what B / Circle does while the dictionary popup is open during Word lookup.":
+    "Wähle, was B / Kreis bewirkt, solange das Wörterbuch-Popup während Word lookup geöffnet ist.",
+  "Close popup (hold to exit Word lookup)": "Popup schließen (halten zum Beenden von Word lookup)",
+  "Exit Word lookup immediately": "Word lookup sofort beenden",
+  "Controller quick action (Y / Triangle) in dictionary popup":
+    "Controller-Schnellaktion (Y / Dreieck) im Wörterbuch-Popup",
+  "Runs on the currently focused term in the dictionary popup (or the first term if none is focused).":
+    "Wird für den aktuell fokussierten Begriff im Wörterbuch-Popup ausgeführt (oder für den ersten, wenn keiner fokussiert ist).",
+  "Play word audio": "Wort-Audio abspielen",
+  "Add to Anki": "Zu Anki hinzufügen",
+  "AI explain": "Mit KI erklären",
+  "Reset {label}": "{label} zurücksetzen",
+  Seek: "Spulen",
+  Volume: "Lautstärke",
+  "Focus navigation menu": "Navigationsmenü fokussieren",
+  "Move focus to the main navigation bar from anywhere outside the player.":
+    "Verschiebt den Fokus von überall außerhalb des Players auf die Hauptnavigationsleiste.",
+  "Focus player controls": "Player-Steuerung fokussieren",
+  "Focus the player control bar to navigate its buttons with the D-pad or arrow keys. Press again or press Back to return to playback shortcuts.":
+    "Fokussiert die Player-Steuerleiste, um mit dem Steuerkreuz oder den Pfeiltasten durch ihre Schaltflächen zu navigieren. Erneut drücken oder Zurück drücken, um zu den Wiedergabekürzeln zurückzukehren.",
 };
 
 export default settingsRefinements;

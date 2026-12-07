@@ -33,6 +33,7 @@ import {
   subToPlaybackTime,
 } from "@/lib/player/sub-timing";
 import { getPlaybackPosition } from "@/lib/player/playback-clock";
+import { dismissTopPlayerScope, getTopPlayerScope } from "@/lib/player/input-scope";
 import {
   LOOKUP_ACTIONS,
   isLookupNavActive,
@@ -100,6 +101,7 @@ export function useKeyboardShortcuts(params: {
   onAiSubtitlesRegenerate?: () => void;
   onImmersion?: (action: ImmersionAction) => void;
   onLookupMode?: () => void;
+  onFocusControls?: () => void;
   onPopupSize?: (dir: 1 | -1) => void;
   onOsd?: (feedback: ActionFeedback) => void;
   onSpeedFeedback?: (rate: number) => void;
@@ -156,6 +158,7 @@ export function useKeyboardShortcuts(params: {
     onAiSubtitlesRegenerate,
     onImmersion,
     onLookupMode,
+    onFocusControls,
     onPopupSize,
     onOsd,
     onSpeedFeedback,
@@ -280,9 +283,20 @@ export function useKeyboardShortcuts(params: {
         onOsd?.({ icon, title: t("Position"), value: fmtTime(sec) });
       };
 
-      // While picking a word, its keys come first; the rest of the player
-      // keeps working (play/pause, seeking with other keys).
-      if (isLookupNavActive()) {
+      const topScope = getTopPlayerScope();
+      if (
+        !e.key.startsWith("Media") &&
+        (topScope === "controller-keyboard" ||
+          topScope === "sub-popover" ||
+          topScope === "modal-dialog" ||
+          topScope === "player-menu")
+      ) {
+        return;
+      }
+
+      // While picking a word or navigating its popup, lookup keys come first
+      // and background video playback hotkeys stay blocked.
+      if (isLookupNavActive() || topScope === "lookup-subtitle" || topScope === "lookup-popup") {
         const hit = LOOKUP_ACTIONS.find(([id]) => lookupMatch(id));
         if (hit) {
           e.preventDefault();
@@ -307,6 +321,17 @@ export function useKeyboardShortcuts(params: {
       if (onPopupSize && (match("playerPopupBigger") || match("playerPopupSmaller"))) {
         e.preventDefault();
         onPopupSize(match("playerPopupBigger") ? 1 : -1);
+        return;
+      }
+      if (
+        !e.key.startsWith("Media") &&
+        (topScope === "lookup-popup" || topScope === "lookup-subtitle")
+      ) {
+        return;
+      }
+      if (match("playerFocusControls") && onFocusControls) {
+        e.preventDefault();
+        if (!e.repeat) onFocusControls();
         return;
       }
       // Hold-to-speed-up needs the key's release, which a controller event
@@ -358,6 +383,10 @@ export function useKeyboardShortcuts(params: {
         // A held key that just dismissed a panel must not go on to close playback.
         if (e.repeat) return;
         if (getLeaveConfirm().open) return;
+        if (getTopPlayerScope() === "player-chrome" && dismissTopPlayerScope()) {
+          e.preventDefault();
+          return;
+        }
         if (drawMode) {
           setDrawMode(false);
           return;
@@ -911,6 +940,7 @@ export function useKeyboardShortcuts(params: {
     onAiSubtitlesRegenerate,
     onImmersion,
     onLookupMode,
+    onFocusControls,
     onPopupSize,
     settings.halfSpeedRate,
     settings.speedDownStep,

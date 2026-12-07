@@ -984,6 +984,30 @@ const settingsRefinements: Record<string, string> = {
   "What the secondary button (X / Square) does when a card is focused while browsing.":
     "Co robi drugi przycisk (X / Kwadrat), gdy karta jest zaznaczona podczas przeglądania.",
   "Context menu": "Menu kontekstowe",
+  "Keep the screen clean during Word lookup": "Utrzymuj czysty ekran podczas Word lookup",
+  "Hides player controls during automatic Word lookup pauses and prevents controller navigation from waking them. Manual pauses are unaffected.":
+    "Ukrywa elementy sterowania odtwarzacza podczas automatycznej pauzy Word lookup i zapobiega ich wybudzaniu przez nawigację kontrolerem. Ręczne pauzy działają normalnie.",
+  "Controller Back button in dictionary popup": "Przycisk Wstecz kontrolera w oknie słownika",
+  "Choose what B / Circle does while the dictionary popup is open during Word lookup.":
+    "Wybierz działanie przycisku B / Kółko, gdy okno słownika jest otwarte podczas Word lookup.",
+  "Close popup (hold to exit Word lookup)": "Zamknij okno (przytrzymaj, aby wyjść z Word lookup)",
+  "Exit Word lookup immediately": "Wyjdź z Word lookup natychmiast",
+  "Controller quick action (Y / Triangle) in dictionary popup":
+    "Szybka akcja kontrolera (Y / Trójkąt) w oknie słownika",
+  "Runs on the currently focused term in the dictionary popup (or the first term if none is focused).":
+    "Uruchamia akcję dla aktualnie zaznaczonego hasła w oknie słownika (lub pierwszego, jeśli żadne nie jest zaznaczone).",
+  "Play word audio": "Odtwórz wymowę słowa",
+  "Add to Anki": "Dodaj do Anki",
+  "AI explain": "Wyjaśnij przez AI",
+  "Reset {label}": "Resetuj: {label}",
+  Seek: "Przewijanie",
+  Volume: "Głośność",
+  "Focus navigation menu": "Skupienie na menu nawigacji",
+  "Move focus to the main navigation bar from anywhere outside the player.":
+    "Przenosi fokus na główny pasek nawigacji z dowolnego miejsca poza odtwarzaczem.",
+  "Focus player controls": "Skupienie na sterowaniu odtwarzaczem",
+  "Focus the player control bar to navigate its buttons with the D-pad or arrow keys. Press again or press Back to return to playback shortcuts.":
+    "Ustawia fokus na pasku sterowania odtwarzacza, aby nawigować po przyciskach za pomocą krzyżaka lub strzałek. Naciśnij ponownie lub Wstecz, aby wrócić do skrótów odtwarzania.",
 };
 
 export default settingsRefinements;

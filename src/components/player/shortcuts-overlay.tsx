@@ -9,6 +9,7 @@ import {
 } from "@/lib/hotkeys";
 import { useT } from "@/lib/i18n";
 import { tvFocus } from "@/lib/keyboard-navigation";
+import { usePlayerMenuScope } from "@/lib/player/use-player-menu-scope";
 import { useSettings } from "@/lib/settings";
 
 export function ShortcutsOverlay({ onClose }: { onClose: () => void }) {
@@ -18,6 +19,15 @@ export function ShortcutsOverlay({ onClose }: { onClose: () => void }) {
   const groups = useMemo(() => playerShortcutGroups(overrides ?? {}), [overrides]);
   const closeKey = formatBindingForDisplay(effectiveBinding("playerClose", overrides ?? {}));
   const closeRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  usePlayerMenuScope({
+    open: true,
+    kind: "modal-dialog",
+    containerRef: dialogRef,
+    onClose,
+    keepChromeOpen: true,
+    restoreFocus: false,
+  });
   // A drag that starts inside the panel (e.g. selecting text) and ends on the
   // backdrop must not dismiss it, so both ends of the click have to be the backdrop.
   const pressedBackdrop = useRef(false);
@@ -71,10 +81,11 @@ export function ShortcutsOverlay({ onClose }: { onClose: () => void }) {
       }}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="player-shortcuts-title"
-        data-tv-focus-scope
+        data-tv-focus-scope="true"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={onKeyDown}
         className="flex max-h-full w-full max-w-[920px] flex-col overflow-hidden rounded-2xl border border-edge-soft bg-canvas/92 shadow-[0_28px_72px_-20px_rgba(0,0,0,0.9)]"

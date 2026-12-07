@@ -8,6 +8,7 @@ export const FOCUSABLE_SELECTOR = [
   'input:not([disabled]):not([type="hidden"]):not([tabindex="-1"])',
   'select:not([disabled]):not([tabindex="-1"])',
   'textarea:not([disabled]):not([tabindex="-1"])',
+  'summary:not([tabindex="-1"])',
   '[tabindex]:not([tabindex="-1"])',
   '[contenteditable="true"]:not([tabindex="-1"])',
   '[data-focusable="true"]',
@@ -52,7 +53,7 @@ const AXIS_TOLERANCE = 24;
 const MODAL_SELECTOR = '[role="dialog"], [aria-modal="true"]';
 const LOCAL_KEYBOARD_SELECTOR = [
   '[role="listbox"]',
-  '[role="menu"]',
+  '[role="menu"]:not([data-tv-focus-scope])',
   '[role="grid"]',
   '[role="tree"]',
   '[role="tablist"]',

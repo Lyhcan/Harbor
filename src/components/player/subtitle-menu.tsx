@@ -23,6 +23,7 @@ import type { SubtitleMenuProps } from "./subtitle-menu/types";
 import { buildOverlayState } from "./subtitle-menu/utils";
 import { Tooltip } from "./transport/tooltip";
 import { watchOutsideMouseDown } from "@/lib/player/overlay-dismiss";
+import { usePlayerMenuScope } from "@/lib/player/use-player-menu-scope";
 
 export type { SubtitleMenuProps } from "./subtitle-menu/types";
 
@@ -34,7 +35,16 @@ export function SubtitleMenu(props: Props) {
   const [open, setOpen] = useState(false);
   const [forceInline, setForceInline] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const useOverlay = props.useOverlayPopup === true;
+  const inlineOpen = open && (forceInline || !useOverlay);
+  usePlayerMenuScope({
+    open: inlineOpen,
+    kind: "player-menu",
+    containerRef: panelRef,
+    onClose: () => setOpen(false),
+    keepChromeOpen: true,
+  });
   const propsRef = useRef(props);
   propsRef.current = props;
   const aiSubtitles = useAiSubtitlesHandle();
@@ -283,7 +293,10 @@ export function SubtitleMenu(props: Props) {
         </button>
       </Tooltip>
       {open && (forceInline || !useOverlay) && (
-        <ResizableSubtitlePanel className="fixed end-14 bottom-[150px] animate-menu-pop">
+        <ResizableSubtitlePanel
+          panelRef={panelRef}
+          className="fixed end-14 bottom-[150px] animate-menu-pop"
+        >
           <MenuBody
             {...props}
             preferredLanguages={preferredLanguages}

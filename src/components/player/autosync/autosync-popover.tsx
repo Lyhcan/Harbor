@@ -11,6 +11,7 @@ import {
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useT } from "@/lib/i18n";
 import { openSyncBar } from "@/lib/player/sub-sync";
+import { usePlayerMenuScope } from "@/lib/player/use-player-menu-scope";
 import { useAsrModelProgress } from "@/lib/subtitles/autosync/asr-model-progress";
 import { moonshineLanguageName } from "@/lib/subtitles/autosync/moonshine-models";
 import type { AutoSyncHandle } from "@/views/player/hooks/use-auto-sync";
@@ -103,6 +104,17 @@ export function AutosyncPopover({ handle }: { handle: AutoSyncHandle }) {
   const [acting, setActing] = useState<Acting>(null);
   const [held, setHeld] = useState(false);
   const correctionRef = useRef("");
+  const panelRef = useRef<HTMLDivElement>(null);
+  const hasPanel = phase !== "analyzing" && phase !== "listening" && phase !== "aligned";
+
+  usePlayerMenuScope({
+    open: phase !== null && !dismissed && open && hasPanel,
+    kind: "sub-popover",
+    parentScope: "player-menu",
+    containerRef: panelRef,
+    onClose: () => setOpen(false),
+    keepChromeOpen: false,
+  });
 
   useEffect(() => {
     setDismissed(false);
@@ -138,7 +150,6 @@ export function AutosyncPopover({ handle }: { handle: AutoSyncHandle }) {
   if (phase === null || dismissed) return null;
 
   const correction = correctionRef.current;
-  const hasPanel = phase !== "analyzing" && phase !== "listening" && phase !== "aligned";
 
   const applyOffer = () => {
     setActing("offer");
@@ -209,7 +220,11 @@ export function AutosyncPopover({ handle }: { handle: AutoSyncHandle }) {
         </button>
 
         {open && hasPanel && (
-          <div className="absolute top-full mt-2 w-[min(88vw,360px)] rounded-md bg-elevated p-3 shadow-[0_10px_30px_-12px_rgba(0,0,0,0.6)] animate-in fade-in slide-in-from-top-1 duration-200 motion-reduce:animate-none">
+          <div
+            ref={panelRef}
+            data-tv-focus-scope="true"
+            className="absolute top-full mt-2 w-[min(88vw,360px)] rounded-md bg-elevated p-3 shadow-[0_10px_30px_-12px_rgba(0,0,0,0.6)] animate-in fade-in slide-in-from-top-1 duration-200 motion-reduce:animate-none"
+          >
             <span className="absolute -top-1.5 start-1/2 h-3 w-3 -translate-x-1/2 rotate-45 border-s border-t border-edge bg-elevated" />
             <button
               type="button"

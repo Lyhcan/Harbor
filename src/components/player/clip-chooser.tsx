@@ -1,5 +1,7 @@
 import { Captions, CaptionsOff, Loader2, Scissors, X } from "lucide-react";
+import { useRef } from "react";
 import { useT } from "@/lib/i18n";
+import { usePlayerMenuScope } from "@/lib/player/use-player-menu-scope";
 import { useSettings } from "@/lib/settings";
 import { DEFAULT } from "@/lib/settings/defaults";
 import { sanitizeClipLength } from "@/lib/seek-step";
@@ -17,6 +19,14 @@ export function ClipChooser({
 }) {
   const t = useT();
   const seconds = sanitizeClipLength(useSettings().settings.clipLengthSec, DEFAULT.clipLengthSec);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  usePlayerMenuScope({
+    open: open && !saving,
+    kind: "modal-dialog",
+    containerRef: dialogRef,
+    onClose,
+    keepChromeOpen: false,
+  });
   if (saving) {
     return (
       <div className="pointer-events-none absolute left-1/2 top-1/2 z-40 -translate-x-1/2 -translate-y-1/2">
@@ -30,7 +40,14 @@ export function ClipChooser({
   if (!open) return null;
   return (
     <div className="pointer-events-none absolute left-1/2 top-1/2 z-40 -translate-x-1/2 -translate-y-1/2 animate-[harbor-fade-in_160ms_ease-out]">
-      <div className="pointer-events-auto flex flex-col gap-3.5 rounded-2xl border border-white/15 bg-black/85 p-5 text-white backdrop-blur-xl shadow-[0_24px_60px_-20px_rgba(0,0,0,0.8)]">
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={t("Save the last {n} seconds", { n: seconds })}
+        data-tv-focus-scope="true"
+        className="pointer-events-auto flex flex-col gap-3.5 rounded-2xl border border-white/15 bg-black/85 p-5 text-white backdrop-blur-xl shadow-[0_24px_60px_-20px_rgba(0,0,0,0.8)]"
+      >
         <div className="flex items-center gap-2">
           <Scissors size={15} strokeWidth={2.2} className="text-white/80" />
           <span className="text-[13.5px] font-semibold">

@@ -5,6 +5,7 @@ import { formatSeekStep, sanitizeSeekStep, seekStepChoices } from "@/lib/seek-st
 const DEFAULT_SHORT_SEC = 3;
 const CURATED_SEEK = [5, 10, 30];
 import { useSettings } from "@/lib/settings";
+import { usePlayerMenuScope } from "@/lib/player/use-player-menu-scope";
 import { Tooltip } from "./tooltip";
 
 export function SeekStepBtn({
@@ -38,6 +39,14 @@ export function SeekStepBtn({
   const choicesFor = (v: number) =>
     expanded ? seekStepChoices(v) : seekStepChoices(v, CURATED_SEEK);
   const wrapRef = useRef<HTMLDivElement>(null);
+  const pickerRef = useRef<HTMLDivElement>(null);
+  usePlayerMenuScope({
+    open: pickerOpen,
+    kind: "player-menu",
+    containerRef: pickerRef,
+    onClose: () => setPickerOpen(false),
+    keepChromeOpen: true,
+  });
   const holdTimerRef = useRef<number | null>(null);
   const claimedRef = useRef(false);
   const iconRef = useRef<HTMLImageElement>(null);
@@ -62,14 +71,9 @@ export function SeekStepBtn({
     const onDoc = (e: PointerEvent) => {
       if (!wrapRef.current?.contains(e.target as Node)) setPickerOpen(false);
     };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setPickerOpen(false);
-    };
     window.addEventListener("pointerdown", onDoc);
-    window.addEventListener("keydown", onKey);
     return () => {
       window.removeEventListener("pointerdown", onDoc);
-      window.removeEventListener("keydown", onKey);
     };
   }, [pickerOpen]);
 
@@ -183,7 +187,11 @@ export function SeekStepBtn({
         </button>
       </Tooltip>
       {pickerOpen && (
-        <div className="absolute bottom-[calc(100%+12px)] left-1/2 z-30 w-60 max-w-[calc(100vw-32px)] -translate-x-1/2 rounded-md bg-elevated p-3 shadow-[0_10px_30px_-12px_rgba(0,0,0,0.6)] animate-menu-pop">
+        <div
+          ref={pickerRef}
+          data-tv-focus-scope="true"
+          className="absolute bottom-[calc(100%+12px)] left-1/2 z-30 w-60 max-w-[calc(100vw-32px)] -translate-x-1/2 rounded-md bg-elevated p-3 shadow-[0_10px_30px_-12px_rgba(0,0,0,0.6)] animate-menu-pop"
+        >
           <div className="mb-2.5 text-[10.5px] font-semibold uppercase tracking-[0.2em] text-ink-subtle">
             {word}
           </div>

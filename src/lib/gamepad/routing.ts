@@ -1,6 +1,12 @@
+import {
+  getTopPlayerScope,
+  PLAYER_SCOPE_PRIORITY,
+  type PlayerInputScopeKind,
+} from "@/lib/player/input-scope";
 import type { GpButton } from "./protocol";
 
 export type PlayerPadContext = {
+  topScope?: PlayerInputScopeKind;
   bpSurfaceActive: boolean;
   bpDialogOpen: boolean;
   bpChromeUp?: boolean;
@@ -12,6 +18,9 @@ export type PlayerPadRoutingDecision =
   | { kind: "bp-dialog-arrow"; dir: "up" | "down" | "left" | "right" }
   | { kind: "bp-dialog-select" }
   | { kind: "bp-dialog-back" }
+  | { kind: "scope-ui"; scope: Exclude<PlayerInputScopeKind, "player-idle" | "player-chrome" | "lookup-subtitle"> }
+  | { kind: "lookup-subtitle" }
+  | { kind: "player-chrome" }
   | { kind: "block" }
   | { kind: "passthrough"; allowPromptSelect: boolean };
 
@@ -23,8 +32,10 @@ const DPAD_DIRS: Partial<Record<GpButton, "up" | "down" | "left" | "right">> = {
 };
 
 export function readPlayerPadContext(bpSurfaceActive: boolean): PlayerPadContext {
+  const topScope = getTopPlayerScope();
   if (typeof document === "undefined") {
     return {
+      topScope,
       bpSurfaceActive,
       bpDialogOpen: false,
       bpChromeUp: false,
@@ -42,13 +53,16 @@ export function readPlayerPadContext(bpSurfaceActive: boolean): PlayerPadContext
     !bpDialogOpen &&
     document.querySelector('[data-bp-player-surface][data-bp-player-chrome="up"]') !== null;
   const desktopModalOpen =
-    !bpDialogOpen && document.querySelector('[role="dialog"][aria-modal="true"]') !== null;
+    !bpDialogOpen &&
+    (PLAYER_SCOPE_PRIORITY[topScope] >= PLAYER_SCOPE_PRIORITY["player-menu"] ||
+      document.querySelector('[role="dialog"][aria-modal="true"]') !== null);
   const active = document.activeElement;
   const desktopPromptFocused =
     !bpDialogOpen &&
     active instanceof HTMLElement &&
     active.closest("[data-ai-long-video-prompt]") !== null;
   return {
+    topScope,
     bpSurfaceActive,
     bpDialogOpen,
     bpChromeUp,
@@ -64,6 +78,14 @@ export function resolvePlayerPadModalRouting(params: {
   context: PlayerPadContext;
 }): PlayerPadRoutingDecision {
   const { button, plain, isDefault, context } = params;
+  const topScope = context.topScope ?? "player-idle";
+
+  if (topScope === "controller-keyboard") {
+    return { kind: "scope-ui", scope: "controller-keyboard" };
+  }
+  if (topScope === "sub-popover") {
+    return { kind: "scope-ui", scope: "sub-popover" };
+  }
   if (context.bpSurfaceActive && context.bpDialogOpen) {
     if (plain) {
       const dir = DPAD_DIRS[button];
@@ -73,13 +95,27 @@ export function resolvePlayerPadModalRouting(params: {
     }
     return { kind: "block" };
   }
-  if (context.bpSurfaceActive && context.bpChromeUp && plain && isDefault) {
-    const dir = DPAD_DIRS[button];
-    if (dir) return { kind: "bp-dialog-arrow", dir };
-    if (button === "south") return { kind: "bp-dialog-select" };
+  if (topScope === "modal-dialog" || topScope === "lookup-popup" || topScope === "player-menu") {
+    return { kind: "scope-ui", scope: topScope };
   }
-  if (context.desktopModalOpen && !isDefault) {
+  if (context.desktopModalOpen) {
+    // Fallback guard for any modal mounted directly without PlayerInputScope:
+    // block BOTH custom and default playback bindings unconditionally.
     return { kind: "block" };
+  }
+  if (topScope === "lookup-subtitle") {
+    return { kind: "lookup-subtitle" };
+  }
+  if (context.bpSurfaceActive && context.bpChromeUp) {
+    if (plain && isDefault) {
+      const dir = DPAD_DIRS[button];
+      if (dir) return { kind: "bp-dialog-arrow", dir };
+      if (button === "south") return { kind: "bp-dialog-select" };
+      if (button === "east") return { kind: "bp-dialog-back" };
+    }
+  }
+  if (topScope === "player-chrome") {
+    return { kind: "player-chrome" };
   }
   return {
     kind: "passthrough",

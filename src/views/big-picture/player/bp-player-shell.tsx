@@ -10,6 +10,8 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { useView, type PlayerSrc } from "@/lib/view";
+import { useSettings } from "@/lib/settings";
+import { PLAYER_SCOPE_PRIORITY, registerPlayerScope, useTopPlayerScope } from "@/lib/player/input-scope";
 import { useReportPlayerControlsInset } from "@/lib/player/controls-inset";
 import { runBpBack } from "../bp-back";
 import { BpHintBar, type BpAction } from "../bp-hint-bar";
@@ -92,6 +94,7 @@ export function BpPlayerShell({
   children?: ReactNode;
 }) {
   const t = useBpT();
+  const { settings } = useSettings();
   const { exitPlayback } = useView();
   const rootRef = useRef<HTMLDivElement | null>(null);
   const chromeRef = useRef<HTMLDivElement | null>(null);
@@ -113,10 +116,25 @@ export function BpPlayerShell({
   const { phase, mounted, wakeChrome, peekChrome, hideChrome, holdChrome } = useBpPlayerChrome({
     playing: playback.playing,
     pinned: panel !== null,
+    subLookupKeepScreenClean: settings.subLookupKeepScreenClean,
   });
 
   const up = phase === "up";
+  const topScope = useTopPlayerScope();
+  const lookupBlocksShell =
+    PLAYER_SCOPE_PRIORITY[topScope] >= PLAYER_SCOPE_PRIORITY["lookup-subtitle"];
   useReportPlayerControlsInset(chromeRef, mounted && phase !== "down");
+
+  useEffect(() => {
+    if (!up) return;
+    return registerPlayerScope({
+      kind: "player-chrome",
+      onDismiss: () => {
+        if (!locked && panel === null) hideChrome();
+      },
+      keepChromeOpen: false,
+    });
+  }, [up, locked, panel, hideChrome]);
 
   useEffect(() => setTick(phase !== "down"), [phase]);
 
@@ -219,12 +237,12 @@ export function BpPlayerShell({
     // them before it moves the ring. Without this the registry is only read
     // while the chrome is DOWN, which is exactly when nothing is registered.
     onDir: bpPlayerHandledKey,
-    enabled: up && (!activePanel || activePanel.shellNav),
+    enabled: up && !lookupBlocksShell && (!activePanel || activePanel.shellNav),
     routeKey: `player:${src.meta.id}:${panel ?? ""}`,
   });
 
   useBpPlayerIdleKeys({
-    enabled: !up && !activePanel,
+    enabled: !up && !activePanel && !lookupBlocksShell,
     onSummon: wakeChrome,
     onPeek: peekChrome,
     onSelect,

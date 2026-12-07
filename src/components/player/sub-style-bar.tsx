@@ -1,7 +1,8 @@
 import { X } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useSettings } from "@/lib/settings";
 import { closeStyleBar, useStyleBarOpen } from "@/lib/player/sub-presets";
+import { usePlayerMenuScope } from "@/lib/player/use-player-menu-scope";
 import { useT } from "@/lib/i18n";
 import { BoldToggle, ColorRow, FontMenu, SizeStepper } from "./sub-style-bar/controls";
 import { AdvancedMenu } from "./sub-style-bar/advanced-menu";
@@ -19,33 +20,41 @@ export function SubStyleBar() {
   const t = useT();
   const open = useStyleBarOpen();
   const { settings, update } = useSettings();
+  const barRef = useRef<HTMLDivElement>(null);
+
+  usePlayerMenuScope({
+    open,
+    kind: "player-menu",
+    containerRef: barRef,
+    onClose: closeStyleBar,
+    keepChromeOpen: false,
+  });
 
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") closeStyleBar();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
-    let timer = window.setTimeout(closeStyleBar, IDLE_MS);
+    let timer = window.setTimeout(() => {
+      if (!barRef.current?.contains(document.activeElement)) closeStyleBar();
+    }, IDLE_MS);
     const bump = () => {
       window.clearTimeout(timer);
-      timer = window.setTimeout(closeStyleBar, IDLE_MS);
+      timer = window.setTimeout(() => {
+        if (!barRef.current?.contains(document.activeElement)) closeStyleBar();
+      }, IDLE_MS);
     };
     window.addEventListener("pointermove", bump);
     window.addEventListener("pointerdown", bump);
     window.addEventListener("keydown", bump);
     window.addEventListener("click", bump, true);
+    window.addEventListener("focusin", bump);
+    window.addEventListener("harbor:controller-activity", bump);
     return () => {
       window.clearTimeout(timer);
       window.removeEventListener("pointermove", bump);
       window.removeEventListener("pointerdown", bump);
       window.removeEventListener("keydown", bump);
       window.removeEventListener("click", bump, true);
+      window.removeEventListener("focusin", bump);
+      window.removeEventListener("harbor:controller-activity", bump);
     };
   }, [open]);
 
@@ -54,8 +63,10 @@ export function SubStyleBar() {
   return (
     <div className="pointer-events-none absolute inset-x-0 top-0 z-30 flex justify-center px-7 pt-[68px] animate-sub-bar-drop">
       <div
+        ref={barRef}
         role="toolbar"
         aria-label={t("Subtitle appearance")}
+        data-tv-focus-scope="true"
         className="pointer-events-auto flex max-w-[calc(100vw-56px)] flex-wrap items-center justify-center gap-2 rounded-md bg-elevated px-2 py-2 shadow-[0_10px_30px_-12px_rgba(0,0,0,0.6)]"
       >
         <div className={GROUP}>

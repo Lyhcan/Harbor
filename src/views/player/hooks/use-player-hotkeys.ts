@@ -64,6 +64,7 @@ export function usePlayerHotkeys(params: {
   onAiSubtitlesRegenerate?: () => void;
   onImmersion?: (action: ImmersionAction) => void;
   onLookupMode?: () => void;
+  onFocusControls?: () => void;
   onPopupSize?: (dir: 1 | -1) => void;
   onOsd?: (feedback: ActionFeedback) => void;
   onSpeedFeedback?: (rate: number) => void;
@@ -113,6 +114,7 @@ export function usePlayerHotkeys(params: {
     onAiSubtitlesRegenerate,
     onImmersion,
     onLookupMode,
+    onFocusControls,
     onPopupSize,
     onOsd,
     onSpeedFeedback,
@@ -197,6 +199,7 @@ export function usePlayerHotkeys(params: {
     onAiSubtitlesRegenerate,
     onImmersion,
     onLookupMode,
+    onFocusControls,
     onPopupSize,
     onOsd,
     onSpeedFeedback,

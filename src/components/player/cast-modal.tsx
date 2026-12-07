@@ -6,7 +6,7 @@ import type { Meta } from "@/lib/cinemeta";
 import { useT } from "@/lib/i18n";
 import { useQueue } from "@/lib/queue";
 import { captureFocusReturn } from "@/lib/keyboard-navigation";
-import { isBackKey } from "@/lib/keyboard-navigation/geometry";
+import { usePlayerMenuScope } from "@/lib/player/use-player-menu-scope";
 import type { PlayEpisode } from "@/lib/view";
 import { EpisodePicker } from "./cast-modal/episode-picker";
 import { ExitConfirm, SKIP_EXIT_CONFIRM_KEY } from "./cast-modal/exit-confirm";
@@ -58,6 +58,7 @@ export function CastModal({
   );
   const [stack, setStack] = useState<StackView[]>(initialStack);
   const closeRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -122,20 +123,18 @@ export function CastModal({
     else setConfirmTarget(m);
   };
 
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented) return;
-      if (!isBackKey(e)) return;
-      e.preventDefault();
-      e.stopImmediatePropagation();
+  usePlayerMenuScope({
+    open,
+    kind: "modal-dialog",
+    containerRef: dialogRef,
+    onClose: () => {
       if (confirmTarget) setConfirmTarget(null);
       else if (stack.length > 1) back();
       else onClose();
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [open, stack.length, onClose, confirmTarget]);
+    },
+    keepChromeOpen: true,
+    restoreFocus: false,
+  });
 
   const headerRef = useRef<HTMLElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -173,9 +172,10 @@ export function CastModal({
       }}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
-        data-tv-focus-scope
+        data-tv-focus-scope="true"
         aria-label={view.kind === "person" ? view.name : t("About this title")}
         onKeyDown={(e) => {
           e.stopPropagation();

@@ -4,6 +4,7 @@ import type { Chapter } from "@/lib/player/bridge";
 import { useT } from "@/lib/i18n";
 import { useSettings } from "@/lib/settings";
 import { watchOutsideMouseDown } from "@/lib/player/overlay-dismiss";
+import { usePlayerMenuScope } from "@/lib/player/use-player-menu-scope";
 import { Tooltip } from "./tooltip";
 import { fmtTime } from "./transport-utils";
 
@@ -25,6 +26,14 @@ export function ChapterMenu({
   const showMarkers = settings.seekBarChapters !== false;
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  usePlayerMenuScope({
+    open,
+    kind: "player-menu",
+    containerRef: panelRef,
+    onClose: () => setOpen(false),
+    keepChromeOpen: true,
+  });
   const openRef = useRef(open);
   openRef.current = open;
   const onOpenChangeRef = useRef(onOpenChange);
@@ -63,17 +72,9 @@ export function ChapterMenu({
     const close = (event: MouseEvent) => {
       if (!wrap.current?.contains(event.target as Node)) setOpen(false);
     };
-    const escape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
-    };
     // Shared with the other player menus: it also notes the dismissal so the
     // click that closes this menu is not read as a play/pause tap underneath.
-    const stopWatching = watchOutsideMouseDown(close);
-    window.addEventListener("keydown", escape);
-    return () => {
-      stopWatching();
-      window.removeEventListener("keydown", escape);
-    };
+    return watchOutsideMouseDown(close);
   }, [open]);
 
   if (!ordered.length) return null;
@@ -102,7 +103,11 @@ export function ChapterMenu({
         </button>
       </Tooltip>
       {open && (
-        <div className="fixed end-14 bottom-[150px] flex max-h-[calc(100vh-174px)] w-[360px] max-w-[calc(100vw-72px)] flex-col overflow-hidden rounded-md bg-elevated shadow-[0_10px_30px_-12px_rgba(0,0,0,0.6)] animate-menu-pop">
+        <div
+          ref={panelRef}
+          data-tv-focus-scope="true"
+          className="fixed end-14 bottom-[150px] flex max-h-[calc(100vh-174px)] w-[360px] max-w-[calc(100vw-72px)] flex-col overflow-hidden rounded-md bg-elevated shadow-[0_10px_30px_-12px_rgba(0,0,0,0.6)] animate-menu-pop"
+        >
           <header className="flex items-center justify-between border-b border-edge-soft px-4 py-2.5">
             <div className="flex items-center gap-2.5">
               <span className="text-[13.5px] font-semibold text-ink">{t("Chapters")}</span>

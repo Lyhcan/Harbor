@@ -143,7 +143,15 @@ import type { VolumeIndicatorState } from "@/components/player/volume-indicator"
 import type { SpeedIndicatorState } from "@/components/player/speed-indicator";
 import type { ToastInfo } from "@/views/addons/addons-types";
 import { SFX } from "@/lib/sfx";
-import { useKeyboardNavigation } from "@/lib/keyboard-navigation";
+import {
+  clearTvFocus,
+  focusFirstInScope,
+  markTvKeysModality,
+  tvFocus,
+  useKeyboardNavigation,
+} from "@/lib/keyboard-navigation";
+import { pointerShown } from "@/lib/gamepad/pointer-target";
+import { getTopPlayerScope, registerPlayerScope } from "@/lib/player/input-scope";
 import { clearOverlayDismiss, dismissedJustNow } from "@/lib/player/overlay-dismiss";
 import { subtitleStreamKey } from "@/lib/subtitles/subtitle-memory";
 import { SUBTITLE_FPS_TRANSITION_FAILED_EVENT } from "@/lib/player/subtitle-fps";
@@ -396,14 +404,104 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     sendDraw,
   });
 
-  const { chromeVisible, wakeChrome, hideForResume, setAnyMenuOpen, cursorStyle } =
+  const tenFoot =
+    bigPictureActive &&
+    settings.bigPicturePlayerUi !== "desktop" &&
+    !picker &&
+    !pipMode &&
+    !drawMode;
+  const { chromeVisible, wakeChrome, hideChromeNow, hideForResume, setAnyMenuOpen, cursorStyle } =
     useChromeVisibility({
       playing,
       drawMode,
       pipMode,
       setChromeHidden,
       keyboardPauseShowsControls: settings.keyboardPauseShowsControls,
+      subLookupKeepScreenClean: settings.subLookupKeepScreenClean,
+      tenFoot,
     });
+
+  const [chromeFocusActive, setChromeFocusActive] = useState(false);
+  const chromeFocusActiveRef = useRef(false);
+  chromeFocusActiveRef.current = chromeFocusActive;
+  useEffect(() => {
+    if (tenFoot || pipMode || drawMode || docked) setChromeFocusActive(false);
+  }, [tenFoot, pipMode, drawMode, docked]);
+  const toggleChromeFocus = useCallback(() => {
+    if (tenFoot || pipMode || drawMode || docked) return;
+    if (chromeFocusActiveRef.current) {
+      setChromeFocusActive(false);
+      clearTvFocus();
+      if (
+        document.activeElement instanceof HTMLElement &&
+        stageRef.current?.contains(document.activeElement)
+      ) {
+        document.activeElement.blur();
+      }
+      wakeChrome();
+      return;
+    }
+    markTvKeysModality();
+    wakeChrome();
+    setChromeFocusActive(true);
+  }, [tenFoot, pipMode, drawMode, docked, wakeChrome]);
+
+  useEffect(() => {
+    if (!chromeFocusActive || tenFoot || pipMode || drawMode || docked) return;
+    const unregister = registerPlayerScope({
+      kind: "player-chrome",
+      container: () => stageRef.current,
+      onDismiss: () => {
+        setChromeFocusActive(false);
+        clearTvFocus();
+        if (
+          document.activeElement instanceof HTMLElement &&
+          stageRef.current?.contains(document.activeElement)
+        ) {
+          document.activeElement.blur();
+        }
+        hideChromeNow();
+      },
+      keepChromeOpen: true,
+    });
+    let rafId = 0;
+    let retryTimer = 0;
+    const focusPlayToggle = (allowRetry: boolean) => {
+      if (getTopPlayerScope() !== "player-chrome") return;
+      const stage = stageRef.current;
+      if (!stage) return;
+      const active = document.activeElement;
+      if (
+        active instanceof HTMLElement &&
+        active !== stage &&
+        stage.contains(active) &&
+        active.matches("button:not([disabled]), a[href], [role='slider'], [data-focusable='true']")
+      ) {
+        tvFocus(active);
+        return;
+      }
+      const preferred = stage.querySelector<HTMLElement>("[data-player-play-toggle]");
+      if (preferred && preferred.isConnected && !preferred.matches("[disabled]")) {
+        tvFocus(preferred);
+        return;
+      }
+      const focused = focusFirstInScope(stage, "[data-player-play-toggle]");
+      if (!focused && allowRetry) {
+        retryTimer = window.setTimeout(() => focusPlayToggle(false), 60);
+      }
+    };
+    if (!pointerShown()) {
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        focusPlayToggle(true);
+      });
+    }
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      if (retryTimer) window.clearTimeout(retryTimer);
+      unregister();
+    };
+  }, [chromeFocusActive, tenFoot, pipMode, drawMode, docked, hideChromeNow]);
   const {
     enabled: screenLockEnabled,
     locked: screenLocked,
@@ -1457,6 +1555,7 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
             : t("Turn on Look up words in subtitles under Dictionary & Anki to pick words."),
         );
       },
+      onFocusControls: toggleChromeFocus,
       onPopupSize: (dir) => {
         const size = stepPopupSize(settings.subLookupPopupSize, dir);
         update({ subLookupPopupSize: size });
@@ -1719,12 +1818,6 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
   // The desktop play-picker is a mouse surface, so while it is up the ten-foot
   // chrome stands aside rather than layering a D-pad surface over something a
   // remote cannot drive. PiP and draw are mouse modes for the same reason.
-  const tenFoot =
-    bigPictureActive &&
-    settings.bigPicturePlayerUi !== "desktop" &&
-    !picker &&
-    !pipMode &&
-    !drawMode;
   // One lever. showChrome feeds the transport, the quick tools, the ad-report
   // button, the X-ray overlay and the P2P chip, and none of them belong on a
   // television. Big Picture renders its own.
@@ -2069,6 +2162,10 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
           if (dismissedJustNow()) {
             clearOverlayDismiss();
             return;
+          }
+          if (chromeFocusActiveRef.current) {
+            setChromeFocusActive(false);
+            clearTvFocus();
           }
           const resuming = snap.status !== "playing";
           playPauseToggle();

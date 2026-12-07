@@ -985,6 +985,30 @@ const settingsRefinements: Record<string, string> = {
   "What the secondary button (X / Square) does when a card is focused while browsing.":
     "Göz atarken bir kart odaktayken ikincil düğmenin (X / Kare) ne yapacağı.",
   "Context menu": "Bağlam menüsü",
+  "Keep the screen clean during Word lookup": "Word lookup sırasında ekranı temiz tut",
+  "Hides player controls during automatic Word lookup pauses and prevents controller navigation from waking them. Manual pauses are unaffected.":
+    "Otomatik Word lookup duraklatmalarında oynatıcı denetimlerini gizler ve kumanda gezinmesinin onları uyandırmasını engeller. Elle duraklatmalar etkilenmez.",
+  "Controller Back button in dictionary popup": "Sözlük penceresinde kumanda Geri düğmesi",
+  "Choose what B / Circle does while the dictionary popup is open during Word lookup.":
+    "Word lookup sırasında sözlük penceresi açıkken B / Daire düğmesinin ne yapacağını seçin.",
+  "Close popup (hold to exit Word lookup)": "Pencereyi kapat (Word lookup'tan çıkmak için basılı tut)",
+  "Exit Word lookup immediately": "Word lookup'tan hemen çık",
+  "Controller quick action (Y / Triangle) in dictionary popup":
+    "Sözlük penceresinde kumanda hızlı eylemi (Y / Üçgen)",
+  "Runs on the currently focused term in the dictionary popup (or the first term if none is focused).":
+    "Sözlük penceresinde o anda odaklanılan terim üzerinde çalışır (hiçbirine odaklanılmamışsa ilk terimde).",
+  "Play word audio": "Kelime sesini çal",
+  "Add to Anki": "Anki'ye ekle",
+  "AI explain": "Yapay zekâ ile açıkla",
+  "Reset {label}": "{label} sıfırla",
+  Seek: "İleri/Geri sar",
+  Volume: "Ses düzeyi",
+  "Focus navigation menu": "Gezinme menüsüne odaklan",
+  "Move focus to the main navigation bar from anywhere outside the player.":
+    "Oynatıcı dışındaki herhangi bir yerden odağı ana gezinme çubuğuna taşır.",
+  "Focus player controls": "Oynatıcı denetimlerine odaklan",
+  "Focus the player control bar to navigate its buttons with the D-pad or arrow keys. Press again or press Back to return to playback shortcuts.":
+    "Düğmeler arasında D-pad veya ok tuşlarıyla gezinmek için oynatıcı denetim çubuğuna odaklanır. Oynatma kısayollarına dönmek için tekrar basın veya Geri'ye basın.",
 };
 
 export default settingsRefinements;

@@ -987,6 +987,30 @@ const settingsRefinements: Record<string, string> = {
   "What the secondary button (X / Square) does when a card is focused while browsing.":
     "Cosa fa il pulsante secondario (X / Quadrato) quando una scheda è selezionata.",
   "Context menu": "Menu contestuale",
+  "Keep the screen clean during Word lookup": "Mantieni lo schermo pulito durante Word lookup",
+  "Hides player controls during automatic Word lookup pauses and prevents controller navigation from waking them. Manual pauses are unaffected.":
+    "Nasconde i controlli del player durante le pause automatiche di Word lookup ed evita che la navigazione col controller li riattivi. Le pause manuali non cambiano.",
+  "Controller Back button in dictionary popup": "Pulsante Indietro del controller nel popup dizionario",
+  "Choose what B / Circle does while the dictionary popup is open during Word lookup.":
+    "Scegli cosa fa B / Cerchio mentre il popup del dizionario è aperto durante Word lookup.",
+  "Close popup (hold to exit Word lookup)": "Chiudi popup (tieni premuto per uscire da Word lookup)",
+  "Exit Word lookup immediately": "Esci subito da Word lookup",
+  "Controller quick action (Y / Triangle) in dictionary popup":
+    "Azione rapida del controller (Y / Triangolo) nel popup dizionario",
+  "Runs on the currently focused term in the dictionary popup (or the first term if none is focused).":
+    "Agisce sul termine selezionato nel popup del dizionario (o sul primo se nessuno è selezionato).",
+  "Play word audio": "Riproduci audio parola",
+  "Add to Anki": "Aggiungi ad Anki",
+  "AI explain": "Spiega con IA",
+  "Reset {label}": "Ripristina {label}",
+  Seek: "Avanzamento",
+  Volume: "Volume",
+  "Focus navigation menu": "Metti a fuoco il menu di navigazione",
+  "Move focus to the main navigation bar from anywhere outside the player.":
+    "Sposta il focus sulla barra di navigazione principale da qualsiasi punto fuori dal lettore.",
+  "Focus player controls": "Metti a fuoco i controlli del lettore",
+  "Focus the player control bar to navigate its buttons with the D-pad or arrow keys. Press again or press Back to return to playback shortcuts.":
+    "Mette a fuoco la barra dei controlli del lettore per navigare tra i pulsanti con il D-pad o i tasti freccia. Premi di nuovo o premi Indietro per tornare alle scorciatoie di riproduzione.",
 };
 
 export default settingsRefinements;

@@ -17,7 +17,9 @@ import {
 import { resolveAiQuickToggleAction } from "@/lib/ai-subtitles/progressive";
 import type { AiSubtitlesCueBreaks, AiSubtitlesSeriesMode } from "@/lib/ai-subtitles/settings";
 import { useT } from "@/lib/i18n";
+import { CONTROLLER_CONTEXT_ACTION_EVENT } from "@/lib/player/input-scope";
 import { watchOutsideMouseDown } from "@/lib/player/overlay-dismiss";
+import { usePlayerMenuScope } from "@/lib/player/use-player-menu-scope";
 import { useMenuSide } from "../menu-side";
 import { Tooltip } from "./tooltip";
 
@@ -57,7 +59,17 @@ export function AiSubtitlesButton({
   const [open, setOpen] = useState(false);
   const [openDown, setOpenDown] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const { side, measure } = useMenuSide(wrap, 300);
+
+  usePlayerMenuScope({
+    open,
+    kind: "player-menu",
+    containerRef: menuRef,
+    onClose: () => setOpen(false),
+    keepChromeOpen: true,
+  });
 
   useEffect(() => {
     onOpenChange?.(open);
@@ -68,18 +80,7 @@ export function AiSubtitlesButton({
     const onMouseDown = (e: MouseEvent) => {
       if (!wrap.current?.contains(e.target as Node)) setOpen(false);
     };
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.stopPropagation();
-        setOpen(false);
-      }
-    };
-    const unwatch = watchOutsideMouseDown(onMouseDown);
-    window.addEventListener("keydown", onKeyDown, true);
-    return () => {
-      unwatch();
-      window.removeEventListener("keydown", onKeyDown, true);
-    };
+    return watchOutsideMouseDown(onMouseDown);
   }, [open]);
 
   if (editing) {
@@ -167,6 +168,19 @@ export function AiSubtitlesButton({
     setOpenDown(rect ? rect.top < window.innerHeight * 0.45 : false);
     setOpen(true);
   };
+  const openMenuRef = useRef(openMenu);
+  openMenuRef.current = openMenu;
+
+  useEffect(() => {
+    const btn = triggerRef.current;
+    if (!btn) return;
+    const onContextAction = (e: Event) => {
+      e.preventDefault();
+      openMenuRef.current();
+    };
+    btn.addEventListener(CONTROLLER_CONTEXT_ACTION_EVENT, onContextAction);
+    return () => btn.removeEventListener(CONTROLLER_CONTEXT_ACTION_EVENT, onContextAction);
+  }, []);
 
   const handleLeftClick = () => {
     const decision = resolveAiQuickToggleAction({
@@ -231,6 +245,7 @@ export function AiSubtitlesButton({
     <div ref={wrap} className="relative">
       <Tooltip label={tooltipLabel}>
         <button
+          ref={triggerRef}
           type="button"
           data-player-ai-subtitles
           aria-label={tr("AI subtitles")}
@@ -242,6 +257,14 @@ export function AiSubtitlesButton({
           onContextMenu={(e) => {
             e.currentTarget.blur();
             handleContextMenu(e);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) {
+              e.preventDefault();
+              e.stopPropagation();
+              if (open) setOpen(false);
+              else openMenu();
+            }
           }}
           className={buttonClass}
         >
@@ -288,6 +311,8 @@ export function AiSubtitlesButton({
 
       {open && (
         <div
+          ref={menuRef}
+          data-tv-focus-scope="true"
           onClick={(e) => e.stopPropagation()}
           onMouseDown={(e) => e.stopPropagation()}
           className={`pointer-events-auto absolute ${horizontalPos} ${verticalPos} z-50 w-[300px] max-w-[calc(100vw-32px)] overflow-hidden rounded-xl border border-edge-soft bg-elevated/95 p-2 text-ink shadow-[0_18px_48px_-16px_rgba(0,0,0,0.8)] backdrop-blur-xl animate-menu-pop`}

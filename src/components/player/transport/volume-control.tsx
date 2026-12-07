@@ -162,13 +162,32 @@ export function VolumeControl({
       {muteBtn}
       <div
         ref={trackRef}
+        role="slider"
+        tabIndex={0}
+        data-focusable="true"
+        data-tv-slider-axis="horizontal"
+        aria-label={tr("Volume")}
+        aria-valuemin={0}
+        aria-valuemax={Math.round(max * 100)}
+        aria-valuenow={pct}
+        aria-valuetext={`${pct}%`}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
         onMouseEnter={() => setBarNear(true)}
         onMouseLeave={() => setBarNear(false)}
-        className="relative flex h-12 shrink-0 cursor-pointer touch-none items-center"
+        onFocus={() => setBarNear(true)}
+        onBlur={() => setBarNear(false)}
+        onKeyDown={(e) => {
+          if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+          e.preventDefault();
+          e.stopPropagation();
+          const step = e.key === "ArrowLeft" ? -0.05 : 0.05;
+          const next = Math.max(0, Math.min(max, v + step));
+          onVolume(Math.round(next * 100) / 100);
+        }}
+        className="relative flex h-12 shrink-0 cursor-pointer touch-none items-center rounded-full"
         style={{ width: TRACK_WIDTH }}
       >
         <div

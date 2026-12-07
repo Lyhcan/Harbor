@@ -6,6 +6,7 @@ import { previewFamily } from "@/views/settings/player-panel/internals";
 import { type Settings } from "@/lib/settings";
 import { useT } from "@/lib/i18n";
 import { noteOverlayDismiss } from "@/lib/player/overlay-dismiss";
+import { usePlayerMenuScope } from "@/lib/player/use-player-menu-scope";
 
 export const SWATCHES = ["#FFFFFF", "#FFE45E", "#9AE6B4", "#93C5FD", "#FCA5A5", "#C4B5FD"];
 
@@ -38,6 +39,15 @@ export function FontMenu({
   ];
   const current = items.find((i) => i.id === value) ?? items[0];
 
+  usePlayerMenuScope({
+    open,
+    kind: "sub-popover",
+    parentScope: "player-menu",
+    containerRef: menuRef,
+    onClose: () => setOpen(false),
+    keepChromeOpen: false,
+  });
+
   useEffect(() => {
     if (!open) return;
     const place = () => {
@@ -51,18 +61,13 @@ export function FontMenu({
       if (btnRef.current?.contains(target) || menuRef.current?.contains(target)) return;
       setOpen(false);
     };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
-    };
     window.addEventListener("resize", place);
     window.addEventListener("scroll", place, true);
     window.addEventListener("mousedown", onDown);
-    window.addEventListener("keydown", onKey);
     return () => {
       window.removeEventListener("resize", place);
       window.removeEventListener("scroll", place, true);
       window.removeEventListener("mousedown", onDown);
-      window.removeEventListener("keydown", onKey);
     };
   }, [open]);
 
@@ -92,6 +97,7 @@ export function FontMenu({
             />
             <div
               ref={menuRef}
+              data-tv-focus-scope="true"
               className="fixed z-[320] max-h-[min(60vh,380px)] w-[208px] overflow-y-auto rounded-md bg-elevated p-1.5 shadow-[0_10px_30px_-12px_rgba(0,0,0,0.6)] [scrollbar-width:thin]"
               style={{ top: pos.top, left: pos.left }}
             >

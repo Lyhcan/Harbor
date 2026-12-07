@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSettings } from "@/lib/settings";
+import { useT } from "@/lib/i18n";
+import { sanitizeSeekStep } from "@/lib/seek-step";
 import {
   usePlaybackPositionGated,
   usePlaybackBufferedGated,
@@ -35,6 +37,7 @@ export function SeekBar({
   active: boolean;
   chapters?: Chapter[];
 }) {
+  const t = useT();
   const ref = useRef<HTMLDivElement>(null);
   const [hover, setHover] = useState<number | null>(null);
   const [scrub, setScrub] = useState<number | null>(null);
@@ -170,11 +173,34 @@ export function SeekBar({
       <div
         ref={ref}
         data-player-seekbar
+        role="slider"
+        tabIndex={0}
+        data-focusable="true"
+        data-tv-slider-axis="horizontal"
+        aria-label={t("Seek")}
+        aria-valuemin={0}
+        aria-valuemax={Math.max(0, Math.round(durationSec))}
+        aria-valuenow={Math.max(0, Math.round(value))}
+        aria-valuetext={fmtTime(value)}
         onPointerMove={onMove}
         onPointerLeave={onLeave}
         onPointerDown={onDown}
         onPointerUp={onUp}
         onPointerCancel={onCancel}
+        onKeyDown={(e) => {
+          if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+          if (durationSec <= 0) return;
+          e.preventDefault();
+          e.stopPropagation();
+          const step =
+            e.key === "ArrowLeft"
+              ? -sanitizeSeekStep(settings.seekBackStepSec, 10)
+              : sanitizeSeekStep(settings.seekForwardStepSec, 10);
+          const next = Math.max(0, Math.min(durationSec, value + step));
+          setPending(next);
+          pendingAtRef.current = Date.now();
+          onSeek(next);
+        }}
         onClick={(e) => {
           if (e.isTrusted) return;
           const seek = fromEvent(e.clientX);
@@ -182,7 +208,7 @@ export function SeekBar({
           pendingAtRef.current = Date.now();
           onSeek(seek);
         }}
-        className="absolute inset-x-0 top-1/2 -translate-y-1/2 cursor-pointer"
+        className="absolute inset-x-0 top-1/2 -translate-y-1/2 cursor-pointer rounded-full"
       >
         <SeekBarVisual
           settings={settings}

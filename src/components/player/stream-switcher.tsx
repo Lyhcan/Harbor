@@ -1,5 +1,6 @@
 import { MousePointerClick, RefreshCw, X } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { usePlayerMenuScope } from "@/lib/player/use-player-menu-scope";
 import { addonLogoMap } from "@/components/addon-logo";
 import { HostSourceBanner } from "@/components/host-source-banner";
 import { HoverTooltip } from "@/components/hover-tooltip";
@@ -166,18 +167,14 @@ export function StreamSwitcher({
     };
   }, [open, authKey]);
 
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        e.stopPropagation();
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [open, onClose]);
+  const containerRef = useRef<HTMLDivElement>(null);
+  usePlayerMenuScope({
+    open,
+    kind: "player-menu",
+    containerRef,
+    onClose,
+    keepChromeOpen: true,
+  });
 
   const keptStreams = useMemo<ScoredStream[]>(() => {
     const all = cache?.result.picker.all ?? [];
@@ -395,7 +392,9 @@ export function StreamSwitcher({
 
   return (
     <div
+      ref={containerRef}
       data-harbor-stream-switcher
+      data-tv-focus-scope="true"
       className="pointer-events-auto absolute inset-0 z-[60] flex items-center justify-center bg-black/72 backdrop-blur-md animate-in fade-in duration-200"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();

@@ -13,6 +13,7 @@ import {
   showPhysicalCursor,
 } from "@/lib/gamepad/pointer-target";
 import { closeHoverPreview } from "@/lib/hover-preview/store";
+import { getTopPlayerScope, getTopPlayerScopeContainer } from "@/lib/player/input-scope";
 import { runBpBack } from "@/views/big-picture/bp-back";
 import {
   FOCUSABLE_SELECTOR,
@@ -86,7 +87,7 @@ const LOCAL_KEYBOARD_SELECTOR = [
   // Embedded surfaces handle their own keys; shadow DOM retargets events to their host.
   "[data-local-keyboard]",
   '[role="listbox"]',
-  '[role="menu"]',
+  '[role="menu"]:not([data-tv-focus-scope])',
   '[role="grid"]',
   '[role="tree"]',
   '[role="tablist"]',
@@ -253,6 +254,40 @@ function setPointerModality() {
   notifyFocusChange();
 }
 
+export function markTvKeysModality() {
+  hasTvNavigationIntent = true;
+  setKeysModality();
+}
+
+export function clearTvFocus() {
+  clearTvFocusRing();
+  notifyFocusChange();
+}
+
+export function focusFirstInScope(
+  container: ParentNode | null,
+  preferredSelector?: string,
+): HTMLElement | null {
+  if (!container || typeof document === "undefined") return null;
+  hasTvNavigationIntent = true;
+  setKeysModality();
+  ensureFocusStyles();
+  if (preferredSelector) {
+    const preferred = container.querySelector<HTMLElement>(preferredSelector);
+    if (preferred && isVisible(preferred)) {
+      focusElement(preferred, "nearest");
+      return preferred;
+    }
+  }
+  const candidates = getFocusable(container);
+  const first = getInitialFocus(candidates);
+  if (first) {
+    focusElement(first, "nearest");
+    return first;
+  }
+  return null;
+}
+
 export function advanceFocus(el: HTMLElement, dir?: Dir) {
   const active = document.activeElement;
   if (!(active instanceof HTMLElement) || !navOwnsFocus(active)) {
@@ -364,7 +399,7 @@ export function isVisible(el: HTMLElement) {
 
 function isInSidebar(el: HTMLElement): boolean {
   if (el.closest("[data-tv-top-chrome]") || el.closest("[data-tv-bottom-chrome]")) return false;
-  return !!el.closest("[data-harbor-sidebar], [data-tv-nav-zone], aside");
+  return !!el.closest("[data-harbor-sidebar], [data-tv-nav-zone]");
 }
 
 /** Horizontal top chrome (TopDock / Royal / etc.) — not the left sidebar. */
@@ -378,7 +413,7 @@ function isInBottomChrome(el: HTMLElement): boolean {
 
 function isInNav(el: HTMLElement): boolean {
   if (isInTopChrome(el) || isInBottomChrome(el)) return false;
-  return !!el.closest("[data-tv-nav-zone], [data-harbor-sidebar], [data-harbor-nav], aside");
+  return !!el.closest("[data-tv-nav-zone], [data-harbor-sidebar], [data-harbor-nav]");
 }
 
 function isInHero(el: HTMLElement): boolean {
@@ -563,7 +598,7 @@ function getInitialFocus(list: HTMLElement[]) {
 }
 
 const NAV_FOCUS_SELECTOR =
-  "[data-harbor-nav], [data-tv-nav-zone] button, [data-harbor-sidebar] button, aside button, [data-tv-nav-zone] a[href], [data-harbor-sidebar] a[href], aside a[href], [data-tv-nav-zone] [data-focusable='true'], [data-harbor-sidebar] [data-focusable='true'], aside [data-focusable='true']";
+  "[data-harbor-nav], [data-tv-nav-zone] button, [data-harbor-sidebar] button, [data-tv-nav-zone] a[href], [data-harbor-sidebar] a[href], [data-tv-nav-zone] [data-focusable='true'], [data-harbor-sidebar] [data-focusable='true']";
 
 export function getNavCandidates(root: ParentNode = document): HTMLElement[] {
   return Array.from(root.querySelectorAll<HTMLElement>(NAV_FOCUS_SELECTOR)).filter(
@@ -1012,14 +1047,23 @@ export function moveFocus(dir: Dir, wrap: boolean = true): void {
   hasTvNavigationIntent = true;
   setKeysModality();
   const rawActive = document.activeElement;
-  const active =
+  const rawVisibleActive =
     rawActive instanceof HTMLElement &&
     rawActive !== document.body &&
     rawActive !== document.documentElement &&
     isVisible(rawActive)
       ? rawActive
       : null;
-  const root = getActiveModal(active) ?? getTopFocusScope() ?? document;
+  const topPlayerContainer = getTopPlayerScopeContainer();
+  const scopedRoot =
+    topPlayerContainer && isVisible(topPlayerContainer)
+      ? topPlayerContainer
+      : getActiveModal(rawVisibleActive) ?? getTopFocusScope();
+  const root = scopedRoot ?? document;
+  const active =
+    rawVisibleActive && (root === document || root.contains(rawVisibleActive))
+      ? rawVisibleActive
+      : null;
   const scroll = dir === "left" || dir === "right" ? "nearest" : "center";
   const horizontalDir = dir === "left" || dir === "right" ? dir : null;
 
@@ -1268,6 +1312,19 @@ export function moveFocus(dir: Dir, wrap: boolean = true): void {
     }
   }
 
+  // Scoped popup/modal with nowhere above: scroll up if scrollable content remains.
+  if (dir === "up" && scopedRoot) {
+    const scroller =
+      resolveActiveScroller(active) ?? (scopedRoot instanceof HTMLElement ? scopedRoot : null);
+    if (scroller && scroller !== document.scrollingElement && scroller.scrollTop > 4) {
+      scroller.scrollBy({
+        top: -Math.max(120, Math.round(scroller.clientHeight * 0.45)),
+        behavior: "smooth",
+      });
+      return;
+    }
+  }
+
   // Content with nowhere below: try finding any focusable item below active, or scroll
   if (dir === "down" && zone === "content") {
     const src = getRect(active);
@@ -1283,12 +1340,15 @@ export function moveFocus(dir: Dir, wrap: boolean = true): void {
         return;
       }
     }
-    const scroller = resolveActiveScroller(active);
-    if (scroller && scroller.scrollHeight > scroller.scrollTop + scroller.clientHeight + 40) {
-      scroller.scrollBy({ top: 340, behavior: "smooth" });
+    const scroller =
+      resolveActiveScroller(active) ?? (scopedRoot instanceof HTMLElement ? scopedRoot : null);
+    const threshold = scopedRoot ? 4 : 40;
+    if (scroller && scroller.scrollHeight > scroller.scrollTop + scroller.clientHeight + threshold) {
+      const step = scopedRoot ? Math.max(120, Math.round(scroller.clientHeight * 0.45)) : 340;
+      scroller.scrollBy({ top: step, behavior: "smooth" });
       return;
     }
-    if (!getTopFocusScope()) {
+    if (!scopedRoot && !getTopFocusScope()) {
       const bottomItems = getFocusableInZone("bottom-chrome", root);
       if (bottomItems.length > 0) {
         const target =
@@ -1995,7 +2055,13 @@ export function dispatchTvNav(
     window.dispatchEvent(new Event("harbor:user-activity"));
   }
 
-  if (isBigPictureActive()) {
+  const topPlayerScope = getTopPlayerScope();
+  const bypassBpShell =
+    topPlayerScope === "lookup-popup" ||
+    topPlayerScope === "sub-popover" ||
+    topPlayerScope === "controller-keyboard";
+
+  if (isBigPictureActive() && !bypassBpShell) {
     hoveredEl = null;
     if (action === "home") {
       if (!repeat) resetBigPictureToHome();
@@ -2080,6 +2146,46 @@ export function dispatchTvNav(
       }
       notifyFocusChange();
       return;
+    }
+    if (activeEl?.matches('[role="slider"][data-tv-slider-axis="horizontal"]')) {
+      const key = TV_NAV_KEY[action];
+      if (key) {
+        const ev = new KeyboardEvent("keydown", {
+          key,
+          code: key,
+          bubbles: true,
+          cancelable: true,
+          repeat,
+        });
+        activeEl.dispatchEvent(ev);
+        if (ev.defaultPrevented) {
+          SFX.navigate(action, "light");
+          notifyFocusChange();
+          return;
+        }
+      }
+    }
+  }
+
+  if ((action === "up" || action === "down") && !fromHover) {
+    const activeEl = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (activeEl?.matches('[role="slider"][data-tv-slider-axis="vertical"]')) {
+      const key = TV_NAV_KEY[action];
+      if (key) {
+        const ev = new KeyboardEvent("keydown", {
+          key,
+          code: key,
+          bubbles: true,
+          cancelable: true,
+          repeat,
+        });
+        activeEl.dispatchEvent(ev);
+        if (ev.defaultPrevented) {
+          SFX.navigate(action, "light");
+          notifyFocusChange();
+          return;
+        }
+      }
     }
   }
 

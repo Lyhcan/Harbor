@@ -329,7 +329,11 @@ export function RenderedStremioControl({
     case "play-pause":
       return (
         <Tooltip label={withHotkey(ctx.playing ? tr("Pause") : tr("Play"), "playerPlayPause")}>
-          <StremioBtn onClick={ctx.onPlayPause} ariaLabel={ctx.playing ? tr("Pause") : tr("Play")}>
+          <StremioBtn
+            playToggle
+            onClick={ctx.onPlayPause}
+            ariaLabel={ctx.playing ? tr("Pause") : tr("Play")}
+          >
             {ctx.playing ? (
               <Pause size={32} strokeWidth={2} fill="currentColor" />
             ) : (

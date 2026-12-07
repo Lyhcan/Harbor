@@ -979,6 +979,30 @@ const settingsRefinements: Record<string, string> = {
   "What the secondary button (X / Square) does when a card is focused while browsing.":
     "ブラウズ中にカードへフォーカスしているときのサブボタン（X / □）の動作。",
   "Context menu": "コンテキストメニュー",
+  "Keep the screen clean during Word lookup": "Word lookup 中は画面をすっきり保つ",
+  "Hides player controls during automatic Word lookup pauses and prevents controller navigation from waking them. Manual pauses are unaffected.":
+    "Word lookup による自動一時停止中にプレーヤー操作バーを隠し、コントローラー操作で再表示されないようにします。手動の一時停止には影響しません。",
+  "Controller Back button in dictionary popup": "辞書ポップアップでのコントローラー戻るボタン",
+  "Choose what B / Circle does while the dictionary popup is open during Word lookup.":
+    "Word lookup 中に辞書ポップアップが開いているときの B / ○ ボタンの動作を選択します。",
+  "Close popup (hold to exit Word lookup)": "ポップアップを閉じる（長押しで Word lookup を終了）",
+  "Exit Word lookup immediately": "すぐに Word lookup を終了",
+  "Controller quick action (Y / Triangle) in dictionary popup":
+    "辞書ポップアップでのコントローラークイック操作（Y / △）",
+  "Runs on the currently focused term in the dictionary popup (or the first term if none is focused).":
+    "辞書ポップアップで現在フォーカス中の項目（未選択時は最初の項目）に対して実行します。",
+  "Play word audio": "単語の音声を再生",
+  "Add to Anki": "Anki に追加",
+  "AI explain": "AI で解説",
+  "Reset {label}": "{label} をリセット",
+  Seek: "シーク",
+  Volume: "音量",
+  "Focus navigation menu": "ナビゲーションメニューにフォーカス",
+  "Move focus to the main navigation bar from anywhere outside the player.":
+    "プレーヤー以外のどこからでもメインナビゲーションバーにフォーカスを移動します。",
+  "Focus player controls": "プレーヤーコントロールにフォーカス",
+  "Focus the player control bar to navigate its buttons with the D-pad or arrow keys. Press again or press Back to return to playback shortcuts.":
+    "プレーヤーのコントロールバーにフォーカスし、十字キーや矢印キーでボタンを操作します。もう一度押すか戻るを押すと再生ショートカットに戻ります。",
 };
 
 export default settingsRefinements;

@@ -90,6 +90,7 @@ export type HotkeyId =
   | "globalUiScaleDown"
   | "globalUiScaleReset"
   | "globalSearchFocus"
+  | "globalFocusNav"
   | "globalSettingsOpen"
   | "globalSearchOverlay"
   | "globalRoomNext"
@@ -98,6 +99,7 @@ export type HotkeyId =
   | "globalWindowFullscreen"
   | "globalMemoryMonitor"
   | "globalTestError"
+  | "playerFocusControls"
   | "playerChatCompose"
   | "playerJumpDigits"
   | "mangaFullscreen"
@@ -122,6 +124,14 @@ export const HOTKEYS: HotkeyDef[] = [
     label: "Focus search",
     description: "Jump to the top-bar search from anywhere.",
     defaultBinding: "/",
+  },
+  {
+    id: "globalFocusNav",
+    scope: "Global",
+    group: "Navigation",
+    label: "Focus navigation menu",
+    description: "Move focus to the main navigation bar from anywhere outside the player.",
+    defaultBinding: "",
   },
   {
     id: "globalSettingsOpen",
@@ -651,6 +661,15 @@ export const HOTKEYS: HotkeyDef[] = [
     defaultBinding: "h",
   },
   {
+    id: "playerFocusControls",
+    scope: "Player",
+    group: "Navigation",
+    label: "Focus player controls",
+    description:
+      "Focus the player control bar to navigate its buttons with the D-pad or arrow keys. Press again or press Back to return to playback shortcuts.",
+    defaultBinding: "",
+  },
+  {
     id: "playerChatCompose",
     scope: "Player",
     group: "Navigation",
@@ -1150,7 +1169,17 @@ export function formatBindingForDisplay(binding: string): string {
 export function isPlayerHotkeyTarget(e: KeyboardEvent): boolean {
   const player = document.querySelector("[data-harbor-player]");
   if (!player || player.getAttribute("data-detached") === "true") return false;
-  return player.getAttribute("data-docked") !== "true" || e.composedPath().includes(player);
+  if (player.getAttribute("data-docked") !== "true") return true;
+  const path = e.composedPath();
+  return (
+    path.includes(player) ||
+    path.some(
+      (node) =>
+        node != null &&
+        typeof (node as Element).matches === "function" &&
+        (node as Element).matches(".hb-lookup-popup, [data-hb-word-audio-menu]"),
+    )
+  );
 }
 
 function isActiveLocalHotkeyScope(e: KeyboardEvent, scope: HotkeyScope): boolean {

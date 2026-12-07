@@ -983,6 +983,30 @@ const settingsRefinements: Record<string, string> = {
   "What the secondary button (X / Square) does when a card is focused while browsing.":
     "Что делает дополнительная кнопка (X / Квадрат), когда карточка в фокусе при просмотре.",
   "Context menu": "Контекстное меню",
+  "Keep the screen clean during Word lookup": "Держать экран чистым во время Word lookup",
+  "Hides player controls during automatic Word lookup pauses and prevents controller navigation from waking them. Manual pauses are unaffected.":
+    "Скрывает панель управления плеером при автоматической паузе Word lookup и не даёт навигации с контроллера её открывать. Ручная пауза работает как обычно.",
+  "Controller Back button in dictionary popup": "Кнопка «Назад» контроллера в окне словаря",
+  "Choose what B / Circle does while the dictionary popup is open during Word lookup.":
+    "Выберите действие кнопки B / Круг, пока окно словаря открыто в режиме Word lookup.",
+  "Close popup (hold to exit Word lookup)": "Закрыть окно (удерживать для выхода из Word lookup)",
+  "Exit Word lookup immediately": "Сразу выйти из Word lookup",
+  "Controller quick action (Y / Triangle) in dictionary popup":
+    "Быстрое действие контроллера (Y / Треугольник) в окне словаря",
+  "Runs on the currently focused term in the dictionary popup (or the first term if none is focused).":
+    "Выполняется для выбранной статьи в окне словаря (или для первой, если фокус не установлен).",
+  "Play word audio": "Воспроизвести аудио слова",
+  "Add to Anki": "Добавить в Anki",
+  "AI explain": "Объяснить с помощью ИИ",
+  "Reset {label}": "Сбросить «{label}»",
+  Seek: "Перемотка",
+  Volume: "Громкость",
+  "Focus navigation menu": "Фокус на меню навигации",
+  "Move focus to the main navigation bar from anywhere outside the player.":
+    "Переводит фокус на главную панель навигации из любого места вне плеера.",
+  "Focus player controls": "Фокус на панели управления плеера",
+  "Focus the player control bar to navigate its buttons with the D-pad or arrow keys. Press again or press Back to return to playback shortcuts.":
+    "Переводит фокус на панель управления плеером для перехода по кнопкам крестовиной или стрелками. Нажмите ещё раз или «Назад», чтобы вернуться к клавишам воспроизведения.",
 };
 
 export default settingsRefinements;

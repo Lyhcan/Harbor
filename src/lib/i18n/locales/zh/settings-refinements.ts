@@ -923,6 +923,29 @@ const settingsRefinements: Record<string, string> = {
   "What the secondary button (X / Square) does when a card is focused while browsing.":
     "浏览时聚焦卡片后按下辅助键（X / 方框键）的操作。",
   "Context menu": "右键菜单",
+  "Keep the screen clean during Word lookup": "Word lookup 时保持画面简洁",
+  "Hides player controls during automatic Word lookup pauses and prevents controller navigation from waking them. Manual pauses are unaffected.":
+    "在 Word lookup 自动暂停期间隐藏播放器控制栏，并防止手柄导航将其唤醒。手动暂停不受影响。",
+  "Controller Back button in dictionary popup": "词典弹窗中的手柄返回键",
+  "Choose what B / Circle does while the dictionary popup is open during Word lookup.":
+    "选择在 Word lookup 期间打开词典弹窗时 B / 圆圈键的操作。",
+  "Close popup (hold to exit Word lookup)": "关闭弹窗（长按退出 Word lookup）",
+  "Exit Word lookup immediately": "立即退出 Word lookup",
+  "Controller quick action (Y / Triangle) in dictionary popup": "词典弹窗中的手柄快捷操作（Y / 三角）",
+  "Runs on the currently focused term in the dictionary popup (or the first term if none is focused).":
+    "作用于词典弹窗中当前聚焦的词条（若未聚焦任何词条，则作用于第一条）。",
+  "Play word audio": "播放单词发音",
+  "Add to Anki": "添加到 Anki",
+  "AI explain": "AI 解释",
+  "Reset {label}": "重置{label}",
+  Seek: "进度跳转",
+  Volume: "音量",
+  "Focus navigation menu": "聚焦导航菜单",
+  "Move focus to the main navigation bar from anywhere outside the player.":
+    "从播放器外的任意位置将焦点移至主导航栏。",
+  "Focus player controls": "聚焦播放器控制栏",
+  "Focus the player control bar to navigate its buttons with the D-pad or arrow keys. Press again or press Back to return to playback shortcuts.":
+    "将焦点移至播放器控制栏，以便使用方向键或十字键在按钮间移动。再次按下或按返回即可回到播放快捷键。",
 };
 
 export default settingsRefinements;

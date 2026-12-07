@@ -971,6 +971,30 @@ const settingsRefinements: Record<string, string> = {
   "What the secondary button (X / Square) does when a card is focused while browsing.":
     "Hành động của nút phụ (X / Vuông) khi một thẻ đang được chọn lúc duyệt.",
   "Context menu": "Menu ngữ cảnh",
+  "Keep the screen clean during Word lookup": "Giữ màn hình gọn sạch khi dùng Word lookup",
+  "Hides player controls during automatic Word lookup pauses and prevents controller navigation from waking them. Manual pauses are unaffected.":
+    "Ẩn thanh điều khiển trình phát khi tạm dừng tự động cho Word lookup và ngăn điều hướng bằng tay cầm làm hiện thanh. Tạm dừng thủ công không bị ảnh hưởng.",
+  "Controller Back button in dictionary popup": "Nút Quay lại của tay cầm trong hộp từ điển",
+  "Choose what B / Circle does while the dictionary popup is open during Word lookup.":
+    "Chọn tác dụng của nút B / Tròn khi hộp từ điển đang mở trong Word lookup.",
+  "Close popup (hold to exit Word lookup)": "Đóng hộp thoại (nhấn giữ để thoát Word lookup)",
+  "Exit Word lookup immediately": "Thoát Word lookup ngay lập tức",
+  "Controller quick action (Y / Triangle) in dictionary popup":
+    "Thao tác nhanh của tay cầm (Y / Tam giác) trong hộp từ điển",
+  "Runs on the currently focused term in the dictionary popup (or the first term if none is focused).":
+    "Chạy trên mục từ đang được chọn trong hộp từ điển (hoặc mục đầu tiên nếu chưa chọn mục nào).",
+  "Play word audio": "Phát âm thanh từ",
+  "Add to Anki": "Thêm vào Anki",
+  "AI explain": "Giải thích bằng AI",
+  "Reset {label}": "Đặt lại {label}",
+  Seek: "Tua",
+  Volume: "Âm lượng",
+  "Focus navigation menu": "Chuyển tiêu điểm tới menu điều hướng",
+  "Move focus to the main navigation bar from anywhere outside the player.":
+    "Di chuyển tiêu điểm tới thanh điều hướng chính từ bất kỳ đâu bên ngoài trình phát.",
+  "Focus player controls": "Chuyển tiêu điểm tới điều khiển trình phát",
+  "Focus the player control bar to navigate its buttons with the D-pad or arrow keys. Press again or press Back to return to playback shortcuts.":
+    "Đưa tiêu điểm vào thanh điều khiển trình phát để di chuyển giữa các nút bằng D-pad hoặc phím mũi tên. Nhấn lại hoặc nhấn Quay lại để về phím tắt phát lại.",
 };
 
 export default settingsRefinements;

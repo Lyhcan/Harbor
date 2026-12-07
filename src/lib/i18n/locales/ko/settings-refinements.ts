@@ -966,6 +966,30 @@ const settingsRefinements: Record<string, string> = {
   "What the secondary button (X / Square) does when a card is focused while browsing.":
     "탐색 중 카드에 포커스가 있을 때 보조 버튼(X / □)이 수행할 동작입니다.",
   "Context menu": "컨텍스트 메뉴",
+  "Keep the screen clean during Word lookup": "Word lookup 중 화면 깔끔하게 유지",
+  "Hides player controls during automatic Word lookup pauses and prevents controller navigation from waking them. Manual pauses are unaffected.":
+    "Word lookup 자동 일시정지 중 플레이어 컨트롤을 숨기고 컨트롤러 탐색으로 컨트롤이 나타나지 않도록 합니다. 수동 일시정지에는 영향을 주지 않습니다.",
+  "Controller Back button in dictionary popup": "사전 팝업의 컨트롤러 뒤로 버튼",
+  "Choose what B / Circle does while the dictionary popup is open during Word lookup.":
+    "Word lookup 중 사전 팝업이 열려 있을 때 B / ○ 버튼의 동작을 선택합니다.",
+  "Close popup (hold to exit Word lookup)": "팝업 닫기(길게 눌러 Word lookup 종료)",
+  "Exit Word lookup immediately": "즉시 Word lookup 종료",
+  "Controller quick action (Y / Triangle) in dictionary popup":
+    "사전 팝업의 컨트롤러 빠른 작업(Y / △)",
+  "Runs on the currently focused term in the dictionary popup (or the first term if none is focused).":
+    "사전 팝업에서 현재 포커스된 항목(없으면 첫 번째 항목)에 대해 실행합니다.",
+  "Play word audio": "단어 오디오 재생",
+  "Add to Anki": "Anki에 추가",
+  "AI explain": "AI 설명",
+  "Reset {label}": "{label} 초기화",
+  Seek: "탐색",
+  Volume: "음량",
+  "Focus navigation menu": "탐색 메뉴로 포커스 이동",
+  "Move focus to the main navigation bar from anywhere outside the player.":
+    "플레이어 밖 어디서든 기본 탐색 모음으로 포커스를 이동합니다.",
+  "Focus player controls": "플레이어 컨트롤로 포커스 이동",
+  "Focus the player control bar to navigate its buttons with the D-pad or arrow keys. Press again or press Back to return to playback shortcuts.":
+    "플레이어 컨트롤 모음에 포커스를 맞추어 방향 패드나 화살표 키로 버튼을 이동합니다. 다시 누르거나 뒤로를 누르면 재생 단축키로 돌아갑니다.",
 };
 
 export default settingsRefinements;

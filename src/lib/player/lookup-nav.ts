@@ -8,6 +8,7 @@ import type { HotkeyId } from "@/lib/hotkeys";
 export type LookupCommand =
   | "toggle"
   | "exit"
+  | "closePopup"
   | "nextWord"
   | "prevWord"
   | "prevLine"
@@ -80,6 +81,51 @@ export function subscribeLookupEngagement(cb: () => void): () => void {
   return () => {
     engagementListeners.delete(cb);
   };
+}
+
+export type LookupTransitionConsumer = "desktop" | "bp";
+
+const LOOKUP_PLAY_TRANSITION_TTL_MS = 1500;
+let lookupPlayTransitionToken = 0;
+let lookupPlayTransitionAt = 0;
+const consumedLookupTransitions: Record<LookupTransitionConsumer, number> = {
+  desktop: 0,
+  bp: 0,
+};
+
+/** Marks a togglePlay() triggered by Word lookup so chrome hooks keep the screen clean. */
+export function markLookupPlayTransition(now = Date.now()): number {
+  lookupPlayTransitionToken += 1;
+  lookupPlayTransitionAt = now;
+  return lookupPlayTransitionToken;
+}
+
+/** Consumes the active Word lookup play transition once per consumer within TTL. */
+export function consumeLookupPlayTransition(
+  consumer: LookupTransitionConsumer = "desktop",
+  now = Date.now(),
+): boolean {
+  if (lookupPlayTransitionToken === 0) return false;
+  if (now - lookupPlayTransitionAt > LOOKUP_PLAY_TRANSITION_TTL_MS) return false;
+  if (consumedLookupTransitions[consumer] === lookupPlayTransitionToken) return false;
+  consumedLookupTransitions[consumer] = lookupPlayTransitionToken;
+  return true;
+}
+
+export function hasPendingLookupPlayTransition(now = Date.now()): boolean {
+  if (lookupPlayTransitionToken === 0) return false;
+  if (now - lookupPlayTransitionAt > LOOKUP_PLAY_TRANSITION_TTL_MS) return false;
+  return (
+    consumedLookupTransitions.desktop !== lookupPlayTransitionToken ||
+    consumedLookupTransitions.bp !== lookupPlayTransitionToken
+  );
+}
+
+export function __resetLookupPlayTransitionForTest(): void {
+  lookupPlayTransitionToken = 0;
+  lookupPlayTransitionAt = 0;
+  consumedLookupTransitions.desktop = 0;
+  consumedLookupTransitions.bp = 0;
 }
 
 export function useLookupNavActive(): boolean {

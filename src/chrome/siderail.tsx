@@ -81,6 +81,7 @@ export function SideRail() {
   return (
     <>
       <aside
+        data-harbor-sidebar
         data-tv-focus-scope={editing || undefined}
         aria-hidden={chromeHidden}
         className={`relative z-[60] flex shrink-0 flex-col border-e border-edge-soft bg-canvas/40 transition-[opacity,width] duration-300 ${

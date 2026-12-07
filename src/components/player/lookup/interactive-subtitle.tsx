@@ -5,6 +5,7 @@ import { useLookupLanguage } from "@/lib/mining/lookup-language";
 import { setWordSelection } from "@/lib/player/word-selection";
 import {
   firstWord,
+  markLookupPlayTransition,
   nextWord,
   onLookupCommand,
   prevWord,
@@ -14,6 +15,7 @@ import {
   wordOnOtherLine,
   type WordPos,
 } from "@/lib/player/lookup-nav";
+import { registerPlayerScope } from "@/lib/player/input-scope";
 import { LookupPopup } from "./lookup-popup";
 import { useSubtitleLookup, type LookupControls, type LookupHit } from "./use-subtitle-lookup";
 
@@ -102,7 +104,10 @@ export function InteractiveSubtitle({
     setLookupNavActive(false);
     plainClose();
     const c = controlsRef.current;
-    if (nav?.pausedByNav && !c.isPlaying()) c.togglePlay();
+    if (nav?.pausedByNav && !c.isPlaying()) {
+      markLookupPlayTransition();
+      c.togglePlay();
+    }
   }, [plainClose]);
 
   // Hiding the subtitles takes an open popup with them (not one opened from
@@ -138,10 +143,18 @@ export function InteractiveSubtitle({
         if (!start) return false;
         const c = controlsRef.current;
         const wasPlaying = c.isPlaying();
-        if (wasPlaying) c.togglePlay();
+        if (wasPlaying) {
+          markLookupPlayTransition();
+          c.togglePlay();
+        }
         navRef.current = { pos: start, history: [], pausedByNav: wasPlaying };
         setLookupNavActive(true);
         goTo(start);
+        return true;
+      }
+      if (cmd === "closePopup") {
+        if (!nav && !popupShownRef.current) return false;
+        closeLookup();
         return true;
       }
       if (!nav) {
@@ -190,6 +203,15 @@ export function InteractiveSubtitle({
     });
   }, [lines, lookupAt, setPinned, exitNav, plainClose]);
 
+  useEffect(() => {
+    if (!navPos) return;
+    return registerPlayerScope({
+      kind: "lookup-subtitle",
+      onDismiss: exitNav,
+      keepChromeOpen: false,
+    });
+  }, [navPos, exitNav]);
+
   useEffect(
     () => () => {
       if (navRef.current) setLookupNavActive(false);
@@ -216,7 +238,8 @@ export function InteractiveSubtitle({
     if (!stayOpen || !popupShown) return;
     const inside = (target: EventTarget | null) =>
       target instanceof Element &&
-      (!!target.closest(".hb-lookup-popup") || !!rootRef.current?.contains(target));
+      (!!target.closest(".hb-lookup-popup, [data-hb-word-audio-menu]") ||
+        !!rootRef.current?.contains(target));
     const onDown = (e: PointerEvent) => {
       if (inside(e.target)) return;
       e.stopPropagation();

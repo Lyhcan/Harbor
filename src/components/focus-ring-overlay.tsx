@@ -26,6 +26,7 @@ import {
   subscribeTvFocusChange,
 } from "@/lib/keyboard-navigation";
 import { useSettings } from "@/lib/settings";
+import { useTopPlayerScope } from "@/lib/player/input-scope";
 
 const OVERLAY_Z_INDEX = 2147483640;
 const TRANSITION_SETTLE_MS = 260;
@@ -44,6 +45,7 @@ function isNonInteractiveProgrammaticTarget(el: HTMLElement): boolean {
 export function FocusRingOverlay() {
   const { settings } = useSettings();
   const bigPicture = useBigPicture();
+  const topPlayerScope = useTopPlayerScope();
   const ringRef = useRef<HTMLDivElement | null>(null);
   const lastFocusedRef = useRef<HTMLElement | null>(null);
   const lastVisualTargetRef = useRef<HTMLElement | null>(null);
@@ -55,7 +57,10 @@ export function FocusRingOverlay() {
   const styleMode = sanitizeFocusOutlineStyle(settings.controllerFocusOutlineStyle);
   const colorMode = sanitizeFocusOutlineColor(settings.controllerFocusOutlineColor);
 
-  const active = !bigPicture.active;
+  const active =
+    !bigPicture.active ||
+    topPlayerScope === "lookup-popup" ||
+    topPlayerScope === "sub-popover";
 
   useEffect(() => {
     const bump = () => setNavVersion((v) => v + 1);
@@ -113,8 +118,19 @@ export function FocusRingOverlay() {
         return;
       }
 
+      if (
+        document.documentElement.hasAttribute("data-player-chrome-mounted") &&
+        (topPlayerScope === "player-idle" || topPlayerScope === "lookup-subtitle")
+      ) {
+        hideRing();
+        return;
+      }
+
       if (!isVisible(focusedEl)) {
         hideRing();
+        if (performance.now() < settleUntilRef.current) {
+          rafRef.current = window.requestAnimationFrame(measure);
+        }
         return;
       }
 
@@ -205,6 +221,14 @@ export function FocusRingOverlay() {
       return;
     }
 
+    if (
+      document.documentElement.hasAttribute("data-player-chrome-mounted") &&
+      (topPlayerScope === "player-idle" || topPlayerScope === "lookup-subtitle")
+    ) {
+      hideRing();
+      return;
+    }
+
     const previewPanel = getActiveHoverPreviewPanel(focusedEl);
     const initialVisualTarget = previewPanel ?? resolveFocusVisualTarget(focusedEl);
     const targetChanged =
@@ -264,7 +288,7 @@ export function FocusRingOverlay() {
       window.removeEventListener("scroll", onScrollOrResize, { capture: true });
       window.removeEventListener("resize", onScrollOrResize);
     };
-  }, [active, navVersion, thickness, styleMode, colorMode]);
+  }, [active, topPlayerScope, navVersion, thickness, styleMode, colorMode]);
 
   if (typeof document === "undefined") return null;
 

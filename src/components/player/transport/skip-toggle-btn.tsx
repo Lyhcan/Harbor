@@ -5,6 +5,7 @@ import { useT } from "@/lib/i18n";
 import { useMenuSide } from "../menu-side";
 import { Tooltip } from "./tooltip";
 import { watchOutsideMouseDown } from "@/lib/player/overlay-dismiss";
+import { usePlayerMenuScope } from "@/lib/player/use-player-menu-scope";
 
 type SkipKey = "autoSkipIntro" | "autoSkipRecap" | "autoSkipOutro" | "autoSkipAd";
 
@@ -38,6 +39,14 @@ export function AutoSkipMenu({
   const { settings, update } = useSettings();
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  usePlayerMenuScope({
+    open,
+    kind: "player-menu",
+    containerRef: panelRef,
+    onClose: () => setOpen(false),
+    keepChromeOpen: true,
+  });
   const { measure } = useMenuSide(wrap, 280);
 
   useEffect(() => {
@@ -93,7 +102,11 @@ export function AutoSkipMenu({
         </button>
       </Tooltip>
       {open && (
-        <div className="fixed end-14 bottom-[150px] max-h-[calc(100vh-174px)] w-[280px] max-w-[calc(100vw-72px)] overflow-y-auto rounded-md bg-elevated shadow-[0_10px_30px_-12px_rgba(0,0,0,0.6)] animate-menu-pop">
+        <div
+          ref={panelRef}
+          data-tv-focus-scope="true"
+          className="fixed end-14 bottom-[150px] max-h-[calc(100vh-174px)] w-[280px] max-w-[calc(100vw-72px)] overflow-y-auto rounded-md bg-elevated shadow-[0_10px_30px_-12px_rgba(0,0,0,0.6)] animate-menu-pop"
+        >
           <div className="p-2">
             <div className="px-3 pt-1 pb-1 text-[10.5px] font-semibold uppercase tracking-[0.18em] text-ink-subtle">
               {t("Auto-skip")}

@@ -998,6 +998,30 @@ const settingsRefinements: Record<string, string> = {
   "What the secondary button (X / Square) does when a card is focused while browsing.":
     "What the secondary button (X / Square) does when a card is focused while browsing.",
   "Context menu": "Context menu",
+  "Keep the screen clean during Word lookup": "Keep the screen clean during Word lookup",
+  "Hides player controls during automatic Word lookup pauses and prevents controller navigation from waking them. Manual pauses are unaffected.":
+    "Hides player controls during automatic Word lookup pauses and prevents controller navigation from waking them. Manual pauses are unaffected.",
+  "Controller Back button in dictionary popup": "Controller Back button in dictionary popup",
+  "Choose what B / Circle does while the dictionary popup is open during Word lookup.":
+    "Choose what B / Circle does while the dictionary popup is open during Word lookup.",
+  "Close popup (hold to exit Word lookup)": "Close popup (hold to exit Word lookup)",
+  "Exit Word lookup immediately": "Exit Word lookup immediately",
+  "Controller quick action (Y / Triangle) in dictionary popup":
+    "Controller quick action (Y / Triangle) in dictionary popup",
+  "Runs on the currently focused term in the dictionary popup (or the first term if none is focused).":
+    "Runs on the currently focused term in the dictionary popup (or the first term if none is focused).",
+  "Play word audio": "Play word audio",
+  "Add to Anki": "Add to Anki",
+  "AI explain": "AI explain",
+  "Reset {label}": "Reset {label}",
+  Seek: "Seek",
+  Volume: "Volume",
+  "Focus navigation menu": "Focus navigation menu",
+  "Move focus to the main navigation bar from anywhere outside the player.":
+    "Move focus to the main navigation bar from anywhere outside the player.",
+  "Focus player controls": "Focus player controls",
+  "Focus the player control bar to navigate its buttons with the D-pad or arrow keys. Press again or press Back to return to playback shortcuts.":
+    "Focus the player control bar to navigate its buttons with the D-pad or arrow keys. Press again or press Back to return to playback shortcuts.",
 };
 
 export default settingsRefinements;

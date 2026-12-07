@@ -8,8 +8,10 @@ import { bindingToKeyInit } from "./bindings";
 // binding is replayed as a key press.
 
 export const PLAYER_HOTKEY_EVENT = "harbor:player-hotkey";
+export const GLOBAL_HOTKEY_EVENT = "harbor:global-hotkey";
 
 export type PlayerHotkeyDetail = { id: HotkeyId; repeat: boolean };
+export type GlobalHotkeyDetail = { id: HotkeyId; repeat: boolean };
 
 export function runPadAction(
   id: HotkeyId,
@@ -19,6 +21,12 @@ export function runPadAction(
   if (HOTKEY_MAP[id].scope === "Player") {
     window.dispatchEvent(
       new CustomEvent<PlayerHotkeyDetail>(PLAYER_HOTKEY_EVENT, { detail: { id, repeat } }),
+    );
+    return;
+  }
+  if (id === "globalFocusNav") {
+    window.dispatchEvent(
+      new CustomEvent<GlobalHotkeyDetail>(GLOBAL_HOTKEY_EVENT, { detail: { id, repeat } }),
     );
     return;
   }

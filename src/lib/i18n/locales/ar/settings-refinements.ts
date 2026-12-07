@@ -989,6 +989,30 @@ const settingsRefinements: Record<string, string> = {
   "What the secondary button (X / Square) does when a card is focused while browsing.":
     "ما يفعله الزر الثانوي (X / المربع) عندما يكون التركيز على بطاقة أثناء التصفح.",
   "Context menu": "قائمة السياق",
+  "Keep the screen clean during Word lookup": "الحفاظ على نظافة الشاشة أثناء Word lookup",
+  "Hides player controls during automatic Word lookup pauses and prevents controller navigation from waking them. Manual pauses are unaffected.":
+    "يخفي عناصر تحكم المشغل أثناء التوقف التلقائي لـ Word lookup ويمنع تنقل وحدة التحكم من إظهارها. لا تتأثر الإيقافات اليدوية.",
+  "Controller Back button in dictionary popup": "زر الرجوع في وحدة التحكم داخل نافذة القاموس",
+  "Choose what B / Circle does while the dictionary popup is open during Word lookup.":
+    "اختر ما يفعله زر B / الدائرة أثناء فتح نافذة القاموس خلال Word lookup.",
+  "Close popup (hold to exit Word lookup)": "إغلاق النافذة (اضغط مطولاً للخروج من Word lookup)",
+  "Exit Word lookup immediately": "الخروج من Word lookup فوراً",
+  "Controller quick action (Y / Triangle) in dictionary popup":
+    "الإجراء السريع لوحدة التحكم (Y / المثلث) في نافذة القاموس",
+  "Runs on the currently focused term in the dictionary popup (or the first term if none is focused).":
+    "يُنفذ على المصطلح المحدد حالياً في نافذة القاموس (أو الأول إذا لم يكن هناك تحديد).",
+  "Play word audio": "تشغيل صوت الكلمة",
+  "Add to Anki": "إضافة إلى Anki",
+  "AI explain": "شرح بالذكاء الاصطناعي",
+  "Reset {label}": "إعادة تعيين {label}",
+  Seek: "التقديم والترجيع",
+  Volume: "مستوى الصوت",
+  "Focus navigation menu": "التركيز على قائمة التنقل",
+  "Move focus to the main navigation bar from anywhere outside the player.":
+    "ينقل التركيز إلى شريط التنقل الرئيسي من أي مكان خارج المشغل.",
+  "Focus player controls": "التركيز على عناصر تحكم المشغل",
+  "Focus the player control bar to navigate its buttons with the D-pad or arrow keys. Press again or press Back to return to playback shortcuts.":
+    "يركز على شريط تحكم المشغل للتنقل بين أزراره باستخدام لوحة الاتجاهات أو الأسهم. اضغط مجدداً أو اضغط رجوع للعودة إلى اختصارات التشغيل.",
 };
 
 export default settingsRefinements;

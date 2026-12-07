@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { SubTiming } from "@/lib/player/sub-timing";
+import { markLookupPlayTransition } from "@/lib/player/lookup-nav";
 import {
   codePointsToUtf16,
   lookupDictionary,
@@ -325,10 +326,14 @@ export function useSubtitleLookup({
     const c = controlsRef.current;
     if (open && pauseOnHover && !pausedByUs.current && c.isPlaying()) {
       pausedByUs.current = true;
+      markLookupPlayTransition();
       c.togglePlay();
     } else if (!open && pausedByUs.current) {
       pausedByUs.current = false;
-      if (!c.isPlaying()) c.togglePlay();
+      if (!c.isPlaying()) {
+        markLookupPlayTransition();
+        c.togglePlay();
+      }
     }
   }, [open, pauseOnHover]);
 
@@ -345,7 +350,10 @@ export function useSubtitleLookup({
       if (pausedByUs.current) {
         pausedByUs.current = false;
         const c = controlsRef.current;
-        if (!c.isPlaying()) c.togglePlay();
+        if (!c.isPlaying()) {
+          markLookupPlayTransition();
+          c.togglePlay();
+        }
       }
     },
     [],

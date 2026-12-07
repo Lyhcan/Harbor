@@ -1,4 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { isLookupScopeTop } from "@/lib/player/input-scope";
+import {
+  consumeLookupPlayTransition,
+  isLookupEngaged,
+  subscribeLookupEngagement,
+} from "@/lib/player/lookup-nav";
 import type { BpChromePhase } from "./bp-player-context";
 
 const IDLE_UP_MS = 4600;
@@ -26,8 +32,12 @@ export type BpPlayerChrome = {
  * desktop player's own chrome timer: that one wakes on mouse movement and hides
  * on a keyboard pause, neither of which describes a remote in a living room.
  */
-export function useBpPlayerChrome(params: { playing: boolean; pinned: boolean }): BpPlayerChrome {
-  const { playing, pinned } = params;
+export function useBpPlayerChrome(params: {
+  playing: boolean;
+  pinned: boolean;
+  subLookupKeepScreenClean?: boolean;
+}): BpPlayerChrome {
+  const { playing, pinned, subLookupKeepScreenClean = true } = params;
   const [phase, setPhase] = useState<BpChromePhase>("up");
   const [mounted, setMounted] = useState(true);
   const [held, setHeld] = useState(false);
@@ -35,6 +45,8 @@ export function useBpPlayerChrome(params: { playing: boolean; pinned: boolean })
   const lastNote = useRef(0);
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
+  const keepCleanRef = useRef(subLookupKeepScreenClean);
+  keepCleanRef.current = subLookupKeepScreenClean;
 
   // A held D-pad direction repeats every few frames. Restarting the countdown
   // on each repeat would re-render the whole surface at controller repeat rate,
@@ -47,6 +59,7 @@ export function useBpPlayerChrome(params: { playing: boolean; pinned: boolean })
   }, []);
 
   const wakeChrome = useCallback(() => {
+    if (keepCleanRef.current && (isLookupEngaged() || isLookupScopeTop())) return;
     setMounted(true);
     setPhase("up");
     lastNote.current = 0;
@@ -54,12 +67,30 @@ export function useBpPlayerChrome(params: { playing: boolean; pinned: boolean })
   }, []);
 
   const peekChrome = useCallback(() => {
+    if (keepCleanRef.current && (isLookupEngaged() || isLookupScopeTop())) return;
     setMounted(true);
     if (phaseRef.current !== "up") setPhase("peek");
     noteActivity();
   }, [noteActivity]);
 
   const hideChrome = useCallback(() => setPhase("down"), []);
+
+  useEffect(() => {
+    if (!subLookupKeepScreenClean) return;
+    if (consumeLookupPlayTransition("bp") || isLookupEngaged() || isLookupScopeTop()) {
+      setPhase("down");
+    }
+  }, [playing, subLookupKeepScreenClean]);
+
+  useEffect(() => {
+    if (!subLookupKeepScreenClean) return;
+    if (isLookupEngaged() || isLookupScopeTop()) setPhase("down");
+    return subscribeLookupEngagement(() => {
+      if (keepCleanRef.current && (isLookupEngaged() || isLookupScopeTop())) {
+        setPhase("down");
+      }
+    });
+  }, [subLookupKeepScreenClean]);
 
   // A paused film is a title card, so the chrome stays. Only a running picture
   // earns the countdown, and a pinned panel or an open menu suspends it. The

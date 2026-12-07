@@ -4,9 +4,10 @@
  * يتيح التحكم بتأخير/تقديم الترجمة أثناء تشغيل الفيديو مباشرة
  */
 import { Check, RotateCcw, Type, X } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useT } from "@/lib/i18n";
 import { closeSyncBar, useSyncBarState } from "@/lib/player/sub-sync";
+import { usePlayerMenuScope } from "@/lib/player/use-player-menu-scope";
 import { AutosyncPopover } from "./autosync/autosync-popover";
 import { useAutoSyncHandle } from "./autosync/autosync-store";
 
@@ -24,36 +25,41 @@ export function SubSyncBar({ delaySec, onDelay, onEnterSync, syncAvailable }: Pr
   const t = useT();
   const { open, initialDelaySec } = useSyncBarState();
   const autoSyncHandle = useAutoSyncHandle();
-  // The live prop is the single source of truth: a local copy only synced on open
-  // meant keyboard offset changes made while the bar was open never showed.
+  const barRef = useRef<HTMLDivElement>(null);
 
-  // Auto-close after idle
+  usePlayerMenuScope({
+    open,
+    kind: "player-menu",
+    containerRef: barRef,
+    onClose: closeSyncBar,
+    keepChromeOpen: false,
+  });
+
+  // Auto-close after idle (suspended while focus stays inside for controller nav)
   useEffect(() => {
     if (!open) return;
-    let timer = window.setTimeout(closeSyncBar, IDLE_MS);
+    let timer = window.setTimeout(() => {
+      if (!barRef.current?.contains(document.activeElement)) closeSyncBar();
+    }, IDLE_MS);
     const bump = () => {
       window.clearTimeout(timer);
-      timer = window.setTimeout(closeSyncBar, IDLE_MS);
+      timer = window.setTimeout(() => {
+        if (!barRef.current?.contains(document.activeElement)) closeSyncBar();
+      }, IDLE_MS);
     };
     window.addEventListener("pointermove", bump);
     window.addEventListener("pointerdown", bump);
     window.addEventListener("keydown", bump);
+    window.addEventListener("focusin", bump);
+    window.addEventListener("harbor:controller-activity", bump);
     return () => {
       window.clearTimeout(timer);
       window.removeEventListener("pointermove", bump);
       window.removeEventListener("pointerdown", bump);
       window.removeEventListener("keydown", bump);
+      window.removeEventListener("focusin", bump);
+      window.removeEventListener("harbor:controller-activity", bump);
     };
-  }, [open]);
-
-  // Escape to close
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") closeSyncBar();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
   }, [open]);
 
   // Apply delay to player live
@@ -82,8 +88,10 @@ export function SubSyncBar({ delaySec, onDelay, onEnterSync, syncAvailable }: Pr
   return (
     <div className="pointer-events-none absolute inset-x-0 top-0 z-30 flex justify-center px-6 pt-[68px] animate-in fade-in slide-in-from-top-2 duration-300">
       <div
+        ref={barRef}
         role="toolbar"
         aria-label={t("Subtitle sync")}
+        data-tv-focus-scope="true"
         className="pointer-events-auto flex items-stretch gap-2.5 rounded-md bg-elevated px-2.5 py-2 shadow-[0_10px_30px_-12px_rgba(0,0,0,0.6)]"
       >
         {/* Left Side: Live Sync (Fixed width to center the middle section) */}

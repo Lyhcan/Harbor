@@ -1,10 +1,11 @@
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { EpgProgram } from "@/lib/iptv/types";
 import { useDvr } from "@/lib/dvr/provider";
 import { HoverTooltip } from "@/components/hover-tooltip";
 import { useT } from "@/lib/i18n";
+import { usePlayerMenuScope } from "@/lib/player/use-player-menu-scope";
 import { ActiveView } from "./active-view";
 import { NewRecordingView } from "./new-view";
 
@@ -25,6 +26,7 @@ export function DvrModal({
   currentProgram: EpgProgram | null;
   nextProgram: EpgProgram | null;
 }) {
+  const dialogRef = useRef<HTMLDivElement>(null);
   const { sessions, start, stop, reveal, defaultDir } = useDvr();
   const activeForChannel = useMemo(
     () =>
@@ -34,14 +36,13 @@ export function DvrModal({
     [sessions, channelName],
   );
 
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", onKey, true);
-    return () => document.removeEventListener("keydown", onKey, true);
-  }, [open, onClose]);
+  usePlayerMenuScope({
+    open,
+    kind: "modal-dialog",
+    containerRef: dialogRef,
+    onClose,
+    keepChromeOpen: true,
+  });
 
   if (!open) return null;
 
@@ -53,6 +54,11 @@ export function DvrModal({
       className="fixed inset-0 z-[210] flex items-center justify-center bg-black/72 backdrop-blur-md animate-in fade-in duration-200"
     >
       <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={channelName}
+        data-tv-focus-scope="true"
         style={{
           backgroundColor: "var(--color-canvas)",
           backgroundImage: "linear-gradient(var(--color-elevated), var(--color-elevated))",

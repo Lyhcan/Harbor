@@ -6,6 +6,7 @@ import { isRtl, useT, useUiLanguage } from "@/lib/i18n";
 import { CastIcon } from "./cast-icon";
 import { CastSettingsPanel, type CastSettingsPanelProps } from "./cast-settings-panel";
 import { noteOverlayDismiss } from "@/lib/player/overlay-dismiss";
+import { usePlayerMenuScope } from "@/lib/player/use-player-menu-scope";
 
 const FOCUSABLE = "button:not(:disabled), select:not(:disabled), input:not(:disabled)";
 
@@ -70,6 +71,15 @@ export function CastMenu({
     };
   }, [open, scanCount]);
 
+  usePlayerMenuScope({
+    open,
+    kind: "player-menu",
+    containerRef: wrapRef,
+    onClose,
+    keepChromeOpen: true,
+    initialFocusSelector: "[data-cast-device]",
+  });
+
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent) => {
@@ -77,12 +87,6 @@ export function CastMenu({
       if (!wrapRef.current?.contains(e.target as Node)) onClose();
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        noteOverlayDismiss();
-        onClose();
-      }
       if (e.key === "Tab") {
         const items = [...(wrapRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])];
         const target = e.shiftKey ? items.at(-1) : items[0];
@@ -95,7 +99,6 @@ export function CastMenu({
         }
       }
     };
-    const origin = document.activeElement as HTMLElement | null;
     const frame = requestAnimationFrame(() =>
       (
         wrapRef.current?.querySelector<HTMLButtonElement>("[data-cast-device]") ??
@@ -108,7 +111,6 @@ export function CastMenu({
       cancelAnimationFrame(frame);
       window.removeEventListener("mousedown", onDown);
       window.removeEventListener("keydown", onKey, true);
-      if (origin?.isConnected) origin.focus({ preventScroll: true });
     };
   }, [open, onClose]);
 
@@ -124,6 +126,7 @@ export function CastMenu({
       ref={wrapRef}
       dir={dir}
       role="dialog"
+      data-tv-focus-scope="true"
       aria-label={t("Cast to TV or speaker")}
       onMouseDown={(e) => e.stopPropagation()}
       className={`animate-menu-pop fixed z-[140] flex max-h-[calc(100vh-120px)] flex-col overflow-y-auto rounded-md bg-elevated p-4 shadow-[0_10px_30px_-12px_rgba(0,0,0,0.6)] transition-[width] duration-300 ease-[var(--ease-out)] ${

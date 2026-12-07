@@ -2,6 +2,16 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import { getSeekHovering, subscribeSeekHovering } from "@/lib/player/playback-clock";
 import { jumpMarksVisible, subscribeJumpMarks } from "@/lib/player/jump-marks";
 import {
+  hasChromeHoldingPlayerScope,
+  isLookupScopeTop,
+  subscribePlayerScope,
+} from "@/lib/player/input-scope";
+import {
+  consumeLookupPlayTransition,
+  isLookupEngaged,
+  subscribeLookupEngagement,
+} from "@/lib/player/lookup-nav";
+import {
   CHROME_HIDE_MS_PAUSED,
   CHROME_HIDE_MS_PLAYING,
   CHROME_HIDE_MS_RESUME,
@@ -16,8 +26,18 @@ export function useChromeVisibility(params: {
   pipMode: boolean;
   setChromeHidden: (hidden: boolean) => void;
   keyboardPauseShowsControls: boolean;
+  subLookupKeepScreenClean: boolean;
+  tenFoot: boolean;
 }) {
-  const { playing, drawMode, pipMode, setChromeHidden, keyboardPauseShowsControls } = params;
+  const {
+    playing,
+    drawMode,
+    pipMode,
+    setChromeHidden,
+    keyboardPauseShowsControls,
+    subLookupKeepScreenClean,
+    tenFoot,
+  } = params;
   const [chromeVisible, setChromeVisible] = useState(false);
   const lastInputKeyboardRef = useRef(false);
   const prevPlayingRef = useRef(playing);
@@ -36,6 +56,7 @@ export function useChromeVisibility(params: {
   const resizeTimer = useRef<number | null>(null);
   const resizingUiRef = useRef(false);
   const anyMenuOpenRef = useRef(false);
+  const scopeHoldingChromeRef = useRef(hasChromeHoldingPlayerScope());
   const resumeHideRef = useRef(false);
   const playingRef = useRef(playing);
   playingRef.current = playing;
@@ -43,12 +64,31 @@ export function useChromeVisibility(params: {
   drawModeRef.current = drawMode;
   const pipModeRef = useRef(pipMode);
   pipModeRef.current = pipMode;
+  const keepCleanRef = useRef(subLookupKeepScreenClean);
+  keepCleanRef.current = subLookupKeepScreenClean;
+  const tenFootRef = useRef(tenFoot);
+  tenFootRef.current = tenFoot;
+
+  const hideChromeNow = useCallback(() => {
+    if (hideTimer.current) {
+      window.clearTimeout(hideTimer.current);
+      hideTimer.current = null;
+    }
+    setChromeVisible(false);
+    setChromeHidden(true);
+  }, [setChromeHidden]);
 
   const wakeChrome = useCallback(() => {
     setChromeVisible(true);
     setChromeHidden(pipModeRef.current);
     if (hideTimer.current) window.clearTimeout(hideTimer.current);
-    if (resizingUiRef.current || anyMenuOpenRef.current || getSeekHovering() || jumpMarksVisible())
+    if (
+      resizingUiRef.current ||
+      anyMenuOpenRef.current ||
+      scopeHoldingChromeRef.current ||
+      getSeekHovering() ||
+      jumpMarksVisible()
+    )
       return;
     let wait =
       playingRef.current && !drawModeRef.current ? CHROME_HIDE_MS_PLAYING : CHROME_HIDE_MS_PAUSED;
@@ -71,10 +111,16 @@ export function useChromeVisibility(params: {
   useEffect(() => {
     const playingChanged = prevPlayingRef.current !== playing;
     prevPlayingRef.current = playing;
-    if (playingChanged && lastInputKeyboardRef.current && !keyboardPauseShowsControls) {
-      if (hideTimer.current) window.clearTimeout(hideTimer.current);
-      setChromeVisible(false);
-      setChromeHidden(true);
+    const lookupTransition =
+      !tenFoot &&
+      playingChanged &&
+      subLookupKeepScreenClean &&
+      consumeLookupPlayTransition("desktop");
+    const keepLookupClean = subLookupKeepScreenClean && isLookupEngaged();
+    if (lookupTransition || keepLookupClean) {
+      hideChromeNow();
+    } else if (playingChanged && lastInputKeyboardRef.current && !keyboardPauseShowsControls) {
+      hideChromeNow();
     } else {
       wakeChrome();
     }
@@ -82,28 +128,71 @@ export function useChromeVisibility(params: {
       lastInputKeyboardRef.current = false;
       wakeChrome();
     };
+    const onControllerActivity = () => {
+      if (keepCleanRef.current && (isLookupEngaged() || isLookupScopeTop())) {
+        return;
+      }
+      lastInputKeyboardRef.current = false;
+      wakeChrome();
+    };
     const onPointerDown = () => {
       lastInputKeyboardRef.current = false;
     };
-    const onKeyDown = () => {
-      lastInputKeyboardRef.current = true;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.isTrusted) lastInputKeyboardRef.current = true;
     };
     window.addEventListener("mousemove", onMove);
     window.addEventListener("touchstart", onMove);
-    window.addEventListener("harbor:controller-activity", onMove);
+    window.addEventListener("harbor:controller-activity", onControllerActivity);
     window.addEventListener("pointerdown", onPointerDown);
     window.addEventListener("keydown", onKeyDown);
     return () => {
       window.removeEventListener("mousemove", onMove);
       window.removeEventListener("touchstart", onMove);
-      window.removeEventListener("harbor:controller-activity", onMove);
+      window.removeEventListener("harbor:controller-activity", onControllerActivity);
       window.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("keydown", onKeyDown);
       if (hideTimer.current) window.clearTimeout(hideTimer.current);
       if (resizeTimer.current) window.clearTimeout(resizeTimer.current);
       setChromeHidden(false);
     };
-  }, [wakeChrome, setChromeHidden, playing, keyboardPauseShowsControls]);
+  }, [
+    wakeChrome,
+    hideChromeNow,
+    setChromeHidden,
+    playing,
+    keyboardPauseShowsControls,
+    subLookupKeepScreenClean,
+    tenFoot,
+  ]);
+
+  useEffect(() => {
+    if (!subLookupKeepScreenClean) return;
+    if (isLookupEngaged()) hideChromeNow();
+    return subscribeLookupEngagement(() => {
+      if (keepCleanRef.current && isLookupEngaged()) {
+        hideChromeNow();
+      }
+    });
+  }, [subLookupKeepScreenClean, hideChromeNow]);
+
+  useEffect(() => {
+    scopeHoldingChromeRef.current = hasChromeHoldingPlayerScope();
+    return subscribePlayerScope(() => {
+      const held = hasChromeHoldingPlayerScope();
+      if (held === scopeHoldingChromeRef.current) return;
+      scopeHoldingChromeRef.current = held;
+      if (held) {
+        if (!tenFootRef.current) setChromeVisible(true);
+        if (hideTimer.current) window.clearTimeout(hideTimer.current);
+      } else if (
+        !anyMenuOpenRef.current &&
+        !(keepCleanRef.current && (isLookupEngaged() || isLookupScopeTop()))
+      ) {
+        wakeChromeRef.current();
+      }
+    });
+  }, []);
 
   useEffect(() => {
     const onScaleActivity = () => {
@@ -128,24 +217,20 @@ export function useChromeVisibility(params: {
     const onLeave = (e: MouseEvent) => {
       if (e.relatedTarget) return;
       if (!playing || drawMode) return;
-      if (anyMenuOpenRef.current || getSeekHovering()) return;
-      if (hideTimer.current) window.clearTimeout(hideTimer.current);
-      setChromeVisible(false);
-      setChromeHidden(true);
+      if (anyMenuOpenRef.current || scopeHoldingChromeRef.current || getSeekHovering()) return;
+      hideChromeNow();
     };
     document.addEventListener("mouseout", onLeave);
     return () => document.removeEventListener("mouseout", onLeave);
-  }, [playing, drawMode, setChromeHidden]);
+  }, [playing, drawMode, hideChromeNow]);
 
   useEffect(() => {
     const onBlur = () => {
-      if (hideTimer.current) window.clearTimeout(hideTimer.current);
-      setChromeVisible(false);
-      setChromeHidden(true);
+      hideChromeNow();
     };
     window.addEventListener("blur", onBlur);
     return () => window.removeEventListener("blur", onBlur);
-  }, [setChromeHidden]);
+  }, [hideChromeNow]);
 
   useEffect(
     () =>
@@ -180,7 +265,7 @@ export function useChromeVisibility(params: {
     if (anyMenuOpen) {
       setChromeVisible(true);
       if (hideTimer.current) window.clearTimeout(hideTimer.current);
-    } else {
+    } else if (!(keepCleanRef.current && (isLookupEngaged() || isLookupScopeTop()))) {
       wakeChromeRef.current();
     }
   }, [anyMenuOpen]);
@@ -198,6 +283,7 @@ export function useChromeVisibility(params: {
   return {
     chromeVisible,
     wakeChrome,
+    hideChromeNow,
     hideForResume,
     anyMenuOpen,
     setAnyMenuOpen,

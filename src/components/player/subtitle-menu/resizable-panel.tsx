@@ -6,6 +6,7 @@ import {
   type KeyboardEvent,
   type PointerEvent,
   type ReactNode,
+  type Ref,
 } from "react";
 import { useT } from "@/lib/i18n";
 import {
@@ -54,9 +55,11 @@ type ResizeStart = SubtitlePanelSize & {
 export function ResizableSubtitlePanel({
   children,
   className = "",
+  panelRef,
 }: {
   children: ReactNode;
   className?: string;
+  panelRef?: Ref<HTMLDivElement>;
 }) {
   const tr = useT();
   const [size, setSize] = useState<SubtitlePanelSize>(readStoredSize);
@@ -133,7 +136,12 @@ export function ResizableSubtitlePanel({
   };
 
   return (
-    <div className={className} style={{ width: `${size.width}px`, height: `${size.height}px` }}>
+    <div
+      ref={panelRef}
+      data-tv-focus-scope="true"
+      className={className}
+      style={{ width: `${size.width}px`, height: `${size.height}px` }}
+    >
       <div className="relative flex h-full w-full flex-col overflow-hidden rounded-md bg-elevated shadow-[0_10px_30px_-12px_rgba(0,0,0,0.6)]">
         <button
           type="button"

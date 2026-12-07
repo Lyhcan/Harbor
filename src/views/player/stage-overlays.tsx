@@ -101,7 +101,6 @@ export const StageOverlays = memo(function StageOverlays({
     <>
       {(!pipMode || subShowInPip) &&
         !captionsPopout &&
-        !subsHidden &&
         (!subAssNative || snap.secondarySubText) && (
           <SubtitleOverlay
             text={primarySubtitleVisible ? snap.subText : ""}

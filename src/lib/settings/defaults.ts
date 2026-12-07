@@ -4,6 +4,10 @@ import {
   DEFAULT_CONTROLLER_CONTINUE_TAP_ACTION,
 } from "@/lib/gamepad/card-actions-config";
 import {
+  DEFAULT_CONTROLLER_LOOKUP_POPUP_BACK_ACTION,
+  DEFAULT_CONTROLLER_LOOKUP_POPUP_QUICK_ACTION,
+} from "@/lib/gamepad/lookup-popup-config";
+import {
   DEFAULT_CONTROLLER_CURSOR_HIDE_MS,
   DEFAULT_CONTROLLER_CURSOR_SIZE,
 } from "@/lib/gamepad/cursor";
@@ -184,6 +188,8 @@ export const DEFAULT: Settings = {
   controllerContinueCardTapAction: DEFAULT_CONTROLLER_CONTINUE_TAP_ACTION,
   controllerCardHoldAction: DEFAULT_CONTROLLER_CARD_HOLD_ACTION,
   controllerCardSecondaryAction: DEFAULT_CONTROLLER_CARD_SECONDARY_ACTION,
+  controllerLookupPopupBackAction: DEFAULT_CONTROLLER_LOOKUP_POPUP_BACK_ACTION,
+  controllerLookupPopupQuickAction: DEFAULT_CONTROLLER_LOOKUP_POPUP_QUICK_ACTION,
   trailerQuality: "auto",
   autoplayTrailerQuality: "auto",
   detailTrailerAutoplay: false,
@@ -771,6 +777,7 @@ export const DEFAULT: Settings = {
   subLookupLanguage: "japanese",
   subLookupLanguageFromTrack: true,
   subLookupPauseOnHover: true,
+  subLookupKeepScreenClean: true,
   subLookupStayOpen: false,
   subLookupScanKey: "none",
   subLookupScanDelayMs: 20,

@@ -77,6 +77,7 @@ function harness() {
     },
     "@/lib/player/playback-clock": { getPlaybackPosition: () => 42 },
     "@/lib/player/playback-end": playbackEnd,
+    "@/lib/player/use-player-menu-scope": { usePlayerMenuScope: () => {} },
     "@/lib/resume": { saveResumeMs: (...args: unknown[]) => calls.push(["resume", ...args]) },
     "@/lib/fullscreen-state": {
       isAnyFullscreen: async () => fullscreen,

@@ -951,6 +951,30 @@ const settingsRefinements: Record<string, string> = {
   "What the secondary button (X / Square) does when a card is focused while browsing.":
     "ब्राउज़ करते समय किसी कार्ड पर फ़ोकस होने पर द्वितीयक बटन (X / वर्ग) क्या करता है।",
   "Context menu": "संदर्भ मेनू",
+  "Keep the screen clean during Word lookup": "Word lookup के दौरान स्क्रीन साफ़ रखें",
+  "Hides player controls during automatic Word lookup pauses and prevents controller navigation from waking them. Manual pauses are unaffected.":
+    "Word lookup के स्वचालित पॉज़ के दौरान प्लेयर नियंत्रण छुपाता है और नियंत्रक नेविगेशन से उन्हें दिखने से रोकता है। मैन्युअल पॉज़ प्रभावित नहीं होते।",
+  "Controller Back button in dictionary popup": "शब्दकोश पॉपअप में नियंत्रक बैक बटन",
+  "Choose what B / Circle does while the dictionary popup is open during Word lookup.":
+    "चुनें कि Word lookup के दौरान शब्दकोश पॉपअप खुले रहने पर B / सर्कल क्या करे।",
+  "Close popup (hold to exit Word lookup)": "पॉपअप बंद करें (Word lookup से बाहर निकलने के लिए दबाए रखें)",
+  "Exit Word lookup immediately": "तुरंत Word lookup से बाहर निकलें",
+  "Controller quick action (Y / Triangle) in dictionary popup":
+    "शब्दकोश पॉपअप में नियंत्रक त्वरित क्रिया (Y / त्रिकोण)",
+  "Runs on the currently focused term in the dictionary popup (or the first term if none is focused).":
+    "शब्दकोश पॉपअप में वर्तमान फ़ोकस किए गए शब्द पर चलता है (या कोई फ़ोकस न होने पर पहले शब्द पर)।",
+  "Play word audio": "शब्द का ऑडियो चलाएँ",
+  "Add to Anki": "Anki में जोड़ें",
+  "AI explain": "AI व्याख्या",
+  "Reset {label}": "{label} रीसेट करें",
+  Seek: "सीक",
+  Volume: "वॉल्यूम",
+  "Focus navigation menu": "नेविगेशन मेनू पर फ़ोकस करें",
+  "Move focus to the main navigation bar from anywhere outside the player.":
+    "प्लेयर के बाहर कहीं से भी मुख्य नेविगेशन बार पर फ़ोकस ले जाता है।",
+  "Focus player controls": "प्लेयर नियंत्रण पर फ़ोकस करें",
+  "Focus the player control bar to navigate its buttons with the D-pad or arrow keys. Press again or press Back to return to playback shortcuts.":
+    "डी-पैड या तीर कुंजियों से बटनों के बीच जाने के लिए प्लेयर नियंत्रण बार पर फ़ोकस करता है। प्लेबैक शॉर्टकट पर लौटने के लिए फिर से दबाएं या वापस दबाएं।",
 };
 
 export default settingsRefinements;

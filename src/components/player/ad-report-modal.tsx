@@ -1,9 +1,9 @@
 import { createPortal } from "react-dom";
 import { HelpCircle, Plus, X } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { usePlaybackPosition } from "@/lib/player/playback-clock";
 import { useT } from "@/lib/i18n";
-import { useEscape } from "@/components/modal-shell";
+import { usePlayerMenuScope } from "@/lib/player/use-player-menu-scope";
 import type { AdRange } from "@/lib/ad-report/submit";
 import { AboutPanel } from "./ad-report-modal/about-panel";
 import { RangeRow } from "./ad-report-modal/range-row";
@@ -18,7 +18,14 @@ export function AdReportModal({
   onSubmit: (ranges: AdRange[]) => Promise<boolean>;
 }) {
   const t = useT();
-  useEscape(onClose, open);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  usePlayerMenuScope({
+    open,
+    kind: "modal-dialog",
+    containerRef: dialogRef,
+    onClose,
+    keepChromeOpen: true,
+  });
   const position = usePlaybackPosition();
   const [view, setView] = useState<"report" | "about">("report");
   const [ranges, setRanges] = useState<AdRange[]>([]);
@@ -50,9 +57,11 @@ export function AdReportModal({
       onClick={onClose}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label={t("Report an injected ad")}
+        data-tv-focus-scope="true"
         onClick={(e) => e.stopPropagation()}
         className="flex max-h-[82vh] w-[440px] max-w-[92vw] flex-col gap-4 overflow-y-auto rounded-2xl border border-edge bg-surface p-5 shadow-[0_24px_70px_-20px_rgba(0,0,0,0.8)] animate-popover-in"
       >

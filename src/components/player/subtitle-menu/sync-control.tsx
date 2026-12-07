@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { isAppliedAutoSync, useAutoSyncHandle } from "@/components/player/autosync/autosync-store";
 import { useT } from "@/lib/i18n";
 import { openSyncBar } from "@/lib/player/sub-sync";
+import { usePlayerMenuScope } from "@/lib/player/use-player-menu-scope";
 
 type Props = {
   canAutoSync: boolean;
@@ -34,6 +35,16 @@ export function SyncControl({
   const autoSync = useAutoSyncHandle();
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  usePlayerMenuScope({
+    open,
+    kind: "sub-popover",
+    parentScope: "player-menu",
+    containerRef: menuRef,
+    onClose: () => setOpen(false),
+    keepChromeOpen: true,
+  });
 
   const busy = autoSync?.status === "analyzing" || autoSync?.status === "listening";
   const applied = isAppliedAutoSync(autoSync?.status);
@@ -44,17 +55,9 @@ export function SyncControl({
     const onDown = (e: PointerEvent) => {
       if (!wrapRef.current?.contains(e.target as Node)) setOpen(false);
     };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.stopPropagation();
-        setOpen(false);
-      }
-    };
     window.addEventListener("pointerdown", onDown, true);
-    window.addEventListener("keydown", onKey, true);
     return () => {
       window.removeEventListener("pointerdown", onDown, true);
-      window.removeEventListener("keydown", onKey, true);
     };
   }, [open]);
 
@@ -110,7 +113,11 @@ export function SyncControl({
       </button>
 
       {open && (
-        <div className="absolute end-0 top-[calc(100%+6px)] z-[60] w-[206px] overflow-hidden rounded-md bg-elevated py-1 shadow-[0_18px_44px_-18px_rgba(0,0,0,0.85)] animate-menu-pop">
+        <div
+          ref={menuRef}
+          data-tv-focus-scope="true"
+          className="absolute end-0 top-[calc(100%+6px)] z-[60] w-[206px] overflow-hidden rounded-md bg-elevated py-1 shadow-[0_18px_44px_-18px_rgba(0,0,0,0.85)] animate-menu-pop"
+        >
           <button
             type="button"
             disabled={!canLiveSync || !onLiveSync}

@@ -981,6 +981,30 @@ const settingsRefinements: Record<string, string> = {
   "What the secondary button (X / Square) does when a card is focused while browsing.":
     "Tindakan tombol sekunder (X / Kotak) saat kartu difokuskan ketika menelusuri.",
   "Context menu": "Menu konteks",
+  "Keep the screen clean during Word lookup": "Jaga layar tetap bersih saat Word lookup",
+  "Hides player controls during automatic Word lookup pauses and prevents controller navigation from waking them. Manual pauses are unaffected.":
+    "Menyembunyikan kontrol pemutar saat jeda otomatis Word lookup dan mencegah navigasi kontroler memunculkannya. Jeda manual tidak terpengaruh.",
+  "Controller Back button in dictionary popup": "Tombol Kembali kontroler di popup kamus",
+  "Choose what B / Circle does while the dictionary popup is open during Word lookup.":
+    "Pilih fungsi B / Lingkaran saat popup kamus terbuka selama Word lookup.",
+  "Close popup (hold to exit Word lookup)": "Tutup popup (tahan untuk keluar dari Word lookup)",
+  "Exit Word lookup immediately": "Langsung keluar dari Word lookup",
+  "Controller quick action (Y / Triangle) in dictionary popup":
+    "Aksi cepat kontroler (Y / Segitiga) di popup kamus",
+  "Runs on the currently focused term in the dictionary popup (or the first term if none is focused).":
+    "Dijalankan pada istilah yang sedang difokuskan di popup kamus (atau istilah pertama jika tidak ada yang fokus).",
+  "Play word audio": "Putar audio kata",
+  "Add to Anki": "Tambahkan ke Anki",
+  "AI explain": "Jelaskan dengan AI",
+  "Reset {label}": "Atur ulang {label}",
+  Seek: "Geser waktu",
+  Volume: "Volume",
+  "Focus navigation menu": "Fokus ke menu navigasi",
+  "Move focus to the main navigation bar from anywhere outside the player.":
+    "Memindahkan fokus ke bilah navigasi utama dari mana saja di luar pemutar.",
+  "Focus player controls": "Fokus ke kontrol pemutar",
+  "Focus the player control bar to navigate its buttons with the D-pad or arrow keys. Press again or press Back to return to playback shortcuts.":
+    "Memfokuskan bilah kontrol pemutar untuk menavigasi tombolnya dengan D-pad atau tombol panah. Tekan lagi atau tekan Kembali untuk kembali ke pintasan pemutaran.",
 };
 
 export default settingsRefinements;

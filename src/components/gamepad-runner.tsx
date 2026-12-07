@@ -25,6 +25,7 @@ import {
 } from "@/lib/gamepad/sticks";
 import { takeTouchDelta } from "@/lib/gamepad/touchpad";
 import { padAction } from "@/lib/gamepad/bindings";
+import { getTopPlayerScope, registerPlayerScope } from "@/lib/player/input-scope";
 import { useSettings } from "@/lib/settings";
 import { useT } from "@/lib/i18n";
 
@@ -369,20 +370,29 @@ export function GamepadRunner() {
 
       let scrollXRaw = 0;
       let scrollYRaw = 0;
-      if (leftRole === "scroll" && rightRole === "scroll") {
-        if (Math.hypot(ax.lx, ax.ly) >= Math.hypot(ax.rx, ax.ry)) {
+      const topPlayerScope = getTopPlayerScope();
+      const allowPlayerScroll =
+        !inPlayer ||
+        topPlayerScope === "lookup-popup" ||
+        topPlayerScope === "player-menu" ||
+        topPlayerScope === "modal-dialog" ||
+        topPlayerScope === "sub-popover";
+      if (allowPlayerScroll) {
+        if (leftRole === "scroll" && rightRole === "scroll") {
+          if (Math.hypot(ax.lx, ax.ly) >= Math.hypot(ax.rx, ax.ry)) {
+            scrollXRaw = ax.lx;
+            scrollYRaw = ax.ly;
+          } else {
+            scrollXRaw = ax.rx;
+            scrollYRaw = ax.ry;
+          }
+        } else if (leftRole === "scroll") {
           scrollXRaw = ax.lx;
           scrollYRaw = ax.ly;
-        } else {
+        } else if (rightRole === "scroll") {
           scrollXRaw = ax.rx;
           scrollYRaw = ax.ry;
         }
-      } else if (leftRole === "scroll") {
-        scrollXRaw = ax.lx;
-        scrollYRaw = ax.ly;
-      } else if (rightRole === "scroll") {
-        scrollXRaw = ax.rx;
-        scrollYRaw = ax.ry;
       } else if (inPlayer && pointerOnLookup()) {
         scrollYRaw = ax.ly;
       }
@@ -544,10 +554,14 @@ export function GamepadRunner() {
 
   // The touchpad's click clicks under the cursor too, unless it was bound to
   // an action in Hotkeys.
+  const inPlayerScope =
+    typeof document !== "undefined" &&
+    (document.querySelector("[data-bp-player-surface]") !== null ||
+      document.documentElement.hasAttribute("data-player-chrome-mounted"));
   const touchClick =
     settings.controllerTouchpadPointer &&
     !!buttons.touchpad &&
-    !padAction(settings.gamepadHotkeys, "normal", "touchpad");
+    !padAction(settings.gamepadHotkeys, inPlayerScope ? "normal" : "browse", "touchpad");
   const clickPressed = !!buttons.south || touchClick;
   useEffect(() => {
     if (captured || !clickPressed) return;
@@ -636,6 +650,16 @@ export function GamepadRunner() {
   }, [buttons.north, keyboard, captured]);
 
   useEffect(() => {
+    if (!keyboard?.isConnected) return;
+    return registerPlayerScope({
+      kind: "controller-keyboard",
+      container: () => document.querySelector<HTMLElement>("[data-controller-keyboard]"),
+      onDismiss: () => setKeyboard(null),
+      keepChromeOpen: false,
+    });
+  }, [keyboard]);
+
+  useEffect(() => {
     if (!keyboard) return;
     const close = (e: KeyboardEvent) => {
       if (e.key === "Escape") setKeyboard(null);
@@ -668,16 +692,6 @@ export function GamepadRunner() {
     document.addEventListener("harbor-controller-focus", select);
     return () => document.removeEventListener("harbor-controller-focus", select);
   }, []);
-
-  useEffect(() => {
-    if (
-      !captured &&
-      buttons.west &&
-      !keyboard &&
-      document.documentElement.hasAttribute("data-player-chrome-mounted")
-    )
-      document.querySelector<HTMLElement>("[data-player-subtitles]")?.click();
-  }, [buttons.west, keyboard, captured]);
 
   return createPortal(
     <>

@@ -36,6 +36,7 @@ function loadExtras() {
     },
     "@/lib/hotkeys": hotkeys,
     "@/lib/player/overlay-dismiss": { watchOutsideMouseDown: () => () => {} },
+    "@/lib/player/use-player-menu-scope": { usePlayerMenuScope: () => {} },
     "@/lib/settings": { useSettings: () => ({ settings: { hotkeys: {} } }) },
     "./transport-utils": { fmtTime: (s: number) => `${s}s` },
     "@/lib/player/jump-marks": jumpMarks,

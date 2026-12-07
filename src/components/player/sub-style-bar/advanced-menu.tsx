@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import { useSettings, type Settings } from "@/lib/settings";
 import { useT } from "@/lib/i18n";
 import { noteOverlayDismiss } from "@/lib/player/overlay-dismiss";
+import { usePlayerMenuScope } from "@/lib/player/use-player-menu-scope";
 import { flipAssOverride, isAssLookMode, type AssLookMode } from "@/lib/player/sub-style";
 
 // The ASS mode from before "Override embedded styles" was switched on, to go back to it.
@@ -29,6 +30,15 @@ export function AdvancedMenu() {
   const menuRef = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
 
+  usePlayerMenuScope({
+    open,
+    kind: "sub-popover",
+    parentScope: "player-menu",
+    containerRef: menuRef,
+    onClose: () => setOpen(false),
+    keepChromeOpen: false,
+  });
+
   useEffect(() => {
     if (!open) return;
     const place = () => {
@@ -42,16 +52,11 @@ export function AdvancedMenu() {
       if (btnRef.current?.contains(target) || menuRef.current?.contains(target)) return;
       setOpen(false);
     };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
-    };
     window.addEventListener("resize", place);
     window.addEventListener("mousedown", onDown);
-    window.addEventListener("keydown", onKey);
     return () => {
       window.removeEventListener("resize", place);
       window.removeEventListener("mousedown", onDown);
-      window.removeEventListener("keydown", onKey);
     };
   }, [open]);
 
@@ -84,6 +89,7 @@ export function AdvancedMenu() {
             />
             <div
               ref={menuRef}
+              data-tv-focus-scope="true"
               className="fixed z-[320] w-[260px] rounded-md bg-elevated p-2 shadow-[0_10px_30px_-12px_rgba(0,0,0,0.6)]"
               style={{ top: pos.top, left: pos.left }}
             >

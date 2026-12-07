@@ -49,6 +49,7 @@ export function StremioRail() {
   return (
     <>
       <aside
+        data-harbor-sidebar
         data-tv-focus-scope={editing || undefined}
         aria-hidden={chromeHidden}
         className={`relative z-[60] flex w-20 shrink-0 flex-col transition-[opacity,transform] duration-[320ms] ease-[cubic-bezier(0.32,0.72,0.24,1)] ${

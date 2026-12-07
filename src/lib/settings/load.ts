@@ -35,6 +35,10 @@ import {
   sanitizeControllerContinueTapAction,
 } from "@/lib/gamepad/card-actions-config";
 import {
+  sanitizeControllerLookupPopupBackAction,
+  sanitizeControllerLookupPopupQuickAction,
+} from "@/lib/gamepad/lookup-popup-config";
+import {
   sanitizeControllerCursor,
   sanitizeControllerCursorHideMs,
   sanitizeControllerCursorImage,
@@ -578,6 +582,16 @@ export function parseStoredSettings(raw: string | null): {
       controllerCardSecondaryAction: sanitizeControllerCardSecondaryAction(
         parsed.controllerCardSecondaryAction,
       ),
+      controllerLookupPopupBackAction: sanitizeControllerLookupPopupBackAction(
+        parsed.controllerLookupPopupBackAction,
+      ),
+      controllerLookupPopupQuickAction: sanitizeControllerLookupPopupQuickAction(
+        parsed.controllerLookupPopupQuickAction,
+      ),
+      subLookupKeepScreenClean:
+        typeof parsed.subLookupKeepScreenClean === "boolean"
+          ? parsed.subLookupKeepScreenClean
+          : DEFAULT.subLookupKeepScreenClean,
       fullscreenClockFormat: sanitizeFullscreenClockFormat(parsed.fullscreenClockFormat),
       fullscreenClockStyle: sanitizeFullscreenClockStyle(parsed.fullscreenClockStyle),
       fullscreenClockShowSeconds:

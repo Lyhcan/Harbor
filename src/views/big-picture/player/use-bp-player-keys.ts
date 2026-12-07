@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { hasPlayerScopeAtOrAbove } from "@/lib/player/input-scope";
 import { bpOverlayOpen, type BpDir } from "../bp-focus-core";
 import { bpPlayerHandledKey } from "./bp-player-key";
 
@@ -37,7 +38,7 @@ export function useBpPlayerIdleKeys(params: {
   useEffect(() => {
     if (!enabled) return;
     const onKey = (e: KeyboardEvent) => {
-      if (bpOverlayOpen() || editing()) return;
+      if (bpOverlayOpen() || editing() || hasPlayerScopeAtOrAbove("lookup-subtitle")) return;
 
       const dir = DIRS[e.key];
       if (dir) {

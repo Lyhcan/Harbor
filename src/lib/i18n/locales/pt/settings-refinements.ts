@@ -985,6 +985,30 @@ const settingsRefinements: Record<string, string> = {
   "What the secondary button (X / Square) does when a card is focused while browsing.":
     "O que o botão secundário (X / Quadrado) faz quando um card está focado durante a navegação.",
   "Context menu": "Menu de contexto",
+  "Keep the screen clean during Word lookup": "Manter a tela limpa durante o Word lookup",
+  "Hides player controls during automatic Word lookup pauses and prevents controller navigation from waking them. Manual pauses are unaffected.":
+    "Oculta os controles do player durante pausas automáticas do Word lookup e impede que a navegação por controle acorde a barra. Pausas manuais não são afetadas.",
+  "Controller Back button in dictionary popup": "Botão Voltar do controle no popup do dicionário",
+  "Choose what B / Circle does while the dictionary popup is open during Word lookup.":
+    "Escolha o que B / Círculo faz enquanto o popup do dicionário está aberto no Word lookup.",
+  "Close popup (hold to exit Word lookup)": "Fechar popup (segurar para sair do Word lookup)",
+  "Exit Word lookup immediately": "Sair do Word lookup imediatamente",
+  "Controller quick action (Y / Triangle) in dictionary popup":
+    "Ação rápida do controle (Y / Triângulo) no popup do dicionário",
+  "Runs on the currently focused term in the dictionary popup (or the first term if none is focused).":
+    "Executa no termo atualmente focado no popup do dicionário (ou no primeiro termo se nenhum estiver focado).",
+  "Play word audio": "Reproduzir áudio da palavra",
+  "Add to Anki": "Adicionar ao Anki",
+  "AI explain": "Explicar com IA",
+  "Reset {label}": "Redefinir {label}",
+  Seek: "Avanço e retrocesso",
+  Volume: "Volume",
+  "Focus navigation menu": "Focar menu de navegação",
+  "Move focus to the main navigation bar from anywhere outside the player.":
+    "Move o foco para a barra de navegação principal de qualquer lugar fora do player.",
+  "Focus player controls": "Focar controles do player",
+  "Focus the player control bar to navigate its buttons with the D-pad or arrow keys. Press again or press Back to return to playback shortcuts.":
+    "Foca a barra de controles do player para navegar pelos botões com o direcional ou setas. Pressione novamente ou pressione Voltar para retornar aos atalhos de reprodução.",
 };
 
 export default settingsRefinements;

@@ -44,6 +44,7 @@ import { episodeDownloadAction, sharedPlaybackTorrentRisk } from "./download-act
 import { playLocalAware } from "@/lib/local-library/playback";
 import { localPlayerSrc } from "@/lib/local-library/player-src";
 import { useT } from "@/lib/i18n";
+import { usePlayerMenuScope } from "@/lib/player/use-player-menu-scope";
 import { EpisodeRow } from "./episode-row";
 import { SeasonStepper } from "@/views/detail/season-stepper";
 import { SeasonPicker } from "./season-picker";
@@ -153,6 +154,14 @@ export function EpisodePanel({
     const part = splitFranchiseDisplaySeason(parseKitsuId(entry.id));
     return part != null ? seasonLabel(part) : entry.meta.name;
   };
+  const panelRef = useRef<HTMLElement>(null);
+  usePlayerMenuScope({
+    open,
+    kind: "player-menu",
+    containerRef: panelRef,
+    onClose,
+    keepChromeOpen: true,
+  });
   const listRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     listRef.current?.scrollTo({ top: 0 });
@@ -584,14 +593,16 @@ export function EpisodePanel({
         <button
           aria-label={t("Dismiss episode panel")}
           onClick={onClose}
-          tabIndex={open ? 0 : -1}
+          tabIndex={-1}
           className={`absolute inset-0 cursor-default bg-black/35 transition-opacity duration-300 ${
             open ? "opacity-100" : "opacity-0"
           }`}
         />
         <aside
+          ref={panelRef}
           role="dialog"
           aria-label={t("Up next")}
+          data-tv-focus-scope="true"
           className={`absolute top-0 h-full w-full max-w-[440px] overflow-hidden shadow-[0_30px_80px_-30px_rgba(0,0,0,0.85)] transition-transform duration-300 ease-out ${
             corner === "top-left" || corner === "bottom-left"
               ? "left-0 rounded-r-[12px]"

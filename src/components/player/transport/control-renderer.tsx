@@ -449,6 +449,7 @@ export function renderControl(id: PlayerControlId, ctx: ControlContext): ReactNo
               type="button"
               onClick={ctx.onPlayPause}
               data-player-play-pause
+              data-player-play-toggle
               data-tv-initial-focus
               aria-label={ctx.playing ? t("Pause") : t("Play")}
               className="relative flex h-full w-full items-center justify-center rounded-full bg-transparent text-white outline-none transition-[transform,background-color] duration-150 hover:bg-white/10 focus-visible:bg-white/15 active:scale-95"

@@ -20,7 +20,7 @@ export const NAV_BUTTON: Partial<Record<GpButton, NavAction>> = {
   dright: "right",
   south: "select",
   east: "back",
-  start: "home",
+  back: "home",
   guide: "home",
   lb: "prevTab",
   rb: "nextTab",

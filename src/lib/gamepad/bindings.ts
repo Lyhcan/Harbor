@@ -1,4 +1,4 @@
-import type { HotkeyId, HotkeyScope } from "@/lib/hotkeys";
+import { HOTKEY_MAP, type HotkeyId, type HotkeyScope } from "@/lib/hotkeys";
 import type { Layout } from "./layout";
 import type { GpButton } from "./protocol";
 
@@ -33,7 +33,7 @@ export const PAD_BUTTONS: readonly GpButton[] = [
 
 export const PAD_MODIFIERS: readonly GpButton[] = ["lb", "rb", "lt", "rt"];
 
-export type PadMode = "normal" | "lookup";
+export type PadMode = "normal" | "browse" | "lookup";
 
 /** Override map stored in settings: storage key → action, "" = unbound. */
 export type PadOverrides = Record<string, string>;
@@ -53,6 +53,8 @@ export const DEFAULT_PAD_BINDINGS: Readonly<Record<string, HotkeyId>> = {
   dright: "playerSeekForward10",
   dup: "playerVolumeUp",
   ddown: "playerVolumeDown",
+  start: "playerFocusControls",
+  "browse:start": "globalFocusNav",
   "lookup:dright": "lookupNextWord",
   "lookup:dleft": "lookupPrevWord",
   "lookup:dup": "lookupPrevLine",
@@ -65,24 +67,37 @@ export const DEFAULT_PAD_BINDINGS: Readonly<Record<string, HotkeyId>> = {
 };
 
 export function padModeOf(scope: HotkeyScope): PadMode {
-  return scope === "Word lookup" ? "lookup" : "normal";
+  if (scope === "Word lookup") return "lookup";
+  if (scope === "Global" || scope === "Manga") return "browse";
+  return "normal";
 }
 
 export function padStorageKey(mode: PadMode, chord: string): string {
-  return mode === "lookup" ? `lookup:${chord}` : chord;
+  return mode === "normal" ? chord : `${mode}:${chord}`;
 }
 
 function chordOfKey(key: string): { mode: PadMode; chord: string } {
-  return key.startsWith("lookup:")
-    ? { mode: "lookup", chord: key.slice("lookup:".length) }
-    : { mode: "normal", chord: key };
+  if (key.startsWith("lookup:")) return { mode: "lookup", chord: key.slice("lookup:".length) };
+  if (key.startsWith("browse:")) return { mode: "browse", chord: key.slice("browse:".length) };
+  return { mode: "normal", chord: key };
+}
+
+function isBrowseScopeAction(id: string): boolean {
+  const def = HOTKEY_MAP[id as HotkeyId];
+  return def?.scope === "Global" || def?.scope === "Manga";
 }
 
 /** Every bound chord with its action, defaults merged with overrides. */
 export function effectivePadBindings(overrides: PadOverrides | undefined): Map<string, HotkeyId> {
   const out = new Map<string, HotkeyId>();
   for (const [k, id] of Object.entries(DEFAULT_PAD_BINDINGS)) out.set(k, id);
-  for (const [k, id] of Object.entries(overrides ?? {})) {
+  const ov = overrides ?? {};
+  for (const [k, id] of Object.entries(ov)) {
+    if (!k.includes(":") && id && isBrowseScopeAction(id)) {
+      const browseKey = `browse:${k}`;
+      if (!(browseKey in ov)) out.set(browseKey, id as HotkeyId);
+      continue;
+    }
     if (id) out.set(k, id as HotkeyId);
     else out.delete(k);
   }
@@ -164,6 +179,9 @@ export function unbindPad(
   const next = { ...overrides };
   if (key in DEFAULT_PAD_BINDINGS) next[key] = "";
   else delete next[key];
+  if (mode === "browse" && chord in next && isBrowseScopeAction(next[chord])) {
+    delete next[chord];
+  }
   return next;
 }
 

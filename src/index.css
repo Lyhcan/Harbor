@@ -3935,7 +3935,6 @@ html[data-theme-card="crunch"] .harbor-cinema-badge {
   border-color: var(--color-accent-soft);
 }
 
-html[data-theme-card="crunch"] [data-harbor-player] [role="slider"],
 html[data-theme-card="crunch"] [data-harbor-player] .player-progress-fill {
   background-color: var(--color-accent);
 }

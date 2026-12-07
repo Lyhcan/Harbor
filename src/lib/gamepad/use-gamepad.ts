@@ -4,16 +4,29 @@ import { listen } from "@tauri-apps/api/event";
 import { makeSafeTauriUnlisten } from "@/lib/tauri-unlisten";
 import { useSettings } from "@/lib/settings";
 import { useView } from "@/lib/view";
-import { dispatchTvNav } from "@/lib/keyboard-navigation";
+import { dispatchTvNav, markTvKeysModality } from "@/lib/keyboard-navigation";
 import { isBigPictureActive } from "@/lib/big-picture";
 import { HOTKEY_MAP } from "@/lib/hotkeys";
 import {
+  CONTROLLER_CONTEXT_ACTION_EVENT,
+  dismissTopPlayerScope,
+  getTopPlayerScope,
+  isLookupScopeTop,
+  subscribePlayerScope,
+} from "@/lib/player/input-scope";
+import {
   LOOKUP_ACTIONS,
+  isLookupEngaged,
   isLookupNavActive,
-  isLookupPopupOpen,
   sendLookupCommand,
   type LookupCommand,
 } from "@/lib/player/lookup-nav";
+import { createLookupPopupBackController } from "./lookup-popup-back";
+import {
+  sanitizeControllerLookupPopupBackAction,
+  sanitizeControllerLookupPopupQuickAction,
+  type ControllerLookupPopupQuickAction,
+} from "./lookup-popup-config";
 import {
   createSouthCardPressController,
   dispatchCardAction,
@@ -69,13 +82,6 @@ function isTenFootPlayerMounted(): boolean {
   return (
     typeof document !== "undefined" && document.querySelector("[data-bp-player-surface]") !== null
   );
-}
-
-function controlsUp(): boolean {
-  if (typeof document === "undefined") return false;
-  const bpPlayer = document.querySelector("[data-bp-player-surface]");
-  if (bpPlayer) return bpPlayer.getAttribute("data-bp-player-chrome") === "up";
-  return document.documentElement.hasAttribute("data-player-chrome-visible");
 }
 
 function synthKey({ key, code }: PlayerKey): void {
@@ -182,6 +188,13 @@ export function useGamepad(): void {
     cardSecondaryAction: sanitizeControllerCardSecondaryAction(
       settings.controllerCardSecondaryAction,
     ),
+    subLookupKeepScreenClean: settings.subLookupKeepScreenClean,
+    lookupPopupBackAction: sanitizeControllerLookupPopupBackAction(
+      settings.controllerLookupPopupBackAction,
+    ),
+    lookupPopupQuickAction: sanitizeControllerLookupPopupQuickAction(
+      settings.controllerLookupPopupQuickAction,
+    ),
   });
   cfgRef.current = {
     deadzone: settings.controllerDeadzone,
@@ -195,6 +208,13 @@ export function useGamepad(): void {
     cardHoldAction: sanitizeControllerCardHoldAction(settings.controllerCardHoldAction),
     cardSecondaryAction: sanitizeControllerCardSecondaryAction(
       settings.controllerCardSecondaryAction,
+    ),
+    subLookupKeepScreenClean: settings.subLookupKeepScreenClean,
+    lookupPopupBackAction: sanitizeControllerLookupPopupBackAction(
+      settings.controllerLookupPopupBackAction,
+    ),
+    lookupPopupQuickAction: sanitizeControllerLookupPopupQuickAction(
+      settings.controllerLookupPopupQuickAction,
     ),
   };
 
@@ -219,6 +239,10 @@ export function useGamepad(): void {
     const stickDir = new Map<string, StickDir | null>();
     const heldModifiersByPad = new Map<number, Map<GpButton, boolean>>();
     const southHold = createSouthCardPressController();
+    const lookupPopupBack = createLookupPopupBackController();
+    const unsubScope = subscribePlayerScope(() => {
+      lookupPopupBack.cancel();
+    });
 
     const stopRepeat = (id: string) => {
       const r = repeats.get(id);
@@ -260,11 +284,13 @@ export function useGamepad(): void {
       stickDir.delete(`${padId}:right`);
       heldModifiersByPad.delete(padId);
       southHold.cancel(padId);
+      lookupPopupBack.cancel(padId);
     };
 
     const clearTransientInput = () => {
       stopAll();
       southHold.cancel();
+      lookupPopupBack.cancel();
       padAxes.clear();
       stickDir.clear();
       heldModifiersByPad.clear();
@@ -275,13 +301,30 @@ export function useGamepad(): void {
     const contentOverlayOpen = () =>
       !!document.querySelector("[data-harbor-context-layer],[data-harbor-image-viewer]");
     const lookupMode = () => playerRef.current && isLookupNavActive();
-    const padMode = (): PadMode => (lookupMode() ? "lookup" : "normal");
+    const padMode = (): PadMode =>
+      playerRef.current && !contentOverlayOpen() ? (lookupMode() ? "lookup" : "normal") : "browse";
     const isBrowseCardActionContext = () =>
       !playerRef.current &&
       !contentOverlayOpen() &&
       !isBigPictureActive() &&
       !document.querySelector("[data-controller-keyboard]") &&
       !pointerShown();
+
+    const maybeDispatchControllerActivity = () => {
+      if (
+        cfgRef.current.subLookupKeepScreenClean &&
+        (isLookupEngaged() || isLookupScopeTop())
+      ) {
+        return;
+      }
+      window.dispatchEvent(new Event(CONTROLLER_ACTIVITY));
+    };
+
+    const runLookupPopupQuickAction = (action: ControllerLookupPopupQuickAction) => {
+      if (action === "audio") sendLookupCommand("audio");
+      else if (action === "anki") sendLookupCommand("anki");
+      else if (action === "ai") sendLookupCommand("ai");
+    };
 
     // `chord` is the button, or "modifier+button" while a shoulder or trigger
     // that some binding combines with is held.
@@ -290,50 +333,223 @@ export function useGamepad(): void {
       const { pad, keys } = bindRef.current;
       const plain = chord === button;
       if (playerRef.current && !contentOverlayOpen()) {
-        if (lookupMode()) {
-          const id = padAction(pad, "lookup", chord);
-          const cmd = id && LOOKUP_ACTIONS.find(([a]) => a === id)?.[1];
-          if (cmd) {
-            window.dispatchEvent(new Event(CONTROLLER_ACTIVITY));
-            sendLookupCommand(cmd);
-            return;
-          }
-        } else if (isLookupPopupOpen() && padAction(pad, "lookup", chord) === "lookupExit") {
-          // A popup opened with the pointer closes with the same button.
-          sendLookupCommand("exit");
-          return;
-        }
-        // While the pointer is on screen A is its click, as the mouse button
-        // (gamepad-runner); the left stick hides it to hand A back.
-        if (plain && button === "south" && !lookupMode() && pointerShown()) return;
-        const id = padAction(pad, "normal", chord);
-        const isDefault = plain && isDefaultPadBinding(pad, "normal", chord);
         const bpSurface =
           isTenFootPlayerMounted() || (isBigPictureActive() && !desktopUiRef.current);
+        const context = readPlayerPadContext(bpSurface);
+        const id = padAction(pad, "normal", chord);
+        const isDefault = plain && isDefaultPadBinding(pad, "normal", chord);
         const modalDecision = resolvePlayerPadModalRouting({
           button,
           plain,
           isDefault,
-          context: readPlayerPadContext(bpSurface),
+          context,
         });
+
         if (modalDecision.kind === "bp-dialog-arrow") {
-          window.dispatchEvent(new Event(CONTROLLER_ACTIVITY));
+          maybeDispatchControllerActivity();
           synthKey(NAV_ARROW[modalDecision.dir]);
           return;
         }
         if (modalDecision.kind === "bp-dialog-select") {
-          window.dispatchEvent(new Event(CONTROLLER_ACTIVITY));
+          maybeDispatchControllerActivity();
           synthKey({ key: "Enter", code: "Enter" });
           return;
         }
         if (modalDecision.kind === "bp-dialog-back") {
-          window.dispatchEvent(new Event(CONTROLLER_ACTIVITY));
+          maybeDispatchControllerActivity();
           synthKey({ key: "Escape", code: "Escape" });
           return;
         }
         if (modalDecision.kind === "block") {
           return;
         }
+
+        if (modalDecision.kind === "scope-ui") {
+          const dir = NAV_BUTTON[button];
+          if (modalDecision.scope === "controller-keyboard") {
+            if (plain && DPAD.has(button) && dir && (dir === "up" || dir === "down" || dir === "left" || dir === "right")) {
+              keyboardNav(dir);
+            } else if (plain && button === "east" && !repeat) {
+              dismissTopPlayerScope();
+            }
+            return;
+          }
+
+          if (modalDecision.scope === "lookup-popup") {
+            if (
+              plain &&
+              DPAD.has(button) &&
+              (dir === "up" || dir === "down" || dir === "left" || dir === "right")
+            ) {
+              markTvKeysModality();
+              maybeDispatchControllerActivity();
+              dispatchTvNav(dir, repeat);
+              return;
+            }
+            if (plain && button === "south") {
+              if (!pointerShown()) {
+                markTvKeysModality();
+                maybeDispatchControllerActivity();
+                dispatchTvNav("select", repeat);
+              }
+              return;
+            }
+            if (plain && button === "east") {
+              if (!repeat) {
+                maybeDispatchControllerActivity();
+                sendLookupCommand("closePopup");
+              }
+              return;
+            }
+            if (plain && button === "west") {
+              if (!repeat) {
+                const activeEl = document.activeElement;
+                if (activeEl instanceof HTMLElement) {
+                  activeEl.dispatchEvent(
+                    new CustomEvent(CONTROLLER_CONTEXT_ACTION_EVENT, {
+                      bubbles: true,
+                      cancelable: true,
+                    }),
+                  );
+                }
+              }
+              return;
+            }
+            if (plain && button === "north") {
+              if (!repeat) {
+                maybeDispatchControllerActivity();
+                runLookupPopupQuickAction(cfgRef.current.lookupPopupQuickAction);
+              }
+              return;
+            }
+            const lookupId = padAction(pad, "lookup", chord);
+            const lookupCmd = lookupId && LOOKUP_ACTIONS.find(([a]) => a === lookupId)?.[1];
+            if (lookupCmd && lookupCmd !== "nextWord" && lookupCmd !== "prevWord" && lookupCmd !== "prevLine" && lookupCmd !== "nextLine" && lookupCmd !== "popup") {
+              maybeDispatchControllerActivity();
+              sendLookupCommand(lookupCmd);
+              return;
+            }
+            if (id === "playerPopupBigger" || id === "playerPopupSmaller") {
+              runPadAction(id, keys, repeat);
+            }
+            return;
+          }
+
+          // sub-popover, modal-dialog (Desktop), or player-menu: 100% exclusive to the active menu/modal.
+          if (
+            plain &&
+            DPAD.has(button) &&
+            (dir === "up" || dir === "down" || dir === "left" || dir === "right")
+          ) {
+            markTvKeysModality();
+            maybeDispatchControllerActivity();
+            dispatchTvNav(dir, repeat);
+            return;
+          }
+          if (plain && button === "south") {
+            if (!pointerShown()) {
+              markTvKeysModality();
+              maybeDispatchControllerActivity();
+              dispatchTvNav("select", repeat);
+            }
+            return;
+          }
+          if (plain && button === "east") {
+            if (!repeat) {
+              maybeDispatchControllerActivity();
+              dismissTopPlayerScope();
+            }
+            return;
+          }
+          if (plain && button === "west") {
+            if (!repeat) {
+              const activeEl = document.activeElement;
+              if (activeEl instanceof HTMLElement) {
+                activeEl.dispatchEvent(
+                  new CustomEvent(CONTROLLER_CONTEXT_ACTION_EVENT, {
+                    bubbles: true,
+                    cancelable: true,
+                  }),
+                );
+              }
+            }
+            return;
+          }
+          return;
+        }
+
+        if (modalDecision.kind === "lookup-subtitle") {
+          const lookupId = padAction(pad, "lookup", chord);
+          const lookupCmd = lookupId && LOOKUP_ACTIONS.find(([a]) => a === lookupId)?.[1];
+          if (lookupCmd) {
+            maybeDispatchControllerActivity();
+            sendLookupCommand(lookupCmd);
+            return;
+          }
+          if (id === "playerLookupMode" || id === "playerPopupBigger" || id === "playerPopupSmaller") {
+            runPadAction(id, keys, repeat);
+          }
+          // Swallow everything else in lookup-subtitle so nothing leaks to video.
+          return;
+        }
+
+        // While the pointer is on screen A is its click, as the mouse button
+        // (gamepad-runner); the left stick hides it to hand A back.
+        if (plain && button === "south" && pointerShown()) return;
+
+        if (modalDecision.kind === "player-chrome") {
+          const dir = NAV_BUTTON[button];
+          if (id === "playerFocusControls") {
+            if (!repeat) runPadAction("playerFocusControls", keys, repeat);
+            return;
+          }
+          if (plain && button === "east") {
+            if (!repeat) dismissTopPlayerScope();
+            return;
+          }
+          if (
+            plain &&
+            DPAD.has(button) &&
+            (dir === "up" || dir === "down" || dir === "left" || dir === "right")
+          ) {
+            markTvKeysModality();
+            maybeDispatchControllerActivity();
+            dispatchTvNav(dir, repeat);
+            return;
+          }
+          if (plain && button === "south" && (!id || isDefault)) {
+            const activeEl = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+            const clickableInPlayer =
+              !!activeEl &&
+              !!activeEl.closest("[data-harbor-player]") &&
+              activeEl.matches(
+                "button:not([disabled]), a[href], [role='button'], input:not([disabled]), select:not([disabled]), [data-focusable='true']:not([role='slider'])",
+              );
+            if (clickableInPlayer) {
+              markTvKeysModality();
+              maybeDispatchControllerActivity();
+              dispatchTvNav("select", repeat);
+              return;
+            }
+            if (!repeat) runPadAction("playerPlayPause", keys, repeat);
+            return;
+          }
+          if (plain && button === "west") {
+            const activeEl = document.activeElement;
+            if (activeEl instanceof HTMLElement && activeEl.closest("[data-player-ai-subtitles]")) {
+              if (!repeat) {
+                activeEl.dispatchEvent(
+                  new CustomEvent(CONTROLLER_CONTEXT_ACTION_EVENT, {
+                    bubbles: true,
+                    cancelable: true,
+                  }),
+                );
+              }
+              return;
+            }
+          }
+        }
+
         // The on-screen keyboard still takes the D-pad.
         const dir = NAV_BUTTON[button];
         if (plain && DPAD.has(button) && dir && keyboardNav(dir)) return;
@@ -341,20 +557,18 @@ export function useGamepad(): void {
         // job without bringing up the controls. So does the D-pad always, as
         // the arrow keys do.
         if (!DPAD.has(button) && (!id || isDefault)) {
-          window.dispatchEvent(new Event(CONTROLLER_ACTIVITY));
+          if (button === "south") markTvKeysModality();
+          maybeDispatchControllerActivity();
         }
-        // With the controls up, A presses the focused control unless it was
-        // rebound. The D-pad never moves around them; the left stick does.
         const navigates = button === "south" && (!id || isDefault);
-        if (
-          !(
-            plain &&
-            !lookupMode() &&
-            (controlsUp() || modalDecision.allowPromptSelect) &&
-            navigates
-          )
-        ) {
+        const allowPromptSelect =
+          modalDecision.kind === "passthrough" && modalDecision.allowPromptSelect;
+        if (!(plain && allowPromptSelect && navigates)) {
           if (!id || HOTKEY_MAP[id].scope === "Word lookup") return;
+          if (id === "playerPlayPause") {
+            if (!repeat) runPadAction("playerPlayPause", keys, repeat);
+            return;
+          }
           // Untouched defaults still press the key they always pressed, so
           // menus that listen for Escape or Space behave exactly as before.
           // The D-pad runs its action directly, so the arrow keys it used to
@@ -365,8 +579,9 @@ export function useGamepad(): void {
           return;
         }
       } else {
-        const id = padAction(pad, "normal", chord);
+        const id = padAction(pad, "browse", chord);
         if (id && HOTKEY_MAP[id].scope !== "Player" && HOTKEY_MAP[id].scope !== "Word lookup") {
+          if (id === "globalFocusNav" && isBigPictureActive()) return;
           runPadAction(id, keys, repeat);
           return;
         }
@@ -374,6 +589,7 @@ export function useGamepad(): void {
       }
       const nav = NAV_BUTTON[button];
       if (nav && !keyboardNav(nav)) {
+        markTvKeysModality();
         dispatchTvNav(nav, repeat);
         document.activeElement?.dispatchEvent(
           new CustomEvent("harbor-controller-focus", { bubbles: true }),
@@ -403,6 +619,9 @@ export function useGamepad(): void {
     const onButton = (padId: number, button: GpButton, pressed: boolean) => {
       const heldModifiers = getHeldModifiers(padId);
       if (!pressed) {
+        if (button === "east" && lookupPopupBack.onRelease(padId)) {
+          return;
+        }
         if (
           button === "south" &&
           southHold.onRelease(padId, (host, action, trigger) => {
@@ -423,6 +642,9 @@ export function useGamepad(): void {
       if (button !== "south" && southHold.hasPending(padId)) {
         southHold.cancel(padId);
       }
+      if (button !== "east" && lookupPopupBack.hasPending(padId)) {
+        lookupPopupBack.cancel(padId);
+      }
       hidePhysicalCursor();
       const { pad } = bindRef.current;
       const modifier = PAD_MODIFIERS.find((m) => m !== button && heldModifiers.has(m));
@@ -432,6 +654,32 @@ export function useGamepad(): void {
       }
       if (modifier) heldModifiers.set(modifier, true);
       const chord = modifier ? `${modifier}+${button}` : button;
+      if (playerRef.current && !contentOverlayOpen() && !modifier && button === "east") {
+        const topScope = getTopPlayerScope();
+        if (
+          (topScope === "sub-popover" || topScope === "lookup-popup") &&
+          lookupPopupBack.onPress({
+            padId,
+            topScope,
+            navActive: isLookupNavActive(),
+            mode: cfgRef.current.lookupPopupBackAction,
+            onDismissSubPopover: () => {
+              maybeDispatchControllerActivity();
+              dismissTopPlayerScope();
+            },
+            onClosePopup: () => {
+              maybeDispatchControllerActivity();
+              sendLookupCommand("closePopup");
+            },
+            onExitWordLookup: () => {
+              maybeDispatchControllerActivity();
+              sendLookupCommand("exit");
+            },
+          })
+        ) {
+          return;
+        }
+      }
       if (!modifier && isBrowseCardActionContext()) {
         if (button === "south") {
           const id = padAction(pad, "normal", "south");
@@ -482,8 +730,14 @@ export function useGamepad(): void {
           }
         }
       }
+      const currentScope = getTopPlayerScope();
+      const scopedNavUi =
+        playerRef.current &&
+        !contentOverlayOpen() &&
+        currentScope !== "player-idle" &&
+        currentScope !== "lookup-subtitle";
       const repeatable =
-        playerRef.current && !contentOverlayOpen()
+        playerRef.current && !contentOverlayOpen() && !scopedNavUi
           ? PLAYER_REPEATABLE.has(button)
           : NAV_REPEATABLE.has(button);
       if (repeatable) startRepeat(`btn:${padId}:${button}`, (r) => fireButton(button, r, chord));
@@ -517,40 +771,6 @@ export function useGamepad(): void {
       const repeatKey = `stick:${padId}:${side}`;
       const prevDir = stickDir.get(stickKey) ?? null;
       const dz = cfgRef.current.deadzone;
-
-      if (lookupMode()) {
-        if (!isGamepadCaptured() && Math.hypot(x, y) > Math.max(dz, 0.15)) {
-          hidePhysicalCursor();
-        }
-        if (side === "left") {
-          const dir = resolveDominantStickDir(x, y, dz, prevDir);
-          if (dir === prevDir) return;
-          stickDir.set(stickKey, dir);
-          stopRepeat(repeatKey);
-          if (dir) {
-            startRepeat(repeatKey, () => {
-              if (isGamepadCaptured()) return;
-              window.dispatchEvent(new Event(CONTROLLER_ACTIVITY));
-              sendLookupCommand(LOOKUP_DIR_CMD[dir], 1);
-            });
-          }
-          return;
-        }
-        const threshold = Math.max(Math.max(0, dz), DIGITAL_STICK_DEADZONE_FLOOR);
-        const dir: StickDir | null = Math.abs(y) > threshold ? (y < 0 ? "up" : "down") : null;
-        if (dir === prevDir) return;
-        stickDir.set(stickKey, dir);
-        stopRepeat(repeatKey);
-        if (dir) {
-          startRepeat(repeatKey, () => {
-            if (isGamepadCaptured()) return;
-            window.dispatchEvent(new Event(CONTROLLER_ACTIVITY));
-            sendLookupCommand(dir === "up" ? "scrollUp" : "scrollDown", 0.5);
-          });
-        }
-        return;
-      }
-
       const inBp = isBigPictureActive();
       const configuredRole =
         side === "left" ? cfgRef.current.leftStickRole : cfgRef.current.rightStickRole;
@@ -565,6 +785,74 @@ export function useGamepad(): void {
       }
 
       if (playerRef.current && !contentOverlayOpen()) {
+        const topScope = getTopPlayerScope();
+
+        if (topScope === "lookup-subtitle") {
+          if (!isGamepadCaptured() && Math.hypot(x, y) > Math.max(dz, 0.15)) {
+            hidePhysicalCursor();
+          }
+          if (side === "left") {
+            const dir = resolveDominantStickDir(x, y, dz, prevDir);
+            if (dir === prevDir) return;
+            stickDir.set(stickKey, dir);
+            stopRepeat(repeatKey);
+            if (dir) {
+              startRepeat(repeatKey, () => {
+                if (isGamepadCaptured()) return;
+                maybeDispatchControllerActivity();
+                sendLookupCommand(LOOKUP_DIR_CMD[dir], 1);
+              });
+            }
+            return;
+          }
+          clearStickRepeat(stickKey, repeatKey);
+          return;
+        }
+
+        if (
+          topScope === "controller-keyboard" ||
+          topScope === "sub-popover" ||
+          topScope === "modal-dialog" ||
+          topScope === "lookup-popup" ||
+          topScope === "player-menu"
+        ) {
+          if (cursorRef.current && effRole === "cursor") {
+            clearStickRepeat(stickKey, repeatKey);
+            return;
+          }
+          if (effRole === "scroll") {
+            // Yield to gamepad-runner's 60-120fps rAF analog scroll (never fire legacy volume).
+            clearStickRepeat(stickKey, repeatKey);
+            return;
+          }
+          if (effRole === "navigate") {
+            const dir = resolveDominantStickDir(x, y, dz, prevDir);
+            if (dir === prevDir) return;
+            stickDir.set(stickKey, dir);
+            stopRepeat(repeatKey);
+            if (dir) {
+              startRepeat(repeatKey, (r) => {
+                if (isGamepadCaptured()) return;
+                if (topScope === "controller-keyboard") {
+                  keyboardNav(dir);
+                  return;
+                }
+                if (topScope === "modal-dialog" && (isTenFootPlayerMounted() || (inBp && !desktopUiRef.current))) {
+                  maybeDispatchControllerActivity();
+                  if (!keyboardNav(dir)) synthKey(NAV_ARROW[dir]);
+                  return;
+                }
+                markTvKeysModality();
+                maybeDispatchControllerActivity();
+                if (!keyboardNav(dir)) dispatchTvNav(dir, r);
+              });
+            }
+            return;
+          }
+          clearStickRepeat(stickKey, repeatKey);
+          return;
+        }
+
         if (cursorRef.current && effRole === "cursor") {
           clearStickRepeat(stickKey, repeatKey);
           return;
@@ -585,21 +873,22 @@ export function useGamepad(): void {
           if (dir) {
             startRepeat(repeatKey, (r) => {
               if (isGamepadCaptured()) return;
-              window.dispatchEvent(new Event(CONTROLLER_ACTIVITY));
+              markTvKeysModality();
+              maybeDispatchControllerActivity();
               window.dispatchEvent(new Event(POINTER_YIELD_EVENT));
               if (isTenFootPlayerMounted() || (inBp && !desktopUiRef.current)) {
                 if (!keyboardNav(dir)) synthKey(NAV_ARROW[dir]);
                 return;
               }
-              if (!keyboardNav(dir) && controlsUp()) {
+              if (!keyboardNav(dir) && topScope === "player-chrome") {
                 dispatchTvNav(dir, r);
               }
             });
           }
           return;
         }
-        // Right stick inside player when cursor is disabled keeps legacy volume control on Y.
-        if (!cursorRef.current && configuredRole !== "off") {
+        // Right stick inside player when cursor is disabled keeps legacy volume control on Y in player-idle.
+        if (topScope === "player-idle" && !cursorRef.current && configuredRole !== "off") {
           const threshold = Math.max(Math.max(0, dz), DIGITAL_STICK_DEADZONE_FLOOR);
           const dir: StickDir | null = Math.abs(y) > threshold ? (y < 0 ? "up" : "down") : null;
           if (dir === prevDir) return;
@@ -610,7 +899,7 @@ export function useGamepad(): void {
             if (key) {
               startRepeat(repeatKey, () => {
                 if (isGamepadCaptured()) return;
-                window.dispatchEvent(new Event(CONTROLLER_ACTIVITY));
+                maybeDispatchControllerActivity();
                 synthKey(key);
               });
             }
@@ -642,9 +931,11 @@ export function useGamepad(): void {
     };
 
     const onFocusLoss = () => {
+      lookupPopupBack.cancel();
       if (!backgroundInputRef.current) clearTransientInput();
     };
     const onVisibilityChange = () => {
+      lookupPopupBack.cancel();
       if (document.hidden && !backgroundInputRef.current) clearTransientInput();
     };
     const onFocusChanged = () => {
@@ -727,6 +1018,8 @@ export function useGamepad(): void {
       document.removeEventListener("visibilitychange", onVisibilityChange);
       document.removeEventListener("focusin", onFocusChanged, true);
       document.removeEventListener("focusout", onFocusChanged, true);
+      unsubScope();
+      lookupPopupBack.cancel();
       southHold.cancel();
       stopAll();
       padAxes.clear();

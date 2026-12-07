@@ -1,3 +1,5 @@
+import { getTopPlayerScope, getTopPlayerScopeContainer } from "@/lib/player/input-scope";
+
 const SCROLLABLE_OVERFLOW = /(auto|scroll|overlay)/;
 const MODAL_SELECTORS =
   '.hb-lookup-popup, [data-harbor-context-layer], [role="dialog"][aria-modal="true"], [role="dialog"], [data-tv-focus-scope]:not([data-harbor-player])';
@@ -151,6 +153,32 @@ export function resolveHorizontalScrollTarget(opts: ResolveScrollTargetOptions):
 
 export function resolveScrollTarget(opts: ResolveScrollTargetOptions): HTMLElement | null {
   if (typeof document === "undefined") return null;
+
+  if (opts.inPlayer) {
+    const scope = getTopPlayerScope();
+    if (scope === "lookup-popup") {
+      const scopedPopup = getTopPlayerScopeContainer();
+      const popup =
+        scopedPopup && !isElementHidden(scopedPopup)
+          ? scopedPopup
+          : Array.from(document.querySelectorAll<HTMLElement>(".hb-lookup-popup")).find(
+              (el) => !isElementHidden(el),
+            ) ?? null;
+      if (popup && isVerticallyScrollable(popup)) return popup;
+    }
+    if (scope === "sub-popover" || scope === "modal-dialog" || scope === "player-menu") {
+      const container = getTopPlayerScopeContainer();
+      if (container && !isElementHidden(container)) {
+        if (opts.activeElement instanceof HTMLElement && container.contains(opts.activeElement)) {
+          const fromActive = findScrollableAncestor(opts.activeElement, container);
+          if (fromActive) return fromActive;
+        }
+        const inScope = findScrollableDescendant(container);
+        if (inScope) return inScope;
+      }
+      return null;
+    }
+  }
 
   if (opts.pointerVisible) {
     const hit =

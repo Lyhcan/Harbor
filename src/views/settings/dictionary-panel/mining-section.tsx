@@ -26,6 +26,12 @@ import { POPUP_SIZE_MAX, POPUP_SIZE_MIN } from "@/lib/player/lookup-popup-size";
 import { fetchEdgeNarrationVoices, type EdgeNarrationVoice } from "@/lib/ebook/narration";
 import { WORD_AUDIO_SOURCE_NAMES } from "@/lib/mining/word-audio";
 import {
+  sanitizeControllerLookupPopupBackAction,
+  sanitizeControllerLookupPopupQuickAction,
+  type ControllerLookupPopupBackAction,
+  type ControllerLookupPopupQuickAction,
+} from "@/lib/gamepad/lookup-popup-config";
+import {
   moveWordAudioSource,
   sanitizeWordAudioSources,
   wordAudioLanguage,
@@ -150,6 +156,60 @@ function DictionarySection() {
         value={settings.subLookupPauseOnHover}
         onChange={(v) => update({ subLookupPauseOnHover: v })}
       />
+      <ToggleRow
+        label={t("Keep the screen clean during Word lookup")}
+        sub={t(
+          "Hides player controls during automatic Word lookup pauses and prevents controller navigation from waking them. Manual pauses are unaffected.",
+        )}
+        value={settings.subLookupKeepScreenClean}
+        onChange={(v) => update({ subLookupKeepScreenClean: v })}
+      />
+      <Row
+        label={t("Controller Back button in dictionary popup")}
+        sub={t("Choose what B / Circle does while the dictionary popup is open during Word lookup.")}
+      >
+        <select
+          value={sanitizeControllerLookupPopupBackAction(
+            settings.controllerLookupPopupBackAction,
+          )}
+          onChange={(e) =>
+            update({
+              controllerLookupPopupBackAction: e.target
+                .value as ControllerLookupPopupBackAction,
+            })
+          }
+          className={selectCls}
+        >
+          <option value="close-popup-hold-exit">
+            {t("Close popup (hold to exit Word lookup)")}
+          </option>
+          <option value="exit-immediately">{t("Exit Word lookup immediately")}</option>
+        </select>
+      </Row>
+      <Row
+        label={t("Controller quick action (Y / Triangle) in dictionary popup")}
+        sub={t(
+          "Runs on the currently focused term in the dictionary popup (or the first term if none is focused).",
+        )}
+      >
+        <select
+          value={sanitizeControllerLookupPopupQuickAction(
+            settings.controllerLookupPopupQuickAction,
+          )}
+          onChange={(e) =>
+            update({
+              controllerLookupPopupQuickAction: e.target
+                .value as ControllerLookupPopupQuickAction,
+            })
+          }
+          className={selectCls}
+        >
+          <option value="audio">{t("Play word audio")}</option>
+          <option value="anki">{t("Add to Anki")}</option>
+          <option value="ai">{t("AI explain")}</option>
+          <option value="off">{t("Off")}</option>
+        </select>
+      </Row>
       <ToggleRow
         label={t("Keep the popup open when the mouse leaves")}
         sub={t("The popup (and the pause) stays until you click outside it or press Escape.")}

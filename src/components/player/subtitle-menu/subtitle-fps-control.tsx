@@ -7,6 +7,7 @@ import { useT } from "@/lib/i18n";
 import type { TrackInfo } from "@/lib/player/bridge";
 import { readMpvSubtitleFps } from "@/lib/player/mpv-properties";
 import { createSubtitleFpsAvailabilityController } from "@/lib/player/subtitle-fps";
+import { usePlayerMenuScope } from "@/lib/player/use-player-menu-scope";
 import { SubtitleFpsIcon } from "./subtitle-fps-icon";
 import { SubtitleFpsPanel } from "./subtitle-fps-panel";
 
@@ -34,7 +35,18 @@ export function SubtitleFpsControl({
   const [open, setOpen] = useState(false);
   const [supported, setSupported] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+
+  usePlayerMenuScope({
+    open,
+    kind: "sub-popover",
+    parentScope: "player-menu",
+    containerRef: panelRef,
+    onClose: () => setOpen(false),
+    keepChromeOpen: true,
+    restoreFocus: false,
+  });
   const supportControllerRef = useRef<ReturnType<
     typeof createSubtitleFpsAvailabilityController
   > | null>(null);
@@ -106,16 +118,9 @@ export function SubtitleFpsControl({
       if ((target as Element).closest?.("[data-dropdown-menu]")) return;
       setOpen(false);
     };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      event.stopPropagation();
-      closeAndRestoreFocus();
-    };
     window.addEventListener("pointerdown", onPointerDown, true);
-    window.addEventListener("keydown", onKeyDown, true);
     return () => {
       window.removeEventListener("pointerdown", onPointerDown, true);
-      window.removeEventListener("keydown", onKeyDown, true);
     };
   }, [open]);
 
@@ -144,7 +149,11 @@ export function SubtitleFpsControl({
       </HoverTooltip>
 
       {open && (
-        <div className="absolute end-0 top-[calc(100%+6px)] z-[60] w-[300px] overflow-hidden rounded-md bg-elevated shadow-[0_18px_44px_-18px_rgba(0,0,0,0.85)] animate-menu-pop">
+        <div
+          ref={panelRef}
+          data-tv-focus-scope="true"
+          className="absolute end-0 top-[calc(100%+6px)] z-[60] w-[300px] overflow-hidden rounded-md bg-elevated shadow-[0_18px_44px_-18px_rgba(0,0,0,0.85)] animate-menu-pop"
+        >
           <SubtitleFpsPanel
             track={track}
             engine={engine}
