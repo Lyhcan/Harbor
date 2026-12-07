@@ -59,6 +59,8 @@ export function FocusRingOverlay() {
 
   const active =
     !bigPicture.active ||
+    topPlayerScope === "subtitle-history" ||
+    topPlayerScope === "player-menu" ||
     topPlayerScope === "lookup-popup" ||
     topPlayerScope === "sub-popover";
 
@@ -121,6 +123,14 @@ export function FocusRingOverlay() {
       if (
         document.documentElement.hasAttribute("data-player-chrome-mounted") &&
         (topPlayerScope === "player-idle" || topPlayerScope === "lookup-subtitle")
+      ) {
+        hideRing();
+        return;
+      }
+
+      if (
+        topPlayerScope === "subtitle-history" &&
+        !focusedEl.closest("[data-hb-subtitle-history]")
       ) {
         hideRing();
         return;
@@ -224,6 +234,14 @@ export function FocusRingOverlay() {
     if (
       document.documentElement.hasAttribute("data-player-chrome-mounted") &&
       (topPlayerScope === "player-idle" || topPlayerScope === "lookup-subtitle")
+    ) {
+      hideRing();
+      return;
+    }
+
+    if (
+      topPlayerScope === "subtitle-history" &&
+      !focusedEl.closest("[data-hb-subtitle-history]")
     ) {
       hideRing();
       return;

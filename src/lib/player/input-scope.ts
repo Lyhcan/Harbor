@@ -4,6 +4,7 @@ export type PlayerInputScopeKind =
   | "player-idle"
   | "player-chrome"
   | "lookup-subtitle"
+  | "subtitle-history"
   | "player-menu"
   | "lookup-popup"
   | "modal-dialog"
@@ -14,6 +15,7 @@ export const PLAYER_SCOPE_PRIORITY: Record<PlayerInputScopeKind, number> = {
   "player-idle": 0,
   "player-chrome": 10,
   "lookup-subtitle": 20,
+  "subtitle-history": 25,
   "player-menu": 30,
   "lookup-popup": 40,
   "modal-dialog": 50,
@@ -31,6 +33,8 @@ export type PlayerScopeSpec = {
   keepChromeOpen?: boolean;
   /** Parent scope for sub-popovers (e.g. WordAudioMenu -> "lookup-popup"). */
   parentScope?: PlayerInputScopeKind;
+  /** Whether holding this scope suppresses chrome wake under Keep the screen clean. */
+  cleanScreen?: boolean;
 };
 
 export type PlayerScopeEntry = PlayerScopeSpec & {
@@ -99,6 +103,7 @@ export function isLookupScopeTop(): boolean {
   const top = getTopPlayerScopeEntry();
   if (!top) return false;
   if (top.kind === "lookup-subtitle" || top.kind === "lookup-popup") return true;
+  if (top.kind === "subtitle-history") return top.cleanScreen !== false;
   return top.kind === "sub-popover" && top.parentScope === "lookup-popup";
 }
 

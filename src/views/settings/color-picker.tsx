@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { captureFocusReturn } from "@/lib/keyboard-navigation";
 import { getDirection, isBackKey, isRtl } from "@/lib/keyboard-navigation/geometry";
 import { useT } from "@/lib/i18n";
+import { usePlayerMenuScope } from "@/lib/player/use-player-menu-scope";
 
 const SV_STEP = 0.02;
 const HUE_STEP = 3;
@@ -84,6 +85,7 @@ export function ColorPopoverTrigger({
   align = "left",
   direction = "down",
   portal = false,
+  playerScope = false,
 }: {
   value: string;
   onChange: (hex: string) => void;
@@ -92,6 +94,7 @@ export function ColorPopoverTrigger({
   align?: "left" | "right";
   direction?: "up" | "down";
   portal?: boolean;
+  playerScope?: boolean;
 }) {
   const t = useT();
   const [open, setOpen] = useState(false);
@@ -99,17 +102,27 @@ export function ColorPopoverTrigger({
   const panelRef = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
 
+  usePlayerMenuScope({
+    open: open && playerScope,
+    kind: "sub-popover",
+    parentScope: "player-menu",
+    containerRef: panelRef,
+    onClose: () => setOpen(false),
+    keepChromeOpen: false,
+    restoreFocus: true,
+  });
+
   useEffect(() => {
     if (!open) return;
     document.body.setAttribute("data-color-popover", "");
-    const restore = captureFocusReturn();
-    const frame = requestAnimationFrame(() => panelRef.current?.focus());
+    const restore = playerScope ? null : captureFocusReturn();
+    const frame = playerScope ? 0 : requestAnimationFrame(() => panelRef.current?.focus());
     return () => {
-      cancelAnimationFrame(frame);
+      if (frame) cancelAnimationFrame(frame);
       document.body.removeAttribute("data-color-popover");
-      restore();
+      restore?.();
     };
-  }, [open]);
+  }, [open, playerScope]);
 
   useEffect(() => {
     if (!open) return;
@@ -142,7 +155,7 @@ export function ColorPopoverTrigger({
         }
         return;
       }
-      if (!isBackKey(e)) return;
+      if (playerScope || !isBackKey(e)) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       setOpen(false);
@@ -153,7 +166,7 @@ export function ColorPopoverTrigger({
       window.removeEventListener("mousedown", close);
       window.removeEventListener("keydown", onKey, true);
     };
-  }, [open]);
+  }, [open, playerScope]);
 
   useLayoutEffect(() => {
     if (!open) return;
@@ -196,7 +209,10 @@ export function ColorPopoverTrigger({
       role="dialog"
       aria-modal="true"
       aria-label={t("Custom color")}
+      data-tv-focus-scope={playerScope ? "true" : undefined}
       tabIndex={-1}
+      onMouseDown={playerScope ? (e) => e.stopPropagation() : undefined}
+      onClick={playerScope ? (e) => e.stopPropagation() : undefined}
       className="animate-nudge-in max-h-[calc(100vh-16px)] w-[280px] max-w-[calc(100vw-16px)] overflow-y-auto rounded-md bg-surface p-3 harbor-float"
     >
       <CustomColorPanel value={value} onChange={onChange} />
@@ -227,14 +243,15 @@ export function ColorPopoverTrigger({
         createPortal(
           <>
             <div
-              className="fixed inset-0 z-[310]"
+              className={`fixed inset-0 ${playerScope ? "z-[954]" : "z-[310]"}`}
               onMouseDown={(e) => {
                 e.stopPropagation();
                 setOpen(false);
               }}
+              onClick={playerScope ? (e) => e.stopPropagation() : undefined}
             />
             <div
-              className="fixed z-[320]"
+              className={`fixed ${playerScope ? "z-[955]" : "z-[320]"}`}
               style={{
                 top: pos?.top ?? 0,
                 left: pos?.left ?? 0,

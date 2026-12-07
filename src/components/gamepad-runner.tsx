@@ -15,7 +15,13 @@ import {
   pointerOnLookup,
   pointerShown,
 } from "@/lib/gamepad/pointer-target";
-import { resolveHorizontalScrollTarget, resolveScrollTarget } from "@/lib/gamepad/scroll-target";
+import {
+  GAMEPAD_SCROLL_EVENT,
+  findActiveScrollModal,
+  isSubtitleHistoryAnalogScrollAllowed,
+  resolveHorizontalScrollTarget,
+  resolveScrollTarget,
+} from "@/lib/gamepad/scroll-target";
 import {
   computeAnalogCursorVector,
   computeAnalogScrollVelocity,
@@ -41,7 +47,12 @@ import {
   type KeyboardLanguage,
   type KeyboardLayerMode,
 } from "@/lib/gamepad/controller-keyboard-utils";
-import { getTopPlayerScope, registerPlayerScope } from "@/lib/player/input-scope";
+import {
+  getTopPlayerScope,
+  registerPlayerScope,
+  type PlayerInputScopeKind,
+} from "@/lib/player/input-scope";
+import { getSubtitleHistoryUiState } from "@/lib/player/subtitle-history-ui";
 import { useSettings } from "@/lib/settings";
 import { useT } from "@/lib/i18n";
 
@@ -176,6 +187,8 @@ export function GamepadRunner() {
     let cachedPointerHitY: HTMLElement | null = null;
     let cachedPointerShownX = false;
     let cachedPointerShownY = false;
+    let cachedTopScopeY: PlayerInputScopeKind | null = null;
+    let cachedHistoryOpenY = false;
     let snapSuspendedEl: HTMLElement | null = null;
     let snapRestoreTimer: number | null = null;
 
@@ -240,6 +253,8 @@ export function GamepadRunner() {
       cachedActiveElY = null;
       cachedPointerHitY = null;
       cachedPointerShownY = false;
+      cachedTopScopeY = null;
+      cachedHistoryOpenY = false;
       scrollCacheDirtyY = true;
     };
 
@@ -384,8 +399,16 @@ export function GamepadRunner() {
       let scrollXRaw = 0;
       let scrollYRaw = 0;
       const topPlayerScope = getTopPlayerScope();
+      const historyOpen = getSubtitleHistoryUiState().open;
+      const historyScrollEligible = isSubtitleHistoryAnalogScrollAllowed({
+        inPlayer,
+        historyOpen,
+        topScope: topPlayerScope,
+      });
       const allowPlayerScroll =
         !inPlayer ||
+        historyScrollEligible ||
+        topPlayerScope === "subtitle-history" ||
         topPlayerScope === "lookup-popup" ||
         topPlayerScope === "player-menu" ||
         topPlayerScope === "modal-dialog" ||
@@ -408,6 +431,10 @@ export function GamepadRunner() {
         }
       } else if (inPlayer && pointerOnLookup()) {
         scrollYRaw = ax.ly;
+      }
+
+      if (historyScrollEligible && !pointerShown() && !findActiveScrollModal()) {
+        scrollXRaw = 0;
       }
 
       const resolvedAxis = resolveAnalogScrollAxis(
@@ -489,6 +516,8 @@ export function GamepadRunner() {
           scrollCacheResolvedY &&
           targetStillLive &&
           cachedInPlayerY === inPlayer &&
+          cachedTopScopeY === topPlayerScope &&
+          cachedHistoryOpenY === historyOpen &&
           cachedActiveElY === activeEl &&
           cachedPointerShownY === isPointerShown &&
           (!isPointerShown || cachedPointerHitY === pointerHit);
@@ -504,6 +533,8 @@ export function GamepadRunner() {
           });
           scrollCacheResolvedY = true;
           cachedInPlayerY = inPlayer;
+          cachedTopScopeY = topPlayerScope;
+          cachedHistoryOpenY = historyOpen;
           lastNullResolveAtY = cachedScrollTargetY === null ? now : 0;
           cachedActiveElY = activeEl;
           cachedPointerHitY = pointerHit;
@@ -515,6 +546,7 @@ export function GamepadRunner() {
         scrollRemainderY = step.nextRemainder;
         if (cachedScrollTargetY && step.deltaPx !== 0) {
           cachedScrollTargetY.scrollBy({ top: step.deltaPx, behavior: "instant" });
+          cachedScrollTargetY.dispatchEvent(new Event(GAMEPAD_SCROLL_EVENT));
         }
       }
 
@@ -595,7 +627,7 @@ export function GamepadRunner() {
     const target = document.elementFromPoint(position.current.x, position.current.y);
     // A pointer that faded out over the subtitle leaves A to the player.
     if (
-      target?.closest("[data-hb-subtitle], .hb-lookup-popup") &&
+      target?.closest("[data-hb-subtitle], [data-hb-subtitle-history], .hb-lookup-popup") &&
       !document.documentElement.hasAttribute(POINTER_SHOWN_ATTR)
     )
       return;

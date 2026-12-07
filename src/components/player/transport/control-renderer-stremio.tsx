@@ -29,6 +29,7 @@ import type { DownloadStatus } from "@/views/player/hooks/use-video-download";
 import { useT } from "@/lib/i18n";
 import { SubtitleMenu } from "../subtitle-menu";
 import { AiSubtitlesButton } from "./ai-subtitles-button";
+import { LanguageLearningButton } from "./language-learning-button";
 import { AudioMenu } from "../audio-menu";
 import { DownloadButton } from "./download-button";
 import { Tooltip } from "./tooltip";
@@ -127,6 +128,7 @@ export type StremioRenderCtx = {
   setAudioMenuOpen: (v: boolean) => void;
   setSubtitleMenuOpen: (v: boolean) => void;
   setAiMenuOpen?: (v: boolean) => void;
+  setLearningMenuOpen?: (v: boolean) => void;
   setSpeedMenuOpen: (v: boolean) => void;
   setAspectMenuOpen: (v: boolean) => void;
   setChapterMenuOpen: (v: boolean) => void;
@@ -531,6 +533,16 @@ export function RenderedStremioControl({
           editing={ctx.editing}
           previewState={ctx.previewStates?.["ai-subtitles"]}
           onOpenChange={ctx.setAiMenuOpen}
+          iconUrl={iconUrl}
+        />
+      );
+    case "language-learning":
+      return (
+        <LanguageLearningButton
+          variant="stremio"
+          editing={ctx.editing}
+          previewState={ctx.previewStates?.["language-learning"]}
+          onOpenChange={ctx.setLearningMenuOpen}
           iconUrl={iconUrl}
         />
       );

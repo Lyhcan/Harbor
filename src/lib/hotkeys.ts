@@ -38,6 +38,8 @@ export type HotkeyId =
   | "playerRecordUpdate"
   | "playerRecordAudio"
   | "playerLookupMode"
+  | "playerSubtitleHistory"
+  | "playerLanguageLearningMenu"
   | "playerPopupBigger"
   | "playerPopupSmaller"
   | "lookupNextWord"
@@ -784,6 +786,23 @@ export const HOTKEYS: HotkeyDef[] = [
     group: "Immersion",
     label: "Smaller dictionary popup",
     description: "Make the subtitle dictionary popup 10% smaller. Saved as the Popup size setting.",
+    defaultBinding: "",
+  },
+  {
+    id: "playerSubtitleHistory",
+    scope: "Player",
+    group: "Immersion",
+    label: "Toggle subtitle history",
+    description:
+      "Show or hide the subtitle history overlay. During Word lookup, moves focus directly into the history.",
+    defaultBinding: "",
+  },
+  {
+    id: "playerLanguageLearningMenu",
+    scope: "Player",
+    group: "Immersion",
+    label: "Open Language Learning menu",
+    description: "Open or close the quick Language Learning menu in the player.",
     defaultBinding: "",
   },
 

@@ -248,6 +248,9 @@ test("Hidden subtitles stay concealed normally, reveal during Word lookup, and c
     "@/lib/mining/ai-explain": { aiExplainReady: () => false, explainWord: async () => "" },
     "@/lib/mining/lookup-language": { useLookupLanguage: () => "english" },
     "@/lib/player/word-selection": { setWordSelection: () => {} },
+    "@/lib/player/subtitle-history-config": await import("../src/lib/player/subtitle-history-config.ts"),
+    "@/lib/player/subtitle-bounds": await import("../src/lib/player/subtitle-bounds.ts"),
+    "@/lib/player/sub-timing": await import("../src/lib/player/sub-timing.ts"),
     "@/lib/player/lookup-nav": await import("../src/lib/player/lookup-nav.ts"),
     "@/lib/player/input-scope": await import("../src/lib/player/input-scope.ts"),
     "./lookup-popup": { LookupPopup: () => null },
@@ -261,6 +264,8 @@ test("Hidden subtitles stay concealed normally, reveal during Word lookup, and c
     "@/components/player/stats-overlay": { StatsOverlay: () => null },
     "@/components/player/shortcuts-overlay": { ShortcutsOverlay: () => null },
     "@/components/player/subtitle-offset-indicator": { SubtitleOffsetIndicator: () => null },
+    "@/components/player/subtitle-history-customize-bar": { SubtitleHistoryCustomizeBar: () => null },
+    "@/components/player/subtitle-history-overlay": { SubtitleHistoryOverlay: () => null },
     "@/components/player/sub-style-bar": { SubStyleBar: () => null },
     "@/components/player/picture-bar": { PictureBar: () => null },
     "@/components/player/sub-sync-bar": { SubSyncBar: () => null },
@@ -288,6 +293,9 @@ test("Hidden subtitles stay concealed normally, reveal during Word lookup, and c
       (id: string) => {
         if (id === "./lookup/interactive-subtitle") {
           return load("src/components/player/lookup/interactive-subtitle.tsx");
+        }
+        if (id === "./lookup-text-line") {
+          return load("src/components/player/lookup/lookup-text-line.tsx");
         }
         if (id === "./use-subtitle-lookup") {
           return load("src/components/player/lookup/use-subtitle-lookup.ts");

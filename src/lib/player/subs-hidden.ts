@@ -7,12 +7,19 @@ import { useSyncExternalStore } from "react";
 // keeps it across that title's episodes.
 
 let hidden = false;
+let suppressedByHistory = false;
 const listeners = new Set<() => void>();
+const effectiveListeners = new Set<() => void>();
+
+function notifyEffective(): void {
+  for (const l of effectiveListeners) l();
+}
 
 export function setSubsHidden(on: boolean): void {
   if (hidden === on) return;
   hidden = on;
   for (const l of listeners) l();
+  notifyEffective();
 }
 
 export function isSubsHidden(): boolean {
@@ -26,6 +33,31 @@ export function useSubsHidden(): boolean {
       return () => listeners.delete(cb);
     },
     () => hidden,
+    () => false,
+  );
+}
+
+export function setSubsSuppressedByHistory(on: boolean): void {
+  if (suppressedByHistory === on) return;
+  suppressedByHistory = on;
+  notifyEffective();
+}
+
+export function isSubsSuppressedByHistory(): boolean {
+  return suppressedByHistory;
+}
+
+export function isEffectiveSubsHidden(): boolean {
+  return hidden || suppressedByHistory;
+}
+
+export function useEffectiveSubsHidden(): boolean {
+  return useSyncExternalStore(
+    (cb) => {
+      effectiveListeners.add(cb);
+      return () => effectiveListeners.delete(cb);
+    },
+    isEffectiveSubsHidden,
     () => false,
   );
 }

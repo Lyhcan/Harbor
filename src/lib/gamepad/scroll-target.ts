@@ -1,4 +1,11 @@
-import { getTopPlayerScope, getTopPlayerScopeContainer } from "@/lib/player/input-scope";
+import {
+  getTopPlayerScope,
+  getTopPlayerScopeContainer,
+  type PlayerInputScopeKind,
+} from "@/lib/player/input-scope";
+import { getSubtitleHistoryUiState } from "@/lib/player/subtitle-history-ui";
+
+export const GAMEPAD_SCROLL_EVENT = "harbor:gamepad-scroll";
 
 const SCROLLABLE_OVERFLOW = /(auto|scroll|overlay)/;
 const MODAL_SELECTORS =
@@ -151,6 +158,27 @@ export function resolveHorizontalScrollTarget(opts: ResolveScrollTargetOptions):
   return null;
 }
 
+export function isSubtitleHistoryAnalogScrollAllowed(params: {
+  inPlayer: boolean;
+  historyOpen: boolean;
+  topScope: PlayerInputScopeKind;
+}): boolean {
+  return (
+    params.inPlayer &&
+    params.historyOpen &&
+    (params.topScope === "subtitle-history" ||
+      params.topScope === "player-idle" ||
+      params.topScope === "player-chrome")
+  );
+}
+
+export function findVisibleSubtitleHistoryList(): HTMLElement | null {
+  if (typeof document === "undefined") return null;
+  const el = document.querySelector<HTMLElement>("[data-hb-subtitle-history-list]");
+  if (!el || isElementHidden(el) || !isVerticallyScrollable(el)) return null;
+  return el;
+}
+
 export function resolveScrollTarget(opts: ResolveScrollTargetOptions): HTMLElement | null {
   if (typeof document === "undefined") return null;
 
@@ -166,7 +194,12 @@ export function resolveScrollTarget(opts: ResolveScrollTargetOptions): HTMLEleme
             ) ?? null;
       if (popup && isVerticallyScrollable(popup)) return popup;
     }
-    if (scope === "sub-popover" || scope === "modal-dialog" || scope === "player-menu") {
+    if (
+      scope === "sub-popover" ||
+      scope === "modal-dialog" ||
+      scope === "player-menu" ||
+      scope === "controller-keyboard"
+    ) {
       const container = getTopPlayerScopeContainer();
       if (container && !isElementHidden(container)) {
         if (opts.activeElement instanceof HTMLElement && container.contains(opts.activeElement)) {
@@ -177,6 +210,23 @@ export function resolveScrollTarget(opts: ResolveScrollTargetOptions): HTMLEleme
         if (inScope) return inScope;
       }
       return null;
+    }
+    if (scope === "subtitle-history") {
+      const popup =
+        Array.from(document.querySelectorAll<HTMLElement>(".hb-lookup-popup")).find(
+          (el) => !isElementHidden(el) && isVerticallyScrollable(el),
+        ) ?? null;
+      if (popup) return popup;
+      const container = getTopPlayerScopeContainer();
+      if (container && !isElementHidden(container)) {
+        if (opts.activeElement instanceof HTMLElement && container.contains(opts.activeElement)) {
+          const fromActive = findScrollableAncestor(opts.activeElement, container);
+          if (fromActive) return fromActive;
+        }
+        const inScope = findScrollableDescendant(container);
+        if (inScope) return inScope;
+      }
+      return findVisibleSubtitleHistoryList();
     }
   }
 
@@ -203,8 +253,20 @@ export function resolveScrollTarget(opts: ResolveScrollTargetOptions): HTMLEleme
   }
 
   // Respect the player during clean playback: without a visible cursor over a
-  // scrollable area or an open scrollable modal/popup, never scroll behind it.
-  if (opts.inPlayer) return null;
+  // scrollable area, an open scrollable modal/popup, or visible subtitle history,
+  // never scroll behind it.
+  if (opts.inPlayer) {
+    if (
+      isSubtitleHistoryAnalogScrollAllowed({
+        inPlayer: true,
+        historyOpen: getSubtitleHistoryUiState().open,
+        topScope: getTopPlayerScope(),
+      })
+    ) {
+      return findVisibleSubtitleHistoryList();
+    }
+    return null;
+  }
 
   if (
     opts.activeElement instanceof HTMLElement &&

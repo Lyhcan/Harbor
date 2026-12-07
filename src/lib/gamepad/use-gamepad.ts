@@ -21,6 +21,16 @@ import {
   sendLookupCommand,
   type LookupCommand,
 } from "@/lib/player/lookup-nav";
+import { sanitizeSubHistoryTriggerMode } from "@/lib/player/subtitle-history-config";
+import { createHistoryPeekController } from "@/lib/player/subtitle-history-trigger";
+import {
+  getSubtitleHistoryUiState,
+  isLanguageLearningMenuOpen,
+  latchSubtitleHistory,
+  openSubtitleHistory,
+  releasePeekSubtitleHistory,
+  sendSubtitleHistoryCommand,
+} from "@/lib/player/subtitle-history-ui";
 import { createLookupPopupBackController } from "./lookup-popup-back";
 import {
   sanitizeControllerLookupPopupBackAction,
@@ -51,6 +61,7 @@ import {
   showPhysicalCursor,
 } from "./pointer-target";
 import { readPlayerPadContext, resolvePlayerPadModalRouting } from "./routing";
+import { isSubtitleHistoryAnalogScrollAllowed } from "./scroll-target";
 import { isGamepadCaptured } from "./capture";
 import { publishGamepads } from "./store";
 import { resetLiveGamepad, setLiveAxis, setLiveButton } from "./live";
@@ -194,6 +205,7 @@ export function useGamepad(): void {
     lookupPopupQuickAction: sanitizeControllerLookupPopupQuickAction(
       settings.controllerLookupPopupQuickAction,
     ),
+    subHistoryTriggerMode: sanitizeSubHistoryTriggerMode(settings.subHistoryTriggerMode),
   });
   cfgRef.current = {
     deadzone: settings.controllerDeadzone,
@@ -215,6 +227,7 @@ export function useGamepad(): void {
     lookupPopupQuickAction: sanitizeControllerLookupPopupQuickAction(
       settings.controllerLookupPopupQuickAction,
     ),
+    subHistoryTriggerMode: sanitizeSubHistoryTriggerMode(settings.subHistoryTriggerMode),
   };
 
   const playerRef = useRef(!!player);
@@ -245,6 +258,7 @@ export function useGamepad(): void {
     const heldModifiersByPad = new Map<number, Map<GpButton, boolean>>();
     const southHold = createSouthCardPressController();
     const lookupPopupBack = createLookupPopupBackController();
+    const historyPeek = createHistoryPeekController();
     const unsubScope = subscribePlayerScope(() => {
       lookupPopupBack.cancel();
     });
@@ -290,12 +304,14 @@ export function useGamepad(): void {
       heldModifiersByPad.delete(padId);
       southHold.cancel(padId);
       lookupPopupBack.cancel(padId);
+      historyPeek.cancelPad(padId, releasePeekSubtitleHistory);
     };
 
     const clearTransientInput = () => {
       stopAll();
       southHold.cancel();
       lookupPopupBack.cancel();
+      historyPeek.cancelAll(releasePeekSubtitleHistory);
       padAxes.clear();
       stickDir.clear();
       heldModifiersByPad.clear();
@@ -456,6 +472,17 @@ export function useGamepad(): void {
 
           // sub-popover, modal-dialog (Desktop), or player-menu: 100% exclusive to the active menu/modal.
           if (
+            modalDecision.scope === "player-menu" &&
+            id === "playerLanguageLearningMenu" &&
+            isLanguageLearningMenuOpen()
+          ) {
+            if (!repeat) {
+              maybeDispatchControllerActivity();
+              runPadAction(id, repeat);
+            }
+            return;
+          }
+          if (
             plain &&
             DPAD.has(button) &&
             (navAct === "up" || navAct === "down" || navAct === "left" || navAct === "right")
@@ -497,6 +524,124 @@ export function useGamepad(): void {
           return;
         }
 
+        if (modalDecision.kind === "subtitle-history") {
+          if (
+            id === "playerSubtitleHistory" ||
+            id === "playerPopupBigger" ||
+            id === "playerPopupSmaller"
+          ) {
+            if (id === "playerSubtitleHistory") {
+              const ui = getSubtitleHistoryUiState();
+              if (ui.peeking && !ui.latched) return;
+              historyPeek.clearWithoutRelease();
+            }
+            if (!repeat || id !== "playerSubtitleHistory") runPadAction(id, repeat);
+            return;
+          }
+          if (isLookupNavActive()) {
+            const lookupId = padAction(pad, "lookup", chord);
+            const lookupCmd = lookupId && LOOKUP_ACTIONS.find(([a]) => a === lookupId)?.[1];
+            if (lookupCmd) {
+              maybeDispatchControllerActivity();
+              sendLookupCommand(lookupCmd);
+              return;
+            }
+            if (id === "playerLookupMode") {
+              runPadAction(id, repeat);
+              return;
+            }
+            if (plain && button === "west" && !isSecondaryWestReservedByNav(nav)) {
+              if (!repeat) {
+                maybeDispatchControllerActivity();
+                sendSubtitleHistoryCommand("seekFocused");
+              }
+              return;
+            }
+            if (plain && button === nav.back) {
+              if (!repeat) {
+                maybeDispatchControllerActivity();
+                sendSubtitleHistoryCommand("back");
+              }
+              return;
+            }
+            return;
+          }
+          if (plain && (button === "dup" || button === "ddown")) {
+            maybeDispatchControllerActivity();
+            sendSubtitleHistoryCommand(button === "dup" ? "prevLine" : "nextLine");
+            return;
+          }
+          if (plain && button === "dleft") {
+            if (!repeat) {
+              maybeDispatchControllerActivity();
+              sendSubtitleHistoryCommand("jumpCurrent");
+            }
+            return;
+          }
+          if (plain && button === "dright") {
+            if (!repeat) {
+              maybeDispatchControllerActivity();
+              sendSubtitleHistoryCommand("toggleLookup");
+            }
+            return;
+          }
+          if (plain && (button === "lb" || button === "rb")) {
+            if (!repeat) {
+              maybeDispatchControllerActivity();
+              sendSubtitleHistoryCommand(button === "lb" ? "pageUp" : "pageDown");
+            }
+            return;
+          }
+          if (plain && button === "start") {
+            if (!repeat) {
+              maybeDispatchControllerActivity();
+              sendSubtitleHistoryCommand("openCustomize");
+            }
+            return;
+          }
+          if (plain && button === nav.select) {
+            if (!pointerShown() && !repeat) {
+              maybeDispatchControllerActivity();
+              sendSubtitleHistoryCommand("activate");
+            }
+            return;
+          }
+          if (plain && button === "west" && !isSecondaryWestReservedByNav(nav)) {
+            if (!repeat) {
+              maybeDispatchControllerActivity();
+              sendSubtitleHistoryCommand("toggleLookup");
+            }
+            return;
+          }
+          if (plain && button === "north") {
+            if (!repeat) {
+              maybeDispatchControllerActivity();
+              sendSubtitleHistoryCommand("toggleScope");
+            }
+            return;
+          }
+          if (plain && button === nav.back) {
+            if (!repeat) {
+              maybeDispatchControllerActivity();
+              sendSubtitleHistoryCommand("back");
+            }
+            return;
+          }
+          if (id === "playerLookupMode") {
+            if (!repeat) runPadAction(id, repeat);
+            return;
+          }
+          const lookupId = padAction(pad, "lookup", chord);
+          const lookupCmd = lookupId && LOOKUP_ACTIONS.find(([a]) => a === lookupId)?.[1];
+          if (lookupCmd === "audio" || lookupCmd === "anki" || lookupCmd === "ai") {
+            maybeDispatchControllerActivity();
+            sendLookupCommand(lookupCmd);
+            return;
+          }
+          // Swallow everything else in subtitle-history so nothing leaks to video.
+          return;
+        }
+
         if (modalDecision.kind === "lookup-subtitle") {
           const lookupId = padAction(pad, "lookup", chord);
           const lookupCmd = lookupId && LOOKUP_ACTIONS.find(([a]) => a === lookupId)?.[1];
@@ -505,7 +650,12 @@ export function useGamepad(): void {
             sendLookupCommand(lookupCmd);
             return;
           }
-          if (id === "playerLookupMode" || id === "playerPopupBigger" || id === "playerPopupSmaller") {
+          if (
+            id === "playerLookupMode" ||
+            id === "playerSubtitleHistory" ||
+            id === "playerPopupBigger" ||
+            id === "playerPopupSmaller"
+          ) {
             runPadAction(id, repeat);
           }
           // Swallow everything else in lookup-subtitle so nothing leaks to video.
@@ -658,6 +808,13 @@ export function useGamepad(): void {
       const heldModifiers = getHeldModifiers(padId);
       const { pad, nav } = bindRef.current;
       if (!pressed) {
+        if (historyPeek.releaseGamepadButton(padId, button, releasePeekSubtitleHistory)) {
+          if (heldModifiers.has(button)) {
+            heldModifiers.delete(button);
+          }
+          stopRepeat(`btn:${padId}:${button}`);
+          return;
+        }
         if (button === nav.back && lookupPopupBack.onRelease(padId)) {
           return;
         }
@@ -692,6 +849,43 @@ export function useGamepad(): void {
       }
       if (modifier) heldModifiers.set(modifier, true);
       const chord = modifier ? `${modifier}+${button}` : button;
+      if (
+        playerRef.current &&
+        !contentOverlayOpen() &&
+        cfgRef.current.subHistoryTriggerMode === "hold" &&
+        !getSubtitleHistoryUiState().open &&
+        padAction(pad, "normal", chord) === "playerSubtitleHistory"
+      ) {
+        const bpSurface =
+          isTenFootPlayerMounted() || (isBigPictureActive() && !desktopUiRef.current);
+        const context = readPlayerPadContext(bpSurface);
+        const decision = resolvePlayerPadModalRouting({
+          button,
+          plain: chord === button,
+          isDefault: chord === button && isDefaultPadBinding(pad, "normal", chord),
+          context,
+          navBindings: nav,
+        });
+        if (
+          decision.kind === "passthrough" ||
+          decision.kind === "player-chrome"
+        ) {
+          historyPeek.startGamepadPeek(
+            padId,
+            modifier ? [modifier, button] : [button],
+            () => {
+              openSubtitleHistory({
+                focus: true,
+                mode: "list",
+                returnToPassiveOnBack: false,
+                peeking: true,
+                latched: false,
+              });
+            },
+          );
+          return;
+        }
+      }
       if (playerRef.current && !contentOverlayOpen() && !modifier && button === nav.back) {
         const topScope = getTopPlayerScope();
         if (
@@ -827,6 +1021,39 @@ export function useGamepad(): void {
       if (playerRef.current && !contentOverlayOpen()) {
         const topScope = getTopPlayerScope();
 
+        if (topScope === "subtitle-history") {
+          if (cursorRef.current && effRole === "cursor") {
+            clearStickRepeat(stickKey, repeatKey);
+            return;
+          }
+          if (effRole === "scroll") {
+            // Yield to gamepad-runner's 60-120fps rAF analog scroll (never fire volume).
+            clearStickRepeat(stickKey, repeatKey);
+            return;
+          }
+          if (effRole === "navigate") {
+            const dir = resolveDominantStickDir(x, y, dz, prevDir);
+            if (dir === prevDir) return;
+            stickDir.set(stickKey, dir);
+            stopRepeat(repeatKey);
+            if (dir) {
+              startRepeat(repeatKey, () => {
+                if (isGamepadCaptured()) return;
+                maybeDispatchControllerActivity();
+                latchSubtitleHistory();
+                if (isLookupNavActive()) {
+                  sendLookupCommand(LOOKUP_DIR_CMD[dir], 1);
+                } else if (dir === "up" || dir === "down") {
+                  sendSubtitleHistoryCommand(dir === "up" ? "prevLine" : "nextLine");
+                }
+              });
+            }
+            return;
+          }
+          clearStickRepeat(stickKey, repeatKey);
+          return;
+        }
+
         if (topScope === "lookup-subtitle") {
           if (!isGamepadCaptured() && Math.hypot(x, y) > Math.max(dz, 0.15)) {
             hidePhysicalCursor();
@@ -894,6 +1121,17 @@ export function useGamepad(): void {
         }
 
         if (cursorRef.current && effRole === "cursor") {
+          clearStickRepeat(stickKey, repeatKey);
+          return;
+        }
+        if (
+          effRole === "scroll" &&
+          isSubtitleHistoryAnalogScrollAllowed({
+            inPlayer: true,
+            historyOpen: getSubtitleHistoryUiState().open,
+            topScope,
+          })
+        ) {
           clearStickRepeat(stickKey, repeatKey);
           return;
         }
@@ -970,10 +1208,12 @@ export function useGamepad(): void {
 
     const onFocusLoss = () => {
       lookupPopupBack.cancel();
+      historyPeek.cancelAll(releasePeekSubtitleHistory);
       if (!backgroundInputRef.current) clearTransientInput();
     };
     const onVisibilityChange = () => {
       lookupPopupBack.cancel();
+      if (document.hidden) historyPeek.cancelAll(releasePeekSubtitleHistory);
       if (document.hidden && !backgroundInputRef.current) clearTransientInput();
     };
     const onFocusChanged = () => {

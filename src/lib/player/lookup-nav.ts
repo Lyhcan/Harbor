@@ -53,8 +53,11 @@ export type PendingCueJump = {
   deadlineMs: number;
 };
 
+export type LookupNavOwner = "subtitle" | "history";
+
 export type LookupNavSession = {
   active: boolean;
+  owner: LookupNavOwner;
   pausedByNav: boolean;
   pendingJump: PendingCueJump | null;
 };
@@ -63,17 +66,23 @@ export const MAX_WORDLESS_CUE_HOPS = 5;
 export const CUE_JUMP_DEADLINE_MS = 650;
 
 let active = false;
+let owner: LookupNavOwner = "subtitle";
 let pausedByNav = false;
 let pendingJump: PendingCueJump | null = null;
 let jumpToken = 0;
-let sessionSnapshot: LookupNavSession = { active: false, pausedByNav: false, pendingJump: null };
+let sessionSnapshot: LookupNavSession = {
+  active: false,
+  owner: "subtitle",
+  pausedByNav: false,
+  pendingJump: null,
+};
 
 const stateListeners = new Set<() => void>();
 const engagementListeners = new Set<() => void>();
 const commandListeners = new Set<(cmd: LookupCommand, amount: number) => boolean>();
 
 function syncSessionSnapshot(): void {
-  sessionSnapshot = { active, pausedByNav, pendingJump };
+  sessionSnapshot = { active, owner, pausedByNav, pendingJump };
 }
 
 function notifyState(): void {
@@ -100,19 +109,42 @@ export function useLookupNavSession(): LookupNavSession {
   );
 }
 
-export function enterLookupNavSession(pausedByLookup: boolean): void {
-  if (active && pausedByNav === pausedByLookup && pendingJump === null) return;
+export function enterLookupNavSession(
+  pausedByLookup: boolean,
+  nextOwner: LookupNavOwner = "subtitle",
+): void {
+  if (active && owner === nextOwner && pausedByNav === pausedByLookup && pendingJump === null) {
+    return;
+  }
   active = true;
+  owner = nextOwner;
   pausedByNav = pausedByLookup;
   pendingJump = null;
   notifyState();
   notifyEngagement();
 }
 
+export function setLookupNavOwner(nextOwner: LookupNavOwner): void {
+  if (!active || owner === nextOwner) {
+    owner = nextOwner;
+    return;
+  }
+  owner = nextOwner;
+  pendingJump = null;
+  notifyState();
+}
+
+export function getLookupNavOwner(): LookupNavOwner {
+  return owner;
+}
+
 export function exitLookupNavSession(): { pausedByNav: boolean } {
   const wasPaused = pausedByNav;
-  if (!active && !pausedByNav && !pendingJump) return { pausedByNav: false };
+  if (!active && !pausedByNav && !pendingJump && owner === "subtitle") {
+    return { pausedByNav: false };
+  }
   active = false;
+  owner = "subtitle";
   pausedByNav = false;
   pendingJump = null;
   notifyState();
@@ -181,6 +213,7 @@ export function clearLookupCueJump(token?: number): void {
 
 export function __resetLookupNavSessionForTest(): void {
   active = false;
+  owner = "subtitle";
   pausedByNav = false;
   pendingJump = null;
   jumpToken = 0;
@@ -196,8 +229,9 @@ export function setLookupNavActive(on: boolean): void {
     notifyEngagement();
     return;
   }
-  if (!active && !pausedByNav && !pendingJump) return;
+  if (!active && !pausedByNav && !pendingJump && owner === "subtitle") return;
   active = false;
+  owner = "subtitle";
   pausedByNav = false;
   pendingJump = null;
   notifyState();

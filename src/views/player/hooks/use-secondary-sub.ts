@@ -8,7 +8,7 @@ import {
 import { pickBestTrack } from "@/lib/subtitles/language";
 import { canBeSecondarySub } from "@/lib/player/sub-format";
 import { applySecondarySubNative, applySecondarySubPos } from "@/lib/player/sub-style";
-import { useSubsHidden } from "@/lib/player/subs-hidden";
+import { useEffectiveSubsHidden } from "@/lib/player/subs-hidden";
 import type { Settings } from "@/lib/settings";
 
 function autoPick(tracks: TrackInfo[], lang: string, primaryId: string | null): string | null {
@@ -45,7 +45,7 @@ export function useSecondarySub({
   const pendingResetRef = useRef(false);
   const liftPctRef = useRef(liftPct);
   liftPctRef.current = liftPct;
-  const hidden = useSubsHidden();
+  const hidden = useEffectiveSubsHidden();
 
   useEffect(() => {
     if (!nativeReady) return;

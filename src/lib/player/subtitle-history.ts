@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { PlayerBridge, PlayerSnapshot } from "@/lib/player/bridge";
-import { usePlaybackPosition } from "@/lib/player/playback-clock";
+import {
+  getPlaybackPosition,
+  subscribePlaybackClock,
+  usePlaybackPosition,
+} from "@/lib/player/playback-clock";
 import { subToPlaybackTime, type SubTiming } from "@/lib/player/sub-timing";
 import type { SubHistoryScope } from "@/lib/player/subtitle-history-config";
 import type { SubCue } from "@/lib/subtitles/parser";
@@ -32,6 +36,27 @@ const DEFAULT_MAX_LIVE_ENTRIES = 5000;
 const SPOKEN_LEAD_SLACK_SEC = 0.15;
 const START_MATCH_WINDOW_SEC = 0.35;
 const KARAOKE_START_WINDOW_SEC = 0.25;
+const LIVE_DEDUP_LOOKBACK_SEC = 15;
+
+export function findActiveEntryIndex(entries: SubtitleHistoryEntry[], posSec: number): number {
+  const n = entries.length;
+  if (n === 0) return -1;
+  const target = posSec + 0.18;
+  let lo = 0;
+  let hi = n - 1;
+  let lastStarted = -1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >>> 1;
+    if (entries[mid]!.playbackStartSec <= target) {
+      lastStarted = mid;
+      lo = mid + 1;
+    } else {
+      hi = mid - 1;
+    }
+  }
+  if (lastStarted < 0) return -1;
+  return lastStarted;
+}
 
 // ASS drawing mode tag (\p1..\p9, not \p0 which turns drawing mode off).
 const ASS_DRAW_TAG_RE = /\\p[1-9]\b/i;
@@ -161,9 +186,20 @@ export function createSubtitleHistoryStore(options: SubtitleHistoryStoreOptions 
   let liveEntries: SubtitleHistoryEntry[] = [];
   let cueEntries: SubtitleHistoryEntry[] = [];
   let lastCueArray: SubCue[] | null = null;
+  let maxReachedSec = 0;
   let pending: PendingLiveSample | null = null;
   let timerId: number | null = null;
   const listeners = new Set<() => void>();
+  const normCache = new WeakMap<SubtitleHistoryEntry, string>();
+
+  const getNormText = (entry: SubtitleHistoryEntry): string => {
+    let cached = normCache.get(entry);
+    if (cached === undefined) {
+      cached = normalizeForDedup(entry.text);
+      normCache.set(entry, cached);
+    }
+    return cached;
+  };
 
   const notify = () => {
     storeRevision += 1;
@@ -185,7 +221,16 @@ export function createSubtitleHistoryStore(options: SubtitleHistoryStoreOptions 
     liveEntries = [];
     cueEntries = [];
     lastCueArray = null;
+    maxReachedSec = 0;
   };
+
+  const recordPlaybackPosition = (posSec: number): boolean => {
+    if (!Number.isFinite(posSec) || posSec <= maxReachedSec) return false;
+    maxReachedSec = posSec;
+    return true;
+  };
+
+  const getMaxReachedSec = (): number => maxReachedSec;
 
   const mergeSecondaryIntoMatchingCues = (
     rawStartSec: number,
@@ -230,8 +275,11 @@ export function createSubtitleHistoryStore(options: SubtitleHistoryStoreOptions 
     const nextLive = liveEntries.slice();
     for (let i = nextLive.length - 1; i >= 0; i--) {
       const existing = nextLive[i]!;
-      const existingNorm = normalizeForDedup(existing.text);
       const startDiff = Math.abs(existing.rawStartSec - rawStartSec);
+      if (rawStartSec - existing.rawStartSec > LIVE_DEDUP_LOOKBACK_SEC && !intervalsOverlap(existing.rawStartSec, existing.rawEndSec, rawStartSec, rawEndSec)) {
+        break;
+      }
+      const existingNorm = getNormText(existing);
 
       // 1. Same line replayed/re-emitted in the same interval.
       if (existingNorm === norm && startDiff <= START_MATCH_WINDOW_SEC) {
@@ -486,6 +534,13 @@ export function createSubtitleHistoryStore(options: SubtitleHistoryStoreOptions 
       );
     }
 
+    for (let i = 1; i < nextCues.length; i++) {
+      if (nextCues[i]!.rawStartSec < nextCues[i - 1]!.rawStartSec) {
+        nextCues.sort((a, b) => a.rawStartSec - b.rawStartSec);
+        break;
+      }
+    }
+
     cueEntries = nextCues;
     return true;
   };
@@ -498,16 +553,19 @@ export function createSubtitleHistoryStore(options: SubtitleHistoryStoreOptions 
     scope: SubHistoryScope;
     playbackPosSec: number;
     maxLines?: number;
+    keepSeen?: boolean;
   }): SubtitleHistoryEntry[] => {
     const base = cueEntries.length > 0 ? cueEntries : liveEntries;
     const pos = Number.isFinite(params.playbackPosSec) ? params.playbackPosSec : 0;
-    const filtered =
-      params.scope === "spoken"
-        ? base.filter((e) => e.playbackStartSec <= pos + SPOKEN_LEAD_SLACK_SEC)
-        : base;
+    if (pos > maxReachedSec) maxReachedSec = pos;
+    if (params.scope === "full") {
+      return base;
+    }
+    const horizon = params.keepSeen !== false ? Math.max(pos, maxReachedSec) : pos;
+    const filtered = base.filter((e) => e.playbackStartSec <= horizon + SPOKEN_LEAD_SLACK_SEC);
     const cap = params.maxLines;
     if (cap != null && cap > 0 && filtered.length > cap) {
-      return params.scope === "spoken" ? filtered.slice(-cap) : filtered.slice(0, cap);
+      return filtered.slice(-cap);
     }
     return filtered;
   };
@@ -543,6 +601,8 @@ export function createSubtitleHistoryStore(options: SubtitleHistoryStoreOptions 
   return {
     observeSnapshot,
     syncTrackCues,
+    recordPlaybackPosition,
+    getMaxReachedSec,
     getEntries,
     flush,
     clear,
@@ -553,6 +613,138 @@ export function createSubtitleHistoryStore(options: SubtitleHistoryStoreOptions 
 }
 
 export type SubtitleHistoryStore = ReturnType<typeof createSubtitleHistoryStore>;
+
+export function useSubtitleHistoryCollector(
+  bridgeRef: RefObject<PlayerBridge | null>,
+  snap: PlayerSnapshot,
+  enabled = true,
+): SubtitleHistoryStore {
+  const storeRef = useRef<SubtitleHistoryStore | null>(null);
+  if (!storeRef.current) {
+    storeRef.current = createSubtitleHistoryStore();
+  }
+  const store = storeRef.current;
+
+  useEffect(() => () => store.destroy(), [store]);
+
+  useEffect(() => {
+    if (!enabled) return;
+    return subscribePlaybackClock(() => {
+      store.recordPlaybackPosition(getPlaybackPosition());
+    });
+  }, [enabled, store]);
+
+  const bridge = bridgeRef.current;
+  useEffect(() => {
+    if (!enabled) return;
+    if (!bridge) {
+      store.observeSnapshot(snap, null);
+      return;
+    }
+    return bridge.subscribe((nextSnap) => {
+      store.observeSnapshot(nextSnap, bridge.getSelectedTrackCues());
+    });
+  }, [enabled, bridge, store]);
+
+  useEffect(() => {
+    if (!enabled) return;
+    store.observeSnapshot(snap, bridge?.getSelectedTrackCues() ?? undefined);
+  }, [enabled, snap, bridge, store]);
+
+  return store;
+}
+
+type HistoryViewSnapshot = {
+  entries: SubtitleHistoryEntry[];
+  activeEntryIdx: number;
+  activeEntryId: string | null;
+  hasFullTrack: boolean;
+  activeTrackId: string | null;
+  totalCount: number;
+  storeRevision: number;
+};
+
+function entriesEqualShallow(a: SubtitleHistoryEntry[], b: SubtitleHistoryEntry[]): boolean {
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+  if (a.length === 0) return true;
+  return (
+    a[0] === b[0] &&
+    a[a.length - 1] === b[b.length - 1]
+  );
+}
+
+export function useSubtitleHistoryView(
+  store: SubtitleHistoryStore,
+  params: {
+    scope: SubHistoryScope;
+    maxLines?: number;
+    keepSeen?: boolean;
+    active: boolean;
+  },
+): HistoryViewSnapshot {
+  const { scope, maxLines, keepSeen = true, active } = params;
+  const compute = useCallback((): HistoryViewSnapshot => {
+    const state = store.getState();
+    const pos = getPlaybackPosition();
+    if (!active) {
+      return {
+        entries: [],
+        activeEntryIdx: -1,
+        activeEntryId: null,
+        hasFullTrack: state.hasFullTrack,
+        activeTrackId: state.activeTrackId,
+        totalCount: state.hasFullTrack ? state.cueCount : state.liveCount,
+        storeRevision: state.revision,
+      };
+    }
+    const entries = store.getEntries({ scope, playbackPosSec: pos, maxLines, keepSeen });
+    const activeEntryIdx = findActiveEntryIndex(entries, pos);
+    const activeEntryId = activeEntryIdx >= 0 ? entries[activeEntryIdx]!.id : null;
+    return {
+      entries,
+      activeEntryIdx,
+      activeEntryId,
+      hasFullTrack: state.hasFullTrack,
+      activeTrackId: state.activeTrackId,
+      totalCount: state.hasFullTrack ? state.cueCount : state.liveCount,
+      storeRevision: state.revision,
+    };
+  }, [store, scope, maxLines, keepSeen, active]);
+
+  const [view, setView] = useState<HistoryViewSnapshot>(compute);
+  const viewRef = useRef(view);
+  viewRef.current = view;
+
+  useEffect(() => {
+    const sync = () => {
+      const next = compute();
+      const prev = viewRef.current;
+      if (
+        prev.activeEntryIdx === next.activeEntryIdx &&
+        prev.activeEntryId === next.activeEntryId &&
+        prev.hasFullTrack === next.hasFullTrack &&
+        prev.activeTrackId === next.activeTrackId &&
+        prev.totalCount === next.totalCount &&
+        prev.storeRevision === next.storeRevision &&
+        entriesEqualShallow(prev.entries, next.entries)
+      ) {
+        return;
+      }
+      setView(next);
+    };
+    sync();
+    if (!active) return;
+    const unsubStore = store.subscribe(sync);
+    const unsubClock = subscribePlaybackClock(sync);
+    return () => {
+      unsubStore();
+      unsubClock();
+    };
+  }, [store, compute, active]);
+
+  return view;
+}
 
 export function useSubtitleHistory(params: {
   bridgeRef: RefObject<PlayerBridge | null>;
@@ -621,4 +813,80 @@ export function useSubtitleHistory(params: {
     totalCount,
     clear,
   };
+}
+
+export type RowScrollAdjustmentInput = {
+  listTop: number;
+  listBottom: number;
+  rowTop: number;
+  rowBottom: number;
+  marginTop?: number;
+  marginBottom?: number;
+};
+
+/**
+ * Compute integer scrollTop delta needed to keep a row 100% inside the visible list
+ * bounds with comfortable top/bottom clearance.
+ */
+export function computeRowScrollAdjustment({
+  listTop,
+  listBottom,
+  rowTop,
+  rowBottom,
+  marginTop = 10,
+  marginBottom = 10,
+}: RowScrollAdjustmentInput): number {
+  const viewportHeight = Math.max(0, listBottom - listTop);
+  if (viewportHeight <= 0) return 0;
+
+  const safeMarginTop = Math.min(Math.max(0, marginTop), viewportHeight * 0.25);
+  const safeMarginBottom = Math.min(Math.max(0, marginBottom), viewportHeight * 0.25);
+  const safeTop = listTop + safeMarginTop;
+  const safeBottom = listBottom - safeMarginBottom;
+  const rowHeight = Math.max(0, rowBottom - rowTop);
+
+  let delta = 0;
+  if (rowHeight >= safeBottom - safeTop) {
+    delta = rowTop - safeTop;
+  } else if (rowBottom > safeBottom) {
+    delta = rowBottom - safeBottom;
+  } else if (rowTop < safeTop) {
+    delta = rowTop - safeTop;
+  }
+
+  return Math.abs(delta) < 1 ? 0 : Math.round(delta);
+}
+
+export function shouldAutoFollowSubtitleHistory(params: {
+  autoScroll: boolean;
+  followPaused: boolean;
+  mode: "list" | "lookup";
+  popupShown: boolean;
+  positioned: boolean;
+}): boolean {
+  return (
+    params.autoScroll &&
+    !params.followPaused &&
+    params.mode !== "lookup" &&
+    !params.popupShown &&
+    params.positioned
+  );
+}
+
+export function shouldAutoReturnSubtitleHistory(params: {
+  autoScroll: boolean;
+  autoReturnSec: number;
+  followPaused: boolean;
+  playing: boolean;
+  popupShown: boolean;
+  mode: "list" | "lookup";
+}): boolean {
+  return (
+    params.autoScroll &&
+    params.autoReturnSec > 0 &&
+    params.followPaused &&
+    params.playing &&
+    !params.popupShown &&
+    params.mode !== "lookup"
+  );
 }

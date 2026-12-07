@@ -54,28 +54,107 @@ const MAX_TERMS = 8;
 // across a subtitle does not fire one per word.
 const AI_AUTO_DELAY_MS = 450;
 
+export type PopupRectLike = {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+  width?: number;
+  height?: number;
+};
+
+export type LookupPopupPlacement = {
+  left: number;
+  top?: number;
+  bottom?: number;
+  maxH: number;
+};
+
+export function computeLookupPopupPosition(params: {
+  anchor: PopupRectLike;
+  popupWidth: number;
+  viewportWidth: number;
+  viewportHeight: number;
+  preferredSide?: "auto" | "left" | "right";
+  panelRect?: PopupRectLike | null;
+}): LookupPopupPlacement {
+  const { anchor, popupWidth: w, viewportWidth: vw, viewportHeight: vh, preferredSide = "auto", panelRect } =
+    params;
+  const gap = 10;
+  const margin = 12;
+
+  if ((preferredSide === "left" || preferredSide === "right") && panelRect) {
+    const minSideW = Math.min(w, 280);
+    const spaceLeft = panelRect.left - gap - margin;
+    const spaceRight = vw - panelRect.right - gap - margin;
+    let sideLeft: number | null = null;
+
+    if (preferredSide === "left") {
+      if (spaceLeft >= minSideW) {
+        sideLeft = Math.max(margin, panelRect.left - w - gap);
+      } else if (spaceRight >= minSideW) {
+        sideLeft = Math.min(vw - w - margin, panelRect.right + gap);
+      }
+    } else {
+      if (spaceRight >= minSideW) {
+        sideLeft = Math.min(vw - w - margin, panelRect.right + gap);
+      } else if (spaceLeft >= minSideW) {
+        sideLeft = Math.max(margin, panelRect.left - w - gap);
+      }
+    }
+
+    if (sideLeft != null) {
+      const maxH = Math.max(180, Math.min(Math.round(vh * 0.72), vh - margin * 2));
+      if (anchor.top > vh * 0.58) {
+        const bottom = Math.max(margin, Math.min(vh - margin - 80, vh - anchor.bottom - 16));
+        return { left: Math.round(sideLeft), bottom: Math.round(bottom), maxH };
+      }
+      const top = Math.max(margin, Math.min(vh - maxH - margin, anchor.top - 16));
+      return { left: Math.round(sideLeft), top: Math.round(top), maxH };
+    }
+  }
+
+  const above = anchor.top - gap;
+  const below = vh - anchor.bottom - gap;
+  const placeAbove = above >= Math.min(320, below) || above > below;
+  const maxH = Math.max(160, Math.min(vh * 0.62, (placeAbove ? above : below) - margin));
+  const anchorWidth = anchor.width ?? Math.max(0, anchor.right - anchor.left);
+  const left = Math.max(
+    margin,
+    Math.min(vw - w - margin, anchor.left + anchorWidth / 2 - w / 2),
+  );
+  return placeAbove
+    ? { left: Math.round(left), bottom: Math.round(vh - anchor.top + gap), maxH }
+    : { left: Math.round(left), top: Math.round(anchor.bottom + gap), maxH };
+}
+
 type PopupMining = Omit<MiningContext, "term" | "aiExplanation" | "popupSelection">;
 
 type Props = {
   result: DictLookupResult;
   anchor: DOMRect;
   mining: PopupMining;
+  preferredSide?: "auto" | "left" | "right";
+  panelRect?: DOMRect | null;
   onEnter: () => void;
   // `fromPad`: the controller pointer left, not the mouse.
   onLeave: (fromPad: boolean) => void;
 };
 
-export function LookupPopup({ result, anchor, mining, onEnter, onLeave }: Props) {
+export function LookupPopup({
+  result,
+  anchor,
+  mining,
+  preferredSide = "auto",
+  panelRect = null,
+  onEnter,
+  onLeave,
+}: Props) {
   const ref = useRef<HTMLDivElement>(null);
   // Above the subtitle the popup is pinned by its bottom edge, below it by its
   // top edge, so content that arrives later (the AI explanation) grows away
   // from the subtitle and scrolls once it reaches the screen edge.
-  const [pos, setPos] = useState<{
-    left: number;
-    top?: number;
-    bottom?: number;
-    maxH: number;
-  } | null>(null);
+  const [pos, setPos] = useState<LookupPopupPlacement | null>(null);
   const terms = result.terms.slice(0, MAX_TERMS);
   const { settings } = useSettings();
   const scale = sanitizePopupSize(settings.subLookupPopupSize, 100) / 100;
@@ -96,25 +175,21 @@ export function LookupPopup({ result, anchor, mining, onEnter, onLeave }: Props)
     const place = () => {
       const el = ref.current;
       if (!el) return;
-      const vw = window.innerWidth;
-      const vh = window.innerHeight;
-      const w = el.offsetWidth;
-      const gap = 10;
-      const above = anchor.top - gap;
-      const below = vh - anchor.bottom - gap;
-      const placeAbove = above >= Math.min(320, below) || above > below;
-      const maxH = Math.max(160, Math.min(vh * 0.62, (placeAbove ? above : below) - 12));
-      const left = Math.max(12, Math.min(vw - w - 12, anchor.left + anchor.width / 2 - w / 2));
       setPos(
-        placeAbove
-          ? { left, bottom: vh - anchor.top + gap, maxH }
-          : { left, top: anchor.bottom + gap, maxH },
+        computeLookupPopupPosition({
+          anchor,
+          popupWidth: el.offsetWidth,
+          viewportWidth: window.innerWidth,
+          viewportHeight: window.innerHeight,
+          preferredSide,
+          panelRect,
+        }),
       );
     };
     place();
     window.addEventListener("resize", place);
     return () => window.removeEventListener("resize", place);
-  }, [anchor, result, scale]);
+  }, [anchor, result, scale, preferredSide, panelRect]);
 
   usePlayerMenuScope({
     open: true,

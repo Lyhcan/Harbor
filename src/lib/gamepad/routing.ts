@@ -19,7 +19,14 @@ export type PlayerPadRoutingDecision =
   | { kind: "bp-dialog-arrow"; dir: "up" | "down" | "left" | "right" }
   | { kind: "bp-dialog-select" }
   | { kind: "bp-dialog-back" }
-  | { kind: "scope-ui"; scope: Exclude<PlayerInputScopeKind, "player-idle" | "player-chrome" | "lookup-subtitle"> }
+  | {
+      kind: "scope-ui";
+      scope: Exclude<
+        PlayerInputScopeKind,
+        "player-idle" | "player-chrome" | "lookup-subtitle" | "subtitle-history"
+      >;
+    }
+  | { kind: "subtitle-history" }
   | { kind: "lookup-subtitle" }
   | { kind: "player-chrome" }
   | { kind: "block" }
@@ -104,6 +111,9 @@ export function resolvePlayerPadModalRouting(params: {
     // Fallback guard for any modal mounted directly without PlayerInputScope:
     // block BOTH custom and default playback bindings unconditionally.
     return { kind: "block" };
+  }
+  if (topScope === "subtitle-history") {
+    return { kind: "subtitle-history" };
   }
   if (topScope === "lookup-subtitle") {
     return { kind: "lookup-subtitle" };

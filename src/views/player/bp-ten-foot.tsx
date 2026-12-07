@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
-import { Captions, Check, Gauge, Languages, LoaderCircle } from "lucide-react";
+import { BookOpen, Captions, Check, Gauge, Languages, LoaderCircle } from "lucide-react";
 import { AllAddonsIcon } from "@/components/icons/harbor-glyphs";
 import type { SubtitleMenuProps } from "@/components/player/subtitle-menu/types";
 import type { PlayerBridge, PlayerSnapshot } from "@/lib/player/bridge";
@@ -24,6 +24,11 @@ import { pushBpBack } from "@/views/big-picture/bp-back";
 import { BpLeaveConfirm } from "@/views/big-picture/player/bp-leave-confirm";
 import { useBpPlayer } from "@/views/big-picture/player/bp-player-context";
 import { BpPlayerAudio, BpPlayerSources } from "@/views/big-picture/player/bp-player-sources";
+import { BpPlayerLanguageLearning } from "@/views/big-picture/player/bp-player-language-learning";
+import {
+  onLanguageLearningMenuToggle,
+  setLanguageLearningMenuOpen,
+} from "@/lib/player/subtitle-history-ui";
 import { BpPlayerShell } from "@/views/big-picture/player/bp-player-shell";
 import { BpPlayerSlot } from "@/views/big-picture/player/bp-player-slots";
 import { BpPlayerSubtitles } from "@/views/big-picture/player/bp-player-subtitles";
@@ -166,6 +171,7 @@ function BpTenFoot(props: BpTenFootProps) {
           than sitting beside panels the viewer could still drive behind it. */}
       <BpPlayerShell src={src} forcePanel={resuming ? RESUME_PANEL : null}>
         <BpPlayerSlot area="stage">
+          <BpLanguageLearningHotkeyBridge />
           <BpAiSubtitlesPill />
           <SkipPillContainer
             tenFoot
@@ -206,6 +212,18 @@ function BpTenFoot(props: BpTenFootProps) {
             shellNav
           >
             <SubtitlesPanel {...subtitleProps} />
+          </BpPlayerSlot>
+        )}
+
+        {!resuming && (
+          <BpPlayerSlot
+            area="panel"
+            id="language-learning"
+            label={t("Language Learning")}
+            icon={<BookOpen size={21} strokeWidth={2.2} />}
+            shellNav
+          >
+            <BpPlayerLanguageLearning />
           </BpPlayerSlot>
         )}
 
@@ -353,6 +371,23 @@ export function BpTenFootLayer({ p }: { p: PlayerOverlayLayersProps }) {
 
 // Panel bodies render inside BpPlayerProvider, so they read closePanel from the
 // shell rather than having it threaded down from the player.
+function BpLanguageLearningHotkeyBridge() {
+  const { panel, togglePanel } = useBpPlayer();
+  useEffect(() => {
+    setLanguageLearningMenuOpen(panel === "language-learning");
+    return () => setLanguageLearningMenuOpen(false);
+  }, [panel]);
+  useEffect(
+    () =>
+      onLanguageLearningMenuToggle(() => {
+        togglePanel("language-learning");
+        return true;
+      }),
+    [togglePanel],
+  );
+  return null;
+}
+
 function SubtitlesPanel(props: SubtitleMenuProps) {
   const { closePanel } = useBpPlayer();
   return <BpPlayerSubtitles {...props} onClose={closePanel} />;

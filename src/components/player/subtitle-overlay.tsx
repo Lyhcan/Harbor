@@ -1,4 +1,8 @@
 import { memo, useEffect, useMemo, useRef, useState } from "react";
+import {
+  clearSubtitleBottomClearance,
+  reportSubtitleBottomClearance,
+} from "@/lib/player/subtitle-bounds";
 import { useSubtitleLiftCover } from "@/lib/player/controls-inset";
 import { useActiveKid } from "@/lib/profiles";
 import { useSettings } from "@/lib/settings";
@@ -174,6 +178,34 @@ export const SubtitleOverlay = memo(function SubtitleOverlay({
         </div>
       </div>
     ) : null;
+
+  const hasBottomSub =
+    !lookup?.native && !hidden && (!!text || (!!secondaryText && !secondTop));
+
+  useEffect(() => {
+    const key = Symbol("subtitle-bounds");
+    const el = wrapRef.current;
+    if (!hasBottomSub || !el) {
+      clearSubtitleBottomClearance(key);
+      return;
+    }
+    const measure = () => {
+      const host = el.offsetParent as HTMLElement | null;
+      const h = el.getBoundingClientRect().height;
+      const currentHostH = host && host.clientHeight > 0 ? host.clientHeight : window.innerHeight;
+      const baseBottom = (marginY / 100) * currentHostH + shownLift;
+      reportSubtitleBottomClearance(key, baseBottom + h);
+    };
+    measure();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+    ro?.observe(el);
+    window.addEventListener("resize", measure);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener("resize", measure);
+      clearSubtitleBottomClearance(key);
+    };
+  }, [hasBottomSub, marginY, shownLift, text, secondaryText, fontSize]);
 
   if (!text && !secondaryText) return null;
   if (lookup?.native && (!lookupOn || !text)) return null;

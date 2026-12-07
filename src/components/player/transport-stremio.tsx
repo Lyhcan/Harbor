@@ -165,6 +165,7 @@ export function TransportStremio(p: TransportStremioProps) {
   const [audioMenuOpen, setAudioMenuOpen] = useState(false);
   const [subtitleMenuOpen, setSubtitleMenuOpen] = useState(false);
   const [aiMenuOpen, setAiMenuOpen] = useState(false);
+  const [learningMenuOpen, setLearningMenuOpen] = useState(false);
   const [speedMenuOpen, setSpeedMenuOpen] = useState(false);
   const [aspectMenuOpen, setAspectMenuOpen] = useState(false);
   const [anime4kMenuOpen, setAnime4kMenuOpen] = useState(false);
@@ -185,6 +186,7 @@ export function TransportStremio(p: TransportStremioProps) {
       audioMenuOpen ||
         subtitleMenuOpen ||
         aiMenuOpen ||
+        learningMenuOpen ||
         speedMenuOpen ||
         aspectMenuOpen ||
         anime4kMenuOpen ||
@@ -195,6 +197,7 @@ export function TransportStremio(p: TransportStremioProps) {
     audioMenuOpen,
     subtitleMenuOpen,
     aiMenuOpen,
+    learningMenuOpen,
     speedMenuOpen,
     aspectMenuOpen,
     anime4kMenuOpen,
@@ -267,6 +270,7 @@ export function TransportStremio(p: TransportStremioProps) {
     setAudioMenuOpen,
     setSubtitleMenuOpen,
     setAiMenuOpen,
+    setLearningMenuOpen,
     setSpeedMenuOpen,
     setAspectMenuOpen,
     setChapterMenuOpen,

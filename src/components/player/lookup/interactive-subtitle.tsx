@@ -4,7 +4,10 @@ import { aiExplainReady, explainWord } from "@/lib/mining/ai-explain";
 import { useLookupLanguage } from "@/lib/mining/lookup-language";
 import { setWordSelection } from "@/lib/player/word-selection";
 import { playbackToSubTime, subToPlaybackTime } from "@/lib/player/sub-timing";
-import { sanitizeSubLookupEdgePrevLanding } from "@/lib/player/subtitle-history-config";
+import {
+  sanitizeSubLookupControllerPointerMode,
+  sanitizeSubLookupEdgePrevLanding,
+} from "@/lib/player/subtitle-history-config";
 import {
   advanceLookupCueJumpHop,
   beginLookupCueJump,
@@ -13,6 +16,7 @@ import {
   exitLookupNavSession,
   findNextSelectableCueTarget,
   firstWord,
+  getLookupNavOwner,
   markLookupPlayTransition,
   nextWord,
   onLookupCommand,
@@ -26,7 +30,8 @@ import {
 } from "@/lib/player/lookup-nav";
 import { registerPlayerScope } from "@/lib/player/input-scope";
 import { LookupPopup } from "./lookup-popup";
-import { useSubtitleLookup, type LookupControls, type LookupHit } from "./use-subtitle-lookup";
+import { LookupTextLine } from "./lookup-text-line";
+import { useSubtitleLookup, type LookupControls } from "./use-subtitle-lookup";
 
 export type SubtitleLiveCue = {
   text: string;
@@ -97,6 +102,9 @@ export function InteractiveSubtitle({
     controls,
     scanKey: settings.subLookupScanKey ?? "none",
     scanDelayMs: settings.subLookupScanDelayMs ?? 20,
+    controllerPointerMode: sanitizeSubLookupControllerPointerMode(
+      settings.subLookupControllerPointerMode,
+    ),
     unknownWords: settings.subLookupAiUnknown && aiExplainReady(settings),
     suspendLineClose: lookupSession.active,
   });
@@ -224,6 +232,24 @@ export function InteractiveSubtitle({
     if (concealed && !navRef.current) plainClose();
   }, [concealed, plainClose]);
 
+  const releaseLocalNavOnly = useCallback(() => {
+    clearJumpTimers();
+    pendingLandRef.current = null;
+    navRef.current = null;
+    navOriginRef.current = null;
+    setNavPos(null);
+    setNavPopup(false);
+    plainClose();
+  }, [clearJumpTimers, plainClose]);
+
+  // If Word lookup ownership transfers to SubtitleHistoryOverlay, release the
+  // subtitle's local highlight without exiting the active lookup session.
+  useEffect(() => {
+    if (lookupSession.active && lookupSession.owner !== "subtitle" && navRef.current) {
+      releaseLocalNavOnly();
+    }
+  }, [lookupSession.active, lookupSession.owner, releaseLocalNavOnly]);
+
   // Exit Word lookup cleanly if the media reloads or the user switches/disables the track.
   useEffect(() => {
     if (!navRef.current || !navOriginRef.current) return;
@@ -254,6 +280,7 @@ export function InteractiveSubtitle({
     return onLookupCommand((cmd) => {
       const nav = navRef.current;
       if (cmd === "toggle") {
+        if (lookupSession.active && getLookupNavOwner() !== "subtitle") return false;
         if (nav) {
           exitNav();
           return true;
@@ -268,9 +295,12 @@ export function InteractiveSubtitle({
         }
         navRef.current = { pos: start, history: [] };
         navOriginRef.current = { mediaRevision: liveMediaRevision, trackId: liveTrackId };
-        enterLookupNavSession(wasPlaying);
+        enterLookupNavSession(wasPlaying, "subtitle");
         goTo(start);
         return true;
+      }
+      if (lookupSession.active && getLookupNavOwner() !== "subtitle") {
+        return false;
       }
       if (cmd === "closePopup") {
         if (!nav && !popupShownRef.current) return false;
@@ -355,6 +385,7 @@ export function InteractiveSubtitle({
     plainClose,
     closeLookup,
     jumpToAdjacentCue,
+    lookupSession.active,
     lookupSession.pendingJump,
     liveMediaRevision,
     liveTrackId,
@@ -471,7 +502,9 @@ export function InteractiveSubtitle({
       clearJumpTimers();
       if (navRef.current) {
         navRef.current = null;
-        exitLookupNavSession();
+        if (getLookupNavOwner() === "subtitle") {
+          exitLookupNavSession();
+        }
       }
     },
     [clearJumpTimers],
@@ -619,7 +652,14 @@ export function InteractiveSubtitle({
     >
       <div style={revealed ? textStyle : { ...textStyle, ...hiddenText }}>
         {lines.map((line, i) => (
-          <Line key={i} index={i} text={line} hit={shownHit} markRef={markRef} visible={revealed} />
+          <LookupTextLine
+            key={i}
+            index={i}
+            text={line}
+            hit={shownHit}
+            markRef={markRef}
+            visible={revealed}
+          />
         ))}
       </div>
       {popupShown && anchor && lookup.result && (
@@ -637,59 +677,6 @@ export function InteractiveSubtitle({
             if (!stayOpen) lookup.scheduleClose(fromPad);
           }}
         />
-      )}
-    </div>
-  );
-}
-
-function Line({
-  index,
-  text,
-  hit,
-  markRef,
-  visible,
-}: {
-  index: number;
-  text: string;
-  hit: LookupHit | null;
-  markRef: React.RefObject<HTMLSpanElement | null>;
-  visible: boolean;
-}) {
-  if (!hit || hit.line !== index) {
-    return (
-      <div>
-        <span data-hb-line={index} data-hb-off={0}>
-          {text}
-        </span>
-      </div>
-    );
-  }
-  const a = hit.start;
-  const b = Math.min(text.length, hit.start + hit.length);
-  return (
-    <div>
-      {a > 0 && (
-        <span data-hb-line={index} data-hb-off={0}>
-          {text.slice(0, a)}
-        </span>
-      )}
-      <span
-        ref={markRef}
-        data-hb-line={index}
-        data-hb-off={a}
-        className="rounded-[0.18em]"
-        style={
-          visible
-            ? { background: "color-mix(in srgb, var(--color-accent) 42%, transparent)" }
-            : undefined
-        }
-      >
-        {text.slice(a, b)}
-      </span>
-      {b < text.length && (
-        <span data-hb-line={index} data-hb-off={b}>
-          {text.slice(b)}
-        </span>
       )}
     </div>
   );

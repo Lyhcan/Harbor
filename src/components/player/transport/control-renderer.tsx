@@ -50,11 +50,14 @@ function getControlState(id: PlayerControlId, ctx: ControlContext): string | und
       return "inactive";
     case "download":
       return ctx.download?.kind ?? "idle";
+    case "language-learning":
+      return undefined;
   }
   return undefined;
 }
 import { SubtitleMenu } from "../subtitle-menu";
 import { AiSubtitlesButton } from "./ai-subtitles-button";
+import { LanguageLearningButton } from "./language-learning-button";
 import { AudioMenu } from "../audio-menu";
 import { DownloadButton } from "./download-button";
 import { Tooltip } from "./tooltip";
@@ -166,6 +169,7 @@ export type ControlContext = {
   setAudioMenuOpen: (v: boolean) => void;
   setSubtitleMenuOpen: (v: boolean) => void;
   setAiMenuOpen?: (v: boolean) => void;
+  setLearningMenuOpen?: (v: boolean) => void;
   setSpeedMenuOpen: (v: boolean) => void;
   setAspectMenuOpen: (v: boolean) => void;
   setChapterMenuOpen: (v: boolean) => void;
@@ -566,6 +570,18 @@ export function renderControl(id: PlayerControlId, ctx: ControlContext): ReactNo
           editing={ctx.editing}
           previewState={ctx.previewStates?.["ai-subtitles"]}
           onOpenChange={ctx.setAiMenuOpen}
+          iconUrl={iconUrl}
+        />
+      );
+    }
+    case "language-learning": {
+      if (!ctx.editing && ctx.tight) return null;
+      return (
+        <LanguageLearningButton
+          variant="default"
+          editing={ctx.editing}
+          previewState={ctx.previewStates?.["language-learning"]}
+          onOpenChange={ctx.setLearningMenuOpen}
           iconUrl={iconUrl}
         />
       );

@@ -71,6 +71,23 @@ function keyboard(params: Record<string, unknown>, settings: Record<string, unkn
         isLookupPopupOpen: () => false,
         sendLookupCommand() {},
       },
+      "@/lib/player/subtitle-history-ui": {
+        getSubtitleHistoryUiState: () => ({ open: false, peeking: false, latched: false }),
+        isLanguageLearningMenuOpen: () => false,
+        releasePeekSubtitleHistory: () => false,
+        sendSubtitleHistoryCommand: () => false,
+      },
+      "@/lib/player/subtitle-history-config": {
+        sanitizeSubHistoryTriggerMode: () => "toggle",
+      },
+      "@/lib/player/subtitle-history-trigger": {
+        createHistoryPeekController: () => ({
+          startKeyboardPeek() {},
+          releaseKeyboard: () => false,
+          cancelAll: () => false,
+          clearWithoutRelease() {},
+        }),
+      },
       "@/lib/gamepad/dispatch": { PLAYER_HOTKEY_EVENT: "harbor:player-hotkey" },
     },
     { window },

@@ -18,7 +18,7 @@ import type { PlayerBridge, PlayerSnapshot } from "@/lib/player/bridge";
 import { writePlayerPrefs } from "@/lib/player-prefs";
 import type { PlayerSrc, PlayEpisode } from "@/lib/view";
 import { isLivePlaybackSrc } from "@/lib/player/live-src";
-import { isSubsHidden } from "@/lib/player/subs-hidden";
+import { isEffectiveSubsHidden } from "@/lib/player/subs-hidden";
 import { setSubtitleTrackLanguage } from "@/lib/mining/lookup-language";
 import { BpTenFootLayer } from "./bp-ten-foot";
 import { CastLayer } from "./cast-layer";
@@ -232,10 +232,18 @@ export const PlayerOverlayLayers = memo(function PlayerOverlayLayers(p: PlayerOv
     p.inRoom && !p.avatarsHidden && p.participants.length > 0 && p.avatarsCorner === "top-left";
   const roomAvatarTopRight =
     p.inRoom && !p.avatarsHidden && p.participants.length > 0 && p.avatarsCorner === "top-right";
+  const roomAvatarBottomLeft =
+    p.inRoom && !p.avatarsHidden && p.participants.length > 0 && p.avatarsCorner === "bottom-left";
+  const roomAvatarBottomRight =
+    p.inRoom && !p.avatarsHidden && p.participants.length > 0 && p.avatarsCorner === "bottom-right";
   const roomChatTopLeft = p.inRoom && !p.chatHidden && p.chatCorner === "top-left";
   const roomChatTopRight = p.inRoom && !p.chatHidden && p.chatCorner === "top-right";
+  const roomChatBottomLeft = p.inRoom && !p.chatHidden && p.chatCorner === "bottom-left";
+  const roomChatBottomRight = p.inRoom && !p.chatHidden && p.chatCorner === "bottom-right";
   const topLeftOccupied = p.showStats || roomAvatarTopLeft || roomChatTopLeft;
   const topRightOccupied = roomAvatarTopRight || roomChatTopRight;
+  const bottomLeftOccupied = roomAvatarBottomLeft || roomChatBottomLeft;
+  const bottomRightOccupied = roomAvatarBottomRight || roomChatBottomRight;
   const contentAdvisoryPosition = topLeftOccupied
     ? topRightOccupied
       ? "top-center"
@@ -261,7 +269,7 @@ export const PlayerOverlayLayers = memo(function PlayerOverlayLayers(p: PlayerOv
       isPlaying: () => snapRef.current?.status === "playing",
       togglePlay: playPauseToggle,
       // Hidden subtitles stay hidden however the lookup copy swaps them.
-      setNativeSubVisible: (on) => bridgeRef.current?.setSubVisible(on && !isSubsHidden()),
+      setNativeSubVisible: (on) => bridgeRef.current?.setSubVisible(on && !isEffectiveSubsHidden()),
       subTiming: () => snapRef.current ?? { subDelaySec: 0 },
       getTrackCues: () => bridgeRef.current?.getSelectedTrackCues() ?? null,
       seekExact: (playbackSec) => bridgeRef.current?.seek(Math.max(0, playbackSec), "exact"),
@@ -281,6 +289,7 @@ export const PlayerOverlayLayers = memo(function PlayerOverlayLayers(p: PlayerOv
     <>
       <StageOverlays
         snap={p.snap}
+        bridgeRef={p.bridgeRef}
         engine={p.engine}
         pipMode={p.pipMode}
         tenFoot={p.tenFoot}
@@ -299,7 +308,11 @@ export const PlayerOverlayLayers = memo(function PlayerOverlayLayers(p: PlayerOv
         subDropToast={p.subDropToast}
         contentAdvisory={p.contentAdvisory}
         contentAdvisoryPosition={contentAdvisoryPosition}
+        topLeftOccupied={topLeftOccupied}
         topRightOccupied={topRightOccupied}
+        bottomLeftOccupied={bottomLeftOccupied}
+        bottomRightOccupied={bottomRightOccupied}
+        seekTo={p.seekTo}
         onSubDelay={(s) => {
           p.bridgeRef.current?.setSubDelay(s);
           writePlayerPrefs(p.metaId, { subDelaySec: s });

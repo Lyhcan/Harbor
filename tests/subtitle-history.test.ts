@@ -5,7 +5,9 @@ import test from "node:test";
 import { emptySnapshot, type PlayerSnapshot } from "../src/lib/player/bridge.ts";
 import {
   cleanSubtitleHistoryText,
+  computeRowScrollAdjustment,
   createSubtitleHistoryStore,
+  findActiveEntryIndex,
   isAssVectorDrawingLine,
 } from "../src/lib/player/subtitle-history.ts";
 
@@ -214,4 +216,133 @@ test("History clears automatically when mediaRevision or selected track ID chang
   );
   assert.equal(store.getEntries({ scope: "spoken", playbackPosSec: 10 }).length, 0);
   store.destroy();
+});
+
+test("Spoken high-water mark keeps seen lines on rewind and Full mode never truncates at maxLines", () => {
+  const timers = makeFakeTimers();
+  const store = createSubtitleHistoryStore({
+    debounceMs: 0,
+    setTimeoutFn: timers.setTimeoutFn,
+    clearTimeoutFn: timers.clearTimeoutFn,
+  });
+
+  const cues = Array.from({ length: 40 }, (_, i) => ({
+    start: (i + 1) * 5,
+    end: (i + 1) * 5 + 3,
+    text: `Line ${i + 1}`,
+  }));
+  store.observeSnapshot(makeSnap(), cues);
+
+  // Playback reaches 50s (10 cues).
+  const at50 = store.getEntries({ scope: "spoken", playbackPosSec: 50, maxLines: 25, keepSeen: true });
+  assert.equal(at50.length, 10);
+  assert.equal(store.getMaxReachedSec(), 50);
+
+  // Seeking backward to 10s keeps all 10 reached lines when keepSeen is true.
+  const rewoundKeep = store.getEntries({ scope: "spoken", playbackPosSec: 10, maxLines: 25, keepSeen: true });
+  assert.equal(rewoundKeep.length, 10);
+  // Active entry index accurately tracks playback position 10s (Line 2 -> index 1), not 50s!
+  assert.equal(findActiveEntryIndex(rewoundKeep, 10.5), 1);
+
+  // With keepSeen: false, only lines up to 10s show.
+  const rewoundStrict = store.getEntries({ scope: "spoken", playbackPosSec: 10, maxLines: 25, keepSeen: false });
+  assert.equal(rewoundStrict.length, 2);
+
+  // Full mode ignores maxLines cap and returns all 40 cues.
+  const full = store.getEntries({ scope: "full", playbackPosSec: 10, maxLines: 20 });
+  assert.equal(full.length, 40);
+
+  // clear() resets maxReachedSec back to 0.
+  store.clear();
+  assert.equal(store.getMaxReachedSec(), 0);
+  store.destroy();
+});
+
+test("findActiveEntryIndex advances monotonically over overlapping long cues and syncTrackCues sorts out-of-order cues", () => {
+  const timers = makeFakeTimers();
+  const store = createSubtitleHistoryStore({
+    debounceMs: 0,
+    setTimeoutFn: timers.setTimeoutFn,
+    clearTimeoutFn: timers.clearTimeoutFn,
+  });
+
+  // Out-of-order ASS cues including a long overlapping sign/lyric cue (0..40s).
+  store.observeSnapshot(makeSnap(), [
+    { start: 10, end: 13, text: "Dialogue 2" },
+    { start: 0, end: 40, text: "Long ASS sign" },
+    { start: 5, end: 8, text: "Dialogue 1" },
+  ]);
+
+  const full = store.getEntries({ scope: "full", playbackPosSec: 0 });
+  assert.deepEqual(
+    full.map((e) => e.text),
+    ["Long ASS sign", "Dialogue 1", "Dialogue 2"],
+  );
+  assert.equal(findActiveEntryIndex(full, 1), 0);
+  assert.equal(findActiveEntryIndex(full, 5.5), 1);
+  assert.equal(findActiveEntryIndex(full, 10.5), 2);
+  store.destroy();
+});
+
+test("computeRowScrollAdjustment frames rows inside visible list bounds without bottom clipping", () => {
+  // Bottom clipped: rowBottom=312 > safeBottom=290 (300 - 10) -> +22px scrollDown.
+  assert.equal(
+    computeRowScrollAdjustment({
+      listTop: 100,
+      listBottom: 300,
+      rowTop: 270,
+      rowBottom: 312,
+      marginTop: 10,
+      marginBottom: 10,
+    }),
+    22,
+  );
+  // Bottom flush at edge (within margin): rowBottom=298 > 290 -> +8px clearance.
+  assert.equal(
+    computeRowScrollAdjustment({
+      listTop: 100,
+      listBottom: 300,
+      rowTop: 260,
+      rowBottom: 298,
+      marginTop: 10,
+      marginBottom: 10,
+    }),
+    8,
+  );
+  // Top clipped: rowTop=95 < safeTop=110 -> -15px scrollUp.
+  assert.equal(
+    computeRowScrollAdjustment({
+      listTop: 100,
+      listBottom: 300,
+      rowTop: 95,
+      rowBottom: 135,
+      marginTop: 10,
+      marginBottom: 10,
+    }),
+    -15,
+  );
+  // Already comfortably framed -> 0px.
+  assert.equal(
+    computeRowScrollAdjustment({
+      listTop: 100,
+      listBottom: 300,
+      rowTop: 140,
+      rowBottom: 180,
+      marginTop: 10,
+      marginBottom: 10,
+    }),
+    0,
+  );
+  // Taller than viewport -> aligns top to safeTop.
+  assert.equal(
+    computeRowScrollAdjustment({
+      listTop: 100,
+      listBottom: 200,
+      rowTop: 80,
+      rowBottom: 240,
+      marginTop: 10,
+      marginBottom: 10,
+    }),
+    -30,
+  );
 });

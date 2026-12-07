@@ -28,9 +28,14 @@ import type { WordAudioSource } from "@/lib/mining/word-audio-core";
 import type { AiSubtitlesSettings } from "@/lib/ai-subtitles/settings";
 import type {
   SubHistoryCorner,
+  SubHistoryHeaderMode,
+  SubHistoryHighlightShape,
+  SubHistoryHighlightStyle,
   SubHistoryLayout,
   SubHistoryLineClickAction,
   SubHistoryScope,
+  SubHistoryTriggerMode,
+  SubLookupControllerPointerMode,
   SubLookupEdgePrevLanding,
 } from "@/lib/player/subtitle-history-config";
 
@@ -963,9 +968,15 @@ export type Settings = {
   subLookupEdgeWrap: boolean;
   // Where Word lookup lands when stepping backward across the start of a subtitle line.
   subLookupEdgePrevLanding: SubLookupEdgePrevLanding;
+  // How the virtual controller pointer triggers lookups over subtitles/history.
+  subLookupControllerPointerMode: SubLookupControllerPointerMode;
   // Subtitle history overlay preferences (consumed in the overlay stage).
   subHistoryLayout: SubHistoryLayout;
   subHistoryCorner: SubHistoryCorner;
+  subHistoryCustomX: number;
+  subHistoryCustomY: number;
+  subHistoryCustomW: number;
+  subHistoryCustomH: number;
   subHistoryMatchTheme: boolean;
   subHistoryBgColor: string;
   subHistoryTextColor: string;
@@ -981,6 +992,17 @@ export type Settings = {
   subHistoryAutoScroll: boolean;
   subHistoryScope: SubHistoryScope;
   subHistoryLineClickAction: SubHistoryLineClickAction;
+  subHistoryCurrentStyle: SubHistoryHighlightStyle;
+  subHistoryCurrentShape: SubHistoryHighlightShape;
+  subHistoryCurrentColor: string;
+  subHistoryFocusStyle: SubHistoryHighlightStyle;
+  subHistoryFocusShape: SubHistoryHighlightShape;
+  subHistoryFocusColor: string;
+  subHistoryHeaderMode: SubHistoryHeaderMode;
+  subHistorySpokenKeepSeen: boolean;
+  subHistoryAutoReturnSec: number;
+  subHistoryTriggerMode: SubHistoryTriggerMode;
+  subHistoryHideMainSub: boolean;
   // Keep the popup open when the pointer leaves it; it then closes on a click
   // outside it or Escape.
   subLookupStayOpen: boolean;

@@ -2,6 +2,33 @@ import { useSyncExternalStore } from "react";
 import type { Settings } from "@/lib/settings";
 import { lookupLanguageForTrack } from "./word-audio-core";
 
+export const LOOKUP_LANGUAGE_OPTIONS: ReadonlyArray<readonly [string, string]> = [
+  ["japanese", "Japanese"],
+  ["chinese", "Chinese"],
+  ["korean", "Korean"],
+  ["english", "English"],
+  ["spanish", "Spanish"],
+  ["portuguese", "Portuguese"],
+  ["french", "French"],
+  ["german", "German"],
+  ["italian", "Italian"],
+  ["dutch", "Dutch"],
+  ["swedish", "Swedish"],
+  ["norwegian", "Norwegian"],
+  ["danish", "Danish"],
+  ["finnish", "Finnish"],
+  ["polish", "Polish"],
+  ["czech", "Czech"],
+  ["romanian", "Romanian"],
+  ["hungarian", "Hungarian"],
+  ["greek", "Greek"],
+  ["turkish", "Turkish"],
+  ["latin", "Latin"],
+  ["russian", "Russian"],
+  ["ukrainian", "Ukrainian"],
+  ["arabic", "Arabic"],
+];
+
 // The language of the subtitle track on screen, set by the player, so lookups
 // and word audio follow what is being watched (Settings → Subtitle language →
 // "Detect from the subtitle track").
@@ -37,4 +64,12 @@ export function useLookupLanguage(settings: Settings): string {
     () => null,
   );
   return effectiveLookupLanguage(settings);
+}
+
+export function useDetectedTrackLanguage(): string | null {
+  return useSyncExternalStore(
+    subscribe,
+    () => trackLanguage,
+    () => null,
+  );
 }

@@ -1,4 +1,4 @@
-import { memo } from "react";
+import { memo, type RefObject } from "react";
 import { AiSubtitlesLongVideoPrompt } from "@/components/player/ai-subtitles-long-video-prompt";
 import { AiSubtitlesPill } from "@/components/player/ai-subtitles-pill";
 import { Anime4kIndicator } from "@/components/player/anime4k-indicator";
@@ -6,12 +6,14 @@ import { SvpIndicator } from "@/components/player/svp-indicator";
 import { StatsOverlay } from "@/components/player/stats-overlay";
 import { ShortcutsOverlay } from "@/components/player/shortcuts-overlay";
 import { SubtitleOffsetIndicator } from "@/components/player/subtitle-offset-indicator";
+import { SubtitleHistoryCustomizeBar } from "@/components/player/subtitle-history-customize-bar";
+import { SubtitleHistoryOverlay } from "@/components/player/subtitle-history-overlay";
 import { SubStyleBar } from "@/components/player/sub-style-bar";
 import { PictureBar } from "@/components/player/picture-bar";
 import { SubSyncBar } from "@/components/player/sub-sync-bar";
 import { SubtitleOverlay, type SubtitleLiveCue } from "@/components/player/subtitle-overlay";
 import { useLookupNavSession } from "@/lib/player/lookup-nav";
-import { useSubsHidden } from "@/lib/player/subs-hidden";
+import { useEffectiveSubsHidden } from "@/lib/player/subs-hidden";
 import type { LookupControls } from "@/components/player/lookup/use-subtitle-lookup";
 import {
   VolumeIndicator,
@@ -20,7 +22,7 @@ import {
 } from "@/components/player/volume-indicator";
 import { ActionIndicator, type ActionIndicatorState } from "@/components/player/action-indicator";
 import { SpeedIndicator, type SpeedIndicatorState } from "@/components/player/speed-indicator";
-import type { PlayerSnapshot } from "@/lib/player/bridge";
+import type { PlayerBridge, PlayerSnapshot } from "@/lib/player/bridge";
 import type { ParentalCategory } from "@/lib/providers/harbor-imdb";
 import {
   ContentAdvisoryToast,
@@ -32,6 +34,7 @@ import { ContentAdvisoryPrompt } from "@/components/player/content-advisory-prom
 
 export const StageOverlays = memo(function StageOverlays({
   snap,
+  bridgeRef,
   engine,
   pipMode,
   tenFoot = false,
@@ -50,13 +53,18 @@ export const StageOverlays = memo(function StageOverlays({
   subDropToast,
   contentAdvisory,
   contentAdvisoryPosition,
+  topLeftOccupied = false,
   topRightOccupied = false,
+  bottomLeftOccupied = false,
+  bottomRightOccupied = false,
+  seekTo,
   onSubDelay,
   onEnterSync,
   chromeVisible,
   lookupControls,
 }: {
   snap: PlayerSnapshot;
+  bridgeRef: RefObject<PlayerBridge | null>;
   engine: "html5" | "mpv";
   pipMode: boolean;
   tenFoot?: boolean;
@@ -80,7 +88,11 @@ export const StageOverlays = memo(function StageOverlays({
     mpaRating?: string | null;
   };
   contentAdvisoryPosition: ContentAdvisoryPosition;
+  topLeftOccupied?: boolean;
   topRightOccupied?: boolean;
+  bottomLeftOccupied?: boolean;
+  bottomRightOccupied?: boolean;
+  seekTo: (sec: number) => void;
   onSubDelay: (sec: number) => void;
   onEnterSync?: () => void;
   chromeVisible: boolean;
@@ -88,7 +100,7 @@ export const StageOverlays = memo(function StageOverlays({
 }) {
   const t = useT();
   const captionsPopout = useCaptionsPopoutOpen();
-  const subsHidden = useSubsHidden();
+  const subsHidden = useEffectiveSubsHidden();
   const lookupSession = useLookupNavSession();
   const pendingLookupJump = lookupSession.active ? lookupSession.pendingJump : null;
   const showVolumeIndicator = volumeIndicator.visible;
@@ -223,6 +235,24 @@ export const StageOverlays = memo(function StageOverlays({
           position={contentAdvisoryPosition}
         />
       )}
+      {!pipMode && !captionsPopout && (
+        <SubtitleHistoryOverlay
+          bridgeRef={bridgeRef}
+          snap={snap}
+          lookupControls={lookupControls}
+          seekTo={seekTo}
+          chromeVisible={chromeVisible}
+          tenFoot={tenFoot}
+          subAssNative={subAssNative}
+          topLeftOccupied={topLeftOccupied}
+          topRightOccupied={topRightOccupied}
+          bottomLeftOccupied={bottomLeftOccupied}
+          bottomRightOccupied={bottomRightOccupied}
+          mainSubtitleHidden={subsHidden}
+          enabled={!pipMode && !captionsPopout}
+        />
+      )}
+      {!pipMode && !captionsPopout && <SubtitleHistoryCustomizeBar />}
       {!pipMode && <SubStyleBar />}
       {!pipMode && <PictureBar />}
       {!pipMode && (

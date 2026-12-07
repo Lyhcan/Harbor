@@ -122,6 +122,7 @@ export function buildDefaultCtx(opts: MockOptions): ControlContext {
     setAudioMenuOpen: NOOP_BOOL,
     setSubtitleMenuOpen: NOOP_BOOL,
     setAiMenuOpen: NOOP_BOOL,
+    setLearningMenuOpen: NOOP_BOOL,
     setSpeedMenuOpen: NOOP_BOOL,
     setAspectMenuOpen: NOOP_BOOL,
     setChapterMenuOpen: NOOP_BOOL,

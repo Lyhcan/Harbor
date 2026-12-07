@@ -42,6 +42,14 @@ import {
   isLookupPopupOpen,
   sendLookupCommand,
 } from "@/lib/player/lookup-nav";
+import {
+  getSubtitleHistoryUiState,
+  isLanguageLearningMenuOpen,
+  releasePeekSubtitleHistory,
+  sendSubtitleHistoryCommand,
+} from "@/lib/player/subtitle-history-ui";
+import { sanitizeSubHistoryTriggerMode } from "@/lib/player/subtitle-history-config";
+import { createHistoryPeekController } from "@/lib/player/subtitle-history-trigger";
 import { PLAYER_HOTKEY_EVENT, type PlayerHotkeyDetail } from "@/lib/gamepad/dispatch";
 import { slowSpeedToggleRate, stepPlaybackRate } from "@/lib/seek-step";
 
@@ -103,6 +111,8 @@ export function useKeyboardShortcuts(params: {
   onAiSubtitlesRegenerate?: () => void;
   onImmersion?: (action: ImmersionAction) => void;
   onLookupMode?: () => void;
+  onToggleSubtitleHistory?: (source: "keyboard" | "gamepad", opts?: { peek?: boolean }) => void;
+  onToggleLanguageLearningMenu?: () => void;
   onFocusControls?: () => void;
   onPopupSize?: (dir: 1 | -1) => void;
   onOsd?: (feedback: ActionFeedback) => void;
@@ -160,6 +170,8 @@ export function useKeyboardShortcuts(params: {
     onAiSubtitlesRegenerate,
     onImmersion,
     onLookupMode,
+    onToggleSubtitleHistory,
+    onToggleLanguageLearningMenu,
     onFocusControls,
     onPopupSize,
     onOsd,
@@ -223,6 +235,7 @@ export function useKeyboardShortcuts(params: {
     engaged: boolean;
     baseRate: number;
   }>({ key: null, timer: null, engaged: false, baseRate: 1 });
+  const historyPeekRef = useRef(createHistoryPeekController());
   const [holdSpeedActive, setHoldSpeedActive] = useState(false);
   const mediaRef = useRef({
     status: snap.status,
@@ -293,12 +306,41 @@ export function useKeyboardShortcuts(params: {
 
       const topScope = getTopPlayerScope();
       if (
+        topScope === "player-menu" &&
+        match("playerLanguageLearningMenu") &&
+        isLanguageLearningMenuOpen() &&
+        onToggleLanguageLearningMenu
+      ) {
+        e.preventDefault();
+        if (!e.repeat) onToggleLanguageLearningMenu();
+        return;
+      }
+      if (
         !e.key.startsWith("Media") &&
         (topScope === "controller-keyboard" ||
           topScope === "sub-popover" ||
           topScope === "modal-dialog" ||
           topScope === "player-menu")
       ) {
+        return;
+      }
+
+      if (match("playerSubtitleHistory") && onToggleSubtitleHistory) {
+        e.preventDefault();
+        const isHoldMode =
+          !forced && sanitizeSubHistoryTriggerMode(settings.subHistoryTriggerMode) === "hold";
+        if (isHoldMode && !getSubtitleHistoryUiState().open) {
+          if (!e.repeat) {
+            historyPeekRef.current.startKeyboardPeek([e.code, e.key], () => {
+              onToggleSubtitleHistory("keyboard", { peek: true });
+            });
+          }
+          return;
+        }
+        const ui = getSubtitleHistoryUiState();
+        if (isHoldMode && ui.peeking && !ui.latched) return;
+        historyPeekRef.current.clearWithoutRelease();
+        if (!e.repeat) onToggleSubtitleHistory(forced ? "gamepad" : "keyboard");
         return;
       }
 
@@ -310,6 +352,76 @@ export function useKeyboardShortcuts(params: {
           e.preventDefault();
           e.stopImmediatePropagation();
           sendLookupCommand(hit[1]);
+          return;
+        }
+      }
+      if (topScope === "subtitle-history" && !isLookupNavActive()) {
+        if (e.key === "ArrowUp") {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          sendSubtitleHistoryCommand("prevLine");
+          return;
+        }
+        if (e.key === "ArrowDown") {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          sendSubtitleHistoryCommand("nextLine");
+          return;
+        }
+        if (e.key === "PageUp") {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          sendSubtitleHistoryCommand("pageUp");
+          return;
+        }
+        if (e.key === "PageDown") {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          sendSubtitleHistoryCommand("pageDown");
+          return;
+        }
+        if (e.key === "ArrowRight") {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          if (!e.repeat) sendSubtitleHistoryCommand("toggleLookup");
+          return;
+        }
+        if (e.key === "ArrowLeft") {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          if (!e.repeat) sendSubtitleHistoryCommand("jumpCurrent");
+          return;
+        }
+        if (!e.ctrlKey && !e.altKey && !e.metaKey) {
+          if (e.code === "KeyJ" || e.key === "j" || e.key === "J") {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            if (!e.repeat) sendSubtitleHistoryCommand("jumpCurrent");
+            return;
+          }
+          if (e.code === "KeyC" || e.key === "c" || e.key === "C") {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            if (!e.repeat) sendSubtitleHistoryCommand("copyFocused");
+            return;
+          }
+          if (e.code === "KeyS" || e.key === "s" || e.key === "S") {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            if (!e.repeat) sendSubtitleHistoryCommand("toggleScope");
+            return;
+          }
+        }
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          if (!e.repeat) sendSubtitleHistoryCommand("activate");
+          return;
+        }
+        if (e.key === "Escape") {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          if (!e.repeat) sendSubtitleHistoryCommand("back");
           return;
         }
       }
@@ -333,8 +445,15 @@ export function useKeyboardShortcuts(params: {
       }
       if (
         !e.key.startsWith("Media") &&
-        (topScope === "lookup-popup" || topScope === "lookup-subtitle")
+        (topScope === "lookup-popup" ||
+          topScope === "lookup-subtitle" ||
+          topScope === "subtitle-history")
       ) {
+        return;
+      }
+      if (match("playerLanguageLearningMenu") && onToggleLanguageLearningMenu) {
+        e.preventDefault();
+        if (!e.repeat) onToggleLanguageLearningMenu();
         return;
       }
       if (match("playerFocusControls") && onFocusControls) {
@@ -871,6 +990,7 @@ export function useKeyboardShortcuts(params: {
       return "held" as const;
     };
     const onKeyUp = (e: KeyboardEvent) => {
+      historyPeekRef.current.releaseKeyboard([e.code, e.key], releasePeekSubtitleHistory);
       const h = holdRef.current;
       if (isPlayerInteractionLocked()) {
         if (e.cancelable) e.preventDefault();
@@ -881,6 +1001,7 @@ export function useKeyboardShortcuts(params: {
       if (releaseHold() === "tap") togglePlayRef.current();
     };
     const onBlur = () => {
+      historyPeekRef.current.cancelAll(releasePeekSubtitleHistory);
       if (holdRef.current.key != null) releaseHold();
     };
     const onForced = (ev: Event) => {
@@ -948,6 +1069,8 @@ export function useKeyboardShortcuts(params: {
     onAiSubtitlesRegenerate,
     onImmersion,
     onLookupMode,
+    onToggleSubtitleHistory,
+    onToggleLanguageLearningMenu,
     onFocusControls,
     onPopupSize,
     settings.halfSpeedRate,
@@ -965,6 +1088,7 @@ export function useKeyboardShortcuts(params: {
     settings.playerHdrToSdr,
     settings.playerRtxHdr,
     settings.playerRtxVsr,
+    settings.subHistoryTriggerMode,
     svpActive,
     update,
   ]);

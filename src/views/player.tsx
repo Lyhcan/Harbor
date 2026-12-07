@@ -112,7 +112,26 @@ import {
 } from "@/lib/ai-subtitles/progressive";
 import { usePlayerHotkeys } from "./player/hooks/use-player-hotkeys";
 import { useImmersion } from "./player/hooks/use-immersion";
-import { sendLookupCommand } from "@/lib/player/lookup-nav";
+import {
+  exitLookupNavSession,
+  getLookupNavOwner,
+  isLookupNavActive,
+  markLookupPlayTransition,
+  sendLookupCommand,
+  setLookupNavOwner,
+} from "@/lib/player/lookup-nav";
+import {
+  closeSubtitleHistory,
+  focusSubtitleHistory,
+  getSubtitleHistoryUiState,
+  isLanguageLearningMenuOpen,
+  latchSubtitleHistory,
+  openSubtitleHistory,
+  publishLanguageLearningActions,
+  resetSubtitleHistoryUi,
+  sendSubtitleHistoryCommand,
+  triggerLanguageLearningMenuToggle,
+} from "@/lib/player/subtitle-history-ui";
 import { stepPopupSize } from "@/lib/player/lookup-popup-size";
 import type { PlayerExtras } from "@/components/player/transport/player-extras";
 import { usePlayerOsd } from "./player/hooks/use-player-osd";
@@ -575,6 +594,11 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
         new CustomEvent("harbor:settings-subtitles-tab", { detail: { tab: "generation" } }),
       );
       openSettings("subtitles");
+    });
+  }, [openSettings]);
+  const openDictionarySettings = useCallback(() => {
+    void closePlayerAsyncRef.current().finally(() => {
+      openSettings("dictionary");
     });
   }, [openSettings]);
   const {
@@ -1410,6 +1434,111 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
     notify: showSyncToast,
   });
 
+  const handleLookupMode = useCallback(() => {
+    const historyUi = getSubtitleHistoryUiState();
+    if (historyUi.open && (historyUi.focused || settings.subHistoryHideMainSub)) {
+      latchSubtitleHistory();
+      if (!historyUi.focused) {
+        if (settings.subLookupEnabled) {
+          focusSubtitleHistory({
+            mode: "lookup",
+            returnToPassiveOnBack: true,
+            lookupFromList: false,
+          });
+          return;
+        }
+      } else if (sendSubtitleHistoryCommand("toggleLookup")) {
+        return;
+      }
+    }
+    if (sendLookupCommand("toggle")) return;
+    if (historyUi.open && sendSubtitleHistoryCommand("toggleLookup")) return;
+    showSyncToast(
+      "error",
+      settings.subLookupEnabled
+        ? t("No subtitle on screen to pick a word from.")
+        : t("Turn on Look up words in subtitles under Dictionary & Anki to pick words."),
+    );
+  }, [settings.subLookupEnabled, settings.subHistoryHideMainSub, showSyncToast, t]);
+
+  const handleToggleSubtitleHistory = useCallback(
+    (source: "keyboard" | "gamepad", opts?: { peek?: boolean }) => {
+      if (isLookupNavActive() && getLookupNavOwner() === "subtitle") {
+        setLookupNavOwner("history");
+        openSubtitleHistory({
+          focus: true,
+          mode: "lookup",
+          returnToPassiveOnBack: false,
+          lookupFromList: false,
+        });
+        return;
+      }
+
+      const closeAndExitHistoryLookup = () => {
+        if (isLookupNavActive() && getLookupNavOwner() === "history") {
+          const { pausedByNav } = exitLookupNavSession();
+          if (pausedByNav && snapRef.current.status !== "playing") {
+            markLookupPlayTransition();
+            playPauseToggle();
+          }
+        }
+        closeSubtitleHistory();
+      };
+
+      const ui = getSubtitleHistoryUiState();
+      if (opts?.peek && !ui.open) {
+        openSubtitleHistory({
+          focus: source === "gamepad",
+          mode: "list",
+          returnToPassiveOnBack: false,
+          peeking: true,
+          latched: false,
+        });
+        return;
+      }
+
+      if (source === "gamepad") {
+        if (!ui.open) {
+          openSubtitleHistory({ focus: true, mode: "list", returnToPassiveOnBack: false });
+        } else if (!ui.focused) {
+          focusSubtitleHistory({ mode: "list", returnToPassiveOnBack: true });
+        } else {
+          closeAndExitHistoryLookup();
+        }
+        return;
+      }
+
+      if (!ui.open) {
+        openSubtitleHistory({ focus: false });
+      } else {
+        closeAndExitHistoryLookup();
+      }
+    },
+    [playPauseToggle],
+  );
+
+  const handleToggleLanguageLearningMenu = useCallback(() => {
+    if (!tenFoot && !isLanguageLearningMenuOpen()) {
+      wakeChrome();
+    }
+    triggerLanguageLearningMenuToggle();
+  }, [tenFoot, wakeChrome]);
+
+  useEffect(() => {
+    publishLanguageLearningActions({
+      openDictionarySettings,
+      toggleWordLookup: handleLookupMode,
+      hasSubtitleTrack: snap.subtitleTracks.some((track) => track.selected),
+    });
+  }, [openDictionarySettings, handleLookupMode, snap.subtitleTracks]);
+
+  useEffect(
+    () => () => {
+      resetSubtitleHistoryUi();
+    },
+    [],
+  );
+
   // Set below once the HDR stage is known; the panel only mounts on the plain full player.
   const shortcutsAvailableRef = useRef(false);
   const canShowShortcuts = useCallback(() => shortcutsAvailableRef.current, []);
@@ -1546,15 +1675,9 @@ function NativePlayerView({ src }: { src: PlayerSrc }) {
         actions.regenerate();
       },
       onImmersion: immersion.trigger,
-      onLookupMode: () => {
-        if (sendLookupCommand("toggle")) return;
-        showSyncToast(
-          "error",
-          settings.subLookupEnabled
-            ? t("No subtitle on screen to pick a word from.")
-            : t("Turn on Look up words in subtitles under Dictionary & Anki to pick words."),
-        );
-      },
+      onLookupMode: handleLookupMode,
+      onToggleSubtitleHistory: handleToggleSubtitleHistory,
+      onToggleLanguageLearningMenu: handleToggleLanguageLearningMenu,
       onFocusControls: toggleChromeFocus,
       onPopupSize: (dir) => {
         const size = stepPopupSize(settings.subLookupPopupSize, dir);

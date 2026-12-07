@@ -32,9 +32,89 @@ import {
   type ControllerLookupPopupQuickAction,
 } from "@/lib/gamepad/lookup-popup-config";
 import {
+  DEFAULT_SUB_HISTORY_ACCENT_COLOR,
+  DEFAULT_SUB_HISTORY_AUTO_RETURN_SEC,
+  DEFAULT_SUB_HISTORY_AUTO_SCROLL,
+  DEFAULT_SUB_HISTORY_BG_COLOR,
+  DEFAULT_SUB_HISTORY_BLUR,
+  DEFAULT_SUB_HISTORY_CORNER,
+  DEFAULT_SUB_HISTORY_CURRENT_COLOR,
+  DEFAULT_SUB_HISTORY_CURRENT_SHAPE,
+  DEFAULT_SUB_HISTORY_CURRENT_STYLE,
+  DEFAULT_SUB_HISTORY_CUSTOM_H,
+  DEFAULT_SUB_HISTORY_CUSTOM_W,
+  DEFAULT_SUB_HISTORY_CUSTOM_X,
+  DEFAULT_SUB_HISTORY_CUSTOM_Y,
+  DEFAULT_SUB_HISTORY_FOCUS_COLOR,
+  DEFAULT_SUB_HISTORY_FOCUS_SHAPE,
+  DEFAULT_SUB_HISTORY_FOCUS_STYLE,
+  DEFAULT_SUB_HISTORY_FONT_SIZE,
+  DEFAULT_SUB_HISTORY_HEADER_MODE,
+  DEFAULT_SUB_HISTORY_HIDE_MAIN_SUB,
+  DEFAULT_SUB_HISTORY_LAYOUT,
+  DEFAULT_SUB_HISTORY_LINE_CLICK_ACTION,
+  DEFAULT_SUB_HISTORY_MATCH_THEME,
+  DEFAULT_SUB_HISTORY_MAX_HEIGHT,
+  DEFAULT_SUB_HISTORY_MAX_LINES,
+  DEFAULT_SUB_HISTORY_OPACITY,
+  DEFAULT_SUB_HISTORY_SCOPE,
+  DEFAULT_SUB_HISTORY_SHOW_SECONDARY,
+  DEFAULT_SUB_HISTORY_SHOW_TIMESTAMPS,
+  DEFAULT_SUB_HISTORY_SPOKEN_KEEP_SEEN,
+  DEFAULT_SUB_HISTORY_TEXT_COLOR,
+  DEFAULT_SUB_HISTORY_TRIGGER_MODE,
+  DEFAULT_SUB_HISTORY_WIDTH,
+  SUB_HISTORY_AUTO_RETURN_PRESETS,
+  SUB_HISTORY_BLUR_MAX,
+  SUB_HISTORY_BLUR_MIN,
+  SUB_HISTORY_CUSTOM_SIZE_MAX,
+  SUB_HISTORY_CUSTOM_SIZE_MIN,
+  SUB_HISTORY_FONT_SIZE_MAX,
+  SUB_HISTORY_FONT_SIZE_MIN,
+  SUB_HISTORY_MAX_HEIGHT_MAX,
+  SUB_HISTORY_MAX_HEIGHT_MIN,
+  SUB_HISTORY_MAX_LINES_MAX,
+  SUB_HISTORY_MAX_LINES_MIN,
+  SUB_HISTORY_OPACITY_MAX,
+  SUB_HISTORY_OPACITY_MIN,
+  SUB_HISTORY_WIDTH_MAX,
+  SUB_HISTORY_WIDTH_MIN,
+  sanitizeSubHistoryAutoReturnSec,
+  sanitizeSubHistoryBlur,
+  sanitizeSubHistoryColor,
+  sanitizeSubHistoryCorner,
+  sanitizeSubHistoryCustomCoord,
+  sanitizeSubHistoryCustomSize,
+  sanitizeSubHistoryFontSize,
+  sanitizeSubHistoryHeaderMode,
+  sanitizeSubHistoryHideMainSub,
+  sanitizeSubHistoryHighlightShape,
+  sanitizeSubHistoryHighlightStyle,
+  sanitizeSubHistoryLayout,
+  sanitizeSubHistoryLineClickAction,
+  sanitizeSubHistoryMaxHeight,
+  sanitizeSubHistoryMaxLines,
+  sanitizeSubHistoryOpacity,
+  sanitizeSubHistoryOptionalColor,
+  sanitizeSubHistoryScope,
+  sanitizeSubHistorySpokenKeepSeen,
+  sanitizeSubHistoryTriggerMode,
+  sanitizeSubHistoryWidth,
+  sanitizeSubLookupControllerPointerMode,
   sanitizeSubLookupEdgePrevLanding,
+  type SubHistoryCorner,
+  type SubHistoryHeaderMode,
+  type SubHistoryHighlightShape,
+  type SubHistoryHighlightStyle,
+  type SubHistoryLayout,
+  type SubHistoryLineClickAction,
+  type SubHistoryScope,
+  type SubHistoryTriggerMode,
+  type SubLookupControllerPointerMode,
   type SubLookupEdgePrevLanding,
 } from "@/lib/player/subtitle-history-config";
+import { LOOKUP_LANGUAGE_OPTIONS } from "@/lib/mining/lookup-language";
+import { ColorPopoverTrigger } from "../color-picker";
 import {
   moveWordAudioSource,
   sanitizeWordAudioSources,
@@ -44,33 +124,6 @@ import {
 } from "@/lib/mining/word-audio-core";
 import { Section, ToggleRow } from "../shared";
 import { DictionaryDownloads } from "./dictionary-downloads";
-
-const LANGUAGES = [
-  ["japanese", "Japanese"],
-  ["chinese", "Chinese"],
-  ["korean", "Korean"],
-  ["english", "English"],
-  ["spanish", "Spanish"],
-  ["portuguese", "Portuguese"],
-  ["french", "French"],
-  ["german", "German"],
-  ["italian", "Italian"],
-  ["dutch", "Dutch"],
-  ["swedish", "Swedish"],
-  ["norwegian", "Norwegian"],
-  ["danish", "Danish"],
-  ["finnish", "Finnish"],
-  ["polish", "Polish"],
-  ["czech", "Czech"],
-  ["romanian", "Romanian"],
-  ["hungarian", "Hungarian"],
-  ["greek", "Greek"],
-  ["turkish", "Turkish"],
-  ["latin", "Latin"],
-  ["russian", "Russian"],
-  ["ukrainian", "Ukrainian"],
-  ["arabic", "Arabic"],
-] as const;
 
 const selectCls =
   "h-9 min-w-0 max-w-[240px] shrink-0 rounded-lg border border-edge bg-raised px-2.5 text-[12.5px] text-ink outline-none transition-colors focus:border-ink";
@@ -97,6 +150,7 @@ export function MiningSection() {
   return (
     <>
       <DictionarySection />
+      <SubtitleHistorySection />
       <AiExplanationSection />
       <WordAudioSection />
       <AnkiSection />
@@ -279,6 +333,26 @@ function DictionarySection() {
           <option value="alt">{t("Hold Alt")}</option>
         </select>
       </Row>
+      <Row
+        label={t("Controller cursor lookup")}
+        sub={t(
+          "Choose how the controller's virtual pointer (right stick) triggers dictionary lookups over subtitles.",
+        )}
+      >
+        <select
+          value={sanitizeSubLookupControllerPointerMode(settings.subLookupControllerPointerMode)}
+          onChange={(e) =>
+            update({
+              subLookupControllerPointerMode: e.target.value as SubLookupControllerPointerMode,
+            })
+          }
+          className={selectCls}
+        >
+          <option value="click">{t("Click only (A)")}</option>
+          <option value="match-mouse">{t("Follow mouse setting")}</option>
+          <option value="hover">{t("Hover automatically")}</option>
+        </select>
+      </Row>
       {(settings.subLookupScanKey ?? "none") === "none" && (
         <TextRow
           label={t("Scan delay (in milliseconds)")}
@@ -321,7 +395,7 @@ function DictionarySection() {
           onChange={(e) => update({ subLookupLanguage: e.target.value })}
           className={selectCls}
         >
-          {LANGUAGES.map(([id, label]) => (
+          {LOOKUP_LANGUAGE_OPTIONS.map(([id, label]) => (
             <option key={id} value={id}>
               {t(label)}
             </option>
@@ -392,6 +466,507 @@ function DictionarySection() {
       {msg && (
         <p className="whitespace-pre-wrap text-[12.5px] leading-relaxed text-ink-muted">{msg}</p>
       )}
+    </Section>
+  );
+}
+
+function SubtitleHistorySection() {
+  const { settings, update } = useSettings();
+  const t = useT();
+
+  const layout = sanitizeSubHistoryLayout(settings.subHistoryLayout);
+  const corner = sanitizeSubHistoryCorner(settings.subHistoryCorner);
+  const customX = sanitizeSubHistoryCustomCoord(
+    settings.subHistoryCustomX,
+    DEFAULT_SUB_HISTORY_CUSTOM_X,
+  );
+  const customY = sanitizeSubHistoryCustomCoord(
+    settings.subHistoryCustomY,
+    DEFAULT_SUB_HISTORY_CUSTOM_Y,
+  );
+  const customW = sanitizeSubHistoryCustomSize(
+    settings.subHistoryCustomW,
+    DEFAULT_SUB_HISTORY_CUSTOM_W,
+  );
+  const customH = sanitizeSubHistoryCustomSize(
+    settings.subHistoryCustomH,
+    DEFAULT_SUB_HISTORY_CUSTOM_H,
+  );
+  const matchTheme = settings.subHistoryMatchTheme !== false;
+  const bgColor = sanitizeSubHistoryColor(settings.subHistoryBgColor, DEFAULT_SUB_HISTORY_BG_COLOR);
+  const textColor = sanitizeSubHistoryColor(
+    settings.subHistoryTextColor,
+    DEFAULT_SUB_HISTORY_TEXT_COLOR,
+  );
+  const accentColor = sanitizeSubHistoryColor(
+    settings.subHistoryAccentColor,
+    DEFAULT_SUB_HISTORY_ACCENT_COLOR,
+  );
+  const opacityPct = Math.round(sanitizeSubHistoryOpacity(settings.subHistoryOpacity) * 100);
+  const blur = sanitizeSubHistoryBlur(settings.subHistoryBlur);
+  const fontSize = sanitizeSubHistoryFontSize(settings.subHistoryFontSize);
+  const width = sanitizeSubHistoryWidth(settings.subHistoryWidth);
+  const maxHeight = sanitizeSubHistoryMaxHeight(settings.subHistoryMaxHeight);
+  const maxLines = sanitizeSubHistoryMaxLines(settings.subHistoryMaxLines);
+  const scope = sanitizeSubHistoryScope(settings.subHistoryScope);
+  const lineClick = sanitizeSubHistoryLineClickAction(settings.subHistoryLineClickAction);
+  const headerMode = sanitizeSubHistoryHeaderMode(settings.subHistoryHeaderMode);
+  const currentStyle = sanitizeSubHistoryHighlightStyle(
+    settings.subHistoryCurrentStyle,
+    DEFAULT_SUB_HISTORY_CURRENT_STYLE,
+  );
+  const currentShape = sanitizeSubHistoryHighlightShape(
+    settings.subHistoryCurrentShape,
+    DEFAULT_SUB_HISTORY_CURRENT_SHAPE,
+  );
+  const currentColor = sanitizeSubHistoryOptionalColor(settings.subHistoryCurrentColor);
+  const focusStyle = sanitizeSubHistoryHighlightStyle(
+    settings.subHistoryFocusStyle,
+    DEFAULT_SUB_HISTORY_FOCUS_STYLE,
+  );
+  const focusShape = sanitizeSubHistoryHighlightShape(
+    settings.subHistoryFocusShape,
+    DEFAULT_SUB_HISTORY_FOCUS_SHAPE,
+  );
+  const focusColor = sanitizeSubHistoryOptionalColor(settings.subHistoryFocusColor);
+  const keepSeen = sanitizeSubHistorySpokenKeepSeen(settings.subHistorySpokenKeepSeen);
+  const autoReturnSec = sanitizeSubHistoryAutoReturnSec(settings.subHistoryAutoReturnSec);
+  const triggerMode = sanitizeSubHistoryTriggerMode(settings.subHistoryTriggerMode);
+  const hideMainSub = sanitizeSubHistoryHideMainSub(settings.subHistoryHideMainSub);
+
+  const resetDefaults = () => {
+    update({
+      subHistoryLayout: DEFAULT_SUB_HISTORY_LAYOUT,
+      subHistoryCorner: DEFAULT_SUB_HISTORY_CORNER,
+      subHistoryCustomX: DEFAULT_SUB_HISTORY_CUSTOM_X,
+      subHistoryCustomY: DEFAULT_SUB_HISTORY_CUSTOM_Y,
+      subHistoryCustomW: DEFAULT_SUB_HISTORY_CUSTOM_W,
+      subHistoryCustomH: DEFAULT_SUB_HISTORY_CUSTOM_H,
+      subHistoryMatchTheme: DEFAULT_SUB_HISTORY_MATCH_THEME,
+      subHistoryBgColor: DEFAULT_SUB_HISTORY_BG_COLOR,
+      subHistoryTextColor: DEFAULT_SUB_HISTORY_TEXT_COLOR,
+      subHistoryAccentColor: DEFAULT_SUB_HISTORY_ACCENT_COLOR,
+      subHistoryOpacity: DEFAULT_SUB_HISTORY_OPACITY,
+      subHistoryBlur: DEFAULT_SUB_HISTORY_BLUR,
+      subHistoryFontSize: DEFAULT_SUB_HISTORY_FONT_SIZE,
+      subHistoryWidth: DEFAULT_SUB_HISTORY_WIDTH,
+      subHistoryMaxHeight: DEFAULT_SUB_HISTORY_MAX_HEIGHT,
+      subHistoryMaxLines: DEFAULT_SUB_HISTORY_MAX_LINES,
+      subHistoryShowTimestamps: DEFAULT_SUB_HISTORY_SHOW_TIMESTAMPS,
+      subHistoryShowSecondary: DEFAULT_SUB_HISTORY_SHOW_SECONDARY,
+      subHistoryAutoScroll: DEFAULT_SUB_HISTORY_AUTO_SCROLL,
+      subHistoryScope: DEFAULT_SUB_HISTORY_SCOPE,
+      subHistoryLineClickAction: DEFAULT_SUB_HISTORY_LINE_CLICK_ACTION,
+      subHistoryCurrentStyle: DEFAULT_SUB_HISTORY_CURRENT_STYLE,
+      subHistoryCurrentShape: DEFAULT_SUB_HISTORY_CURRENT_SHAPE,
+      subHistoryCurrentColor: DEFAULT_SUB_HISTORY_CURRENT_COLOR,
+      subHistoryFocusStyle: DEFAULT_SUB_HISTORY_FOCUS_STYLE,
+      subHistoryFocusShape: DEFAULT_SUB_HISTORY_FOCUS_SHAPE,
+      subHistoryFocusColor: DEFAULT_SUB_HISTORY_FOCUS_COLOR,
+      subHistoryHeaderMode: DEFAULT_SUB_HISTORY_HEADER_MODE,
+      subHistorySpokenKeepSeen: DEFAULT_SUB_HISTORY_SPOKEN_KEEP_SEEN,
+      subHistoryAutoReturnSec: DEFAULT_SUB_HISTORY_AUTO_RETURN_SEC,
+      subHistoryTriggerMode: DEFAULT_SUB_HISTORY_TRIGGER_MODE,
+      subHistoryHideMainSub: DEFAULT_SUB_HISTORY_HIDE_MAIN_SUB,
+    });
+  };
+
+  return (
+    <Section
+      title={t("Subtitle history")}
+      subtitle={t(
+        "Review spoken or full-track subtitle lines inside the player, jump to any line, look up words, and mine Anki cards with matching audio and screenshots.",
+      )}
+    >
+      <Row label={t("History layout")} sub={t("Where the subtitle history panel sits over the video.")}>
+        <select
+          value={layout}
+          onChange={(e) => update({ subHistoryLayout: e.target.value as SubHistoryLayout })}
+          className={selectCls}
+        >
+          <option value="right">{t("Right panel")}</option>
+          <option value="left">{t("Left panel")}</option>
+          <option value="above">{t("Above subtitles")}</option>
+          <option value="corner">{t("Corner")}</option>
+          <option value="custom">{t("Free (custom)")}</option>
+        </select>
+      </Row>
+
+      {layout === "corner" && (
+        <Row label={t("Corner position")} sub={t("Which corner the card anchors to.")}>
+          <select
+            value={corner}
+            onChange={(e) => update({ subHistoryCorner: e.target.value as SubHistoryCorner })}
+            className={selectCls}
+          >
+            <option value="top-right">{t("Top right")}</option>
+            <option value="top-left">{t("Top left")}</option>
+            <option value="bottom-right">{t("Bottom right")}</option>
+            <option value="bottom-left">{t("Bottom left")}</option>
+          </select>
+        </Row>
+      )}
+
+      {layout === "custom" && (
+        <>
+          <Row label={t("Free position X")}>
+            <RangeInput
+              value={Math.round(customX * 100)}
+              min={0}
+              max={100}
+              suffix="%"
+              onChange={(n) => update({ subHistoryCustomX: Math.round(n) / 100 })}
+            />
+          </Row>
+          <Row label={t("Free position Y")}>
+            <RangeInput
+              value={Math.round(customY * 100)}
+              min={0}
+              max={100}
+              suffix="%"
+              onChange={(n) => update({ subHistoryCustomY: Math.round(n) / 100 })}
+            />
+          </Row>
+          <Row label={t("Free width")}>
+            <RangeInput
+              value={Math.round(customW * 100)}
+              min={Math.round(SUB_HISTORY_CUSTOM_SIZE_MIN * 100)}
+              max={Math.round(SUB_HISTORY_CUSTOM_SIZE_MAX * 100)}
+              suffix="%"
+              onChange={(n) => update({ subHistoryCustomW: Math.round(n) / 100 })}
+            />
+          </Row>
+          <Row label={t("Free height")}>
+            <RangeInput
+              value={Math.round(customH * 100)}
+              min={Math.round(SUB_HISTORY_CUSTOM_SIZE_MIN * 100)}
+              max={Math.round(SUB_HISTORY_CUSTOM_SIZE_MAX * 100)}
+              suffix="%"
+              onChange={(n) => update({ subHistoryCustomH: Math.round(n) / 100 })}
+            />
+          </Row>
+        </>
+      )}
+
+      <Row
+        label={t("History header visibility")}
+        sub={t("Always show top controls, reveal only on hover, or keep the panel completely clean.")}
+      >
+        <select
+          value={headerMode}
+          onChange={(e) => update({ subHistoryHeaderMode: e.target.value as SubHistoryHeaderMode })}
+          className={selectCls}
+        >
+          <option value="always">{t("Always show")}</option>
+          <option value="hover">{t("Show on hover")}</option>
+          <option value="hidden">{t("Hidden (Clean)")}</option>
+        </select>
+      </Row>
+
+      <ToggleRow
+        label={t("Match Harbor theme")}
+        sub={t("Adapt panel colors automatically to your active Harbor theme.")}
+        value={matchTheme}
+        onChange={(v) => update({ subHistoryMatchTheme: v })}
+      />
+
+      {!matchTheme && (
+        <>
+          <Row label={t("Background color")}>
+            <ColorPopoverTrigger
+              value={bgColor}
+              onChange={(c) => update({ subHistoryBgColor: c })}
+              label={bgColor.toUpperCase()}
+              direction="down"
+              portal
+            />
+          </Row>
+          <Row label={t("History text color")}>
+            <ColorPopoverTrigger
+              value={textColor}
+              onChange={(c) => update({ subHistoryTextColor: c })}
+              label={textColor.toUpperCase()}
+              direction="down"
+              portal
+            />
+          </Row>
+          <Row label={t("Accent color")}>
+            <ColorPopoverTrigger
+              value={accentColor}
+              onChange={(c) => update({ subHistoryAccentColor: c })}
+              label={accentColor.toUpperCase()}
+              direction="down"
+              portal
+            />
+          </Row>
+        </>
+      )}
+
+      <Row label={t("History opacity")}>
+        <RangeInput
+          value={opacityPct}
+          min={Math.round(SUB_HISTORY_OPACITY_MIN * 100)}
+          max={Math.round(SUB_HISTORY_OPACITY_MAX * 100)}
+          suffix="%"
+          onChange={(n) => update({ subHistoryOpacity: Math.round(n) / 100 })}
+        />
+      </Row>
+      <Row label={t("Background blur")}>
+        <RangeInput
+          value={blur}
+          min={SUB_HISTORY_BLUR_MIN}
+          max={SUB_HISTORY_BLUR_MAX}
+          suffix="px"
+          onChange={(n) => update({ subHistoryBlur: n })}
+        />
+      </Row>
+      <Row label={t("History font size")}>
+        <RangeInput
+          value={fontSize}
+          min={SUB_HISTORY_FONT_SIZE_MIN}
+          max={SUB_HISTORY_FONT_SIZE_MAX}
+          suffix="px"
+          onChange={(n) => update({ subHistoryFontSize: n })}
+        />
+      </Row>
+      <Row label={t("Panel width")}>
+        <RangeInput
+          value={width}
+          min={SUB_HISTORY_WIDTH_MIN}
+          max={SUB_HISTORY_WIDTH_MAX}
+          suffix="px"
+          onChange={(n) => update({ subHistoryWidth: n })}
+        />
+      </Row>
+      <Row label={t("Max height")}>
+        <RangeInput
+          value={maxHeight}
+          min={SUB_HISTORY_MAX_HEIGHT_MIN}
+          max={SUB_HISTORY_MAX_HEIGHT_MAX}
+          suffix="%"
+          onChange={(n) => update({ subHistoryMaxHeight: n })}
+        />
+      </Row>
+      <Row label={t("Max lines")}>
+        <RangeInput
+          value={maxLines}
+          min={SUB_HISTORY_MAX_LINES_MIN}
+          max={SUB_HISTORY_MAX_LINES_MAX}
+          suffix=""
+          onChange={(n) => update({ subHistoryMaxLines: n })}
+        />
+      </Row>
+
+      <Row label={t("Current line highlight style")}>
+        <select
+          value={currentStyle}
+          onChange={(e) =>
+            update({ subHistoryCurrentStyle: e.target.value as SubHistoryHighlightStyle })
+          }
+          className={selectCls}
+        >
+          <option value="left-bar">{t("Left bar")}</option>
+          <option value="text-marker">{t("Text highlight")}</option>
+          <option value="text-accent">{t("Text color")}</option>
+          <option value="underline">{t("Text underline")}</option>
+          <option value="outline">{t("Row outline")}</option>
+          <option value="soft-fill">{t("Row fill")}</option>
+          <option value="bar-and-fill">{t("Bar + fill")}</option>
+          <option value="outline-fill">{t("Outline + fill")}</option>
+          <option value="off">{t("Off")}</option>
+        </select>
+      </Row>
+      <Row label={t("Current line highlight shape")}>
+        <select
+          value={currentShape}
+          onChange={(e) =>
+            update({ subHistoryCurrentShape: e.target.value as SubHistoryHighlightShape })
+          }
+          className={selectCls}
+        >
+          <option value="sharp">{t("Sharp")}</option>
+          <option value="subtle">{t("Subtle")}</option>
+          <option value="rounded">{t("Rounded")}</option>
+          <option value="pill">{t("Pill")}</option>
+        </select>
+      </Row>
+      <Row label={t("Current line highlight color")}>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => update({ subHistoryCurrentColor: currentColor ? "" : accentColor })}
+            className={ghostBtn}
+          >
+            {currentColor ? t("Use accent") : t("Following accent")}
+          </button>
+          <ColorPopoverTrigger
+            value={currentColor || accentColor}
+            onChange={(c) => update({ subHistoryCurrentColor: c })}
+            label={currentColor ? currentColor.toUpperCase() : t("Custom")}
+            highlighted={!!currentColor}
+            direction="down"
+            portal
+          />
+        </div>
+      </Row>
+      <Row label={t("Selection highlight style")}>
+        <select
+          value={focusStyle}
+          onChange={(e) =>
+            update({ subHistoryFocusStyle: e.target.value as SubHistoryHighlightStyle })
+          }
+          className={selectCls}
+        >
+          <option value="left-bar">{t("Left bar")}</option>
+          <option value="text-marker">{t("Text highlight")}</option>
+          <option value="text-accent">{t("Text color")}</option>
+          <option value="underline">{t("Text underline")}</option>
+          <option value="outline">{t("Row outline")}</option>
+          <option value="soft-fill">{t("Row fill")}</option>
+          <option value="bar-and-fill">{t("Bar + fill")}</option>
+          <option value="outline-fill">{t("Outline + fill")}</option>
+          <option value="off">{t("Off")}</option>
+        </select>
+      </Row>
+      <Row label={t("Selection highlight shape")}>
+        <select
+          value={focusShape}
+          onChange={(e) =>
+            update({ subHistoryFocusShape: e.target.value as SubHistoryHighlightShape })
+          }
+          className={selectCls}
+        >
+          <option value="sharp">{t("Sharp")}</option>
+          <option value="subtle">{t("Subtle")}</option>
+          <option value="rounded">{t("Rounded")}</option>
+          <option value="pill">{t("Pill")}</option>
+        </select>
+      </Row>
+      <Row label={t("Selection highlight color")}>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => update({ subHistoryFocusColor: focusColor ? "" : accentColor })}
+            className={ghostBtn}
+          >
+            {focusColor ? t("Use accent") : t("Following accent")}
+          </button>
+          <ColorPopoverTrigger
+            value={focusColor || accentColor}
+            onChange={(c) => update({ subHistoryFocusColor: c })}
+            label={focusColor ? focusColor.toUpperCase() : t("Custom")}
+            highlighted={!!focusColor}
+            direction="down"
+            portal
+          />
+        </div>
+      </Row>
+
+      <ToggleRow
+        label={t("Show timestamps")}
+        sub={t("Display the timestamp badge next to each subtitle line.")}
+        value={settings.subHistoryShowTimestamps !== false}
+        onChange={(v) => update({ subHistoryShowTimestamps: v })}
+      />
+      <ToggleRow
+        label={t("Show secondary subtitle")}
+        sub={t("Include the secondary subtitle text underneath each entry when available.")}
+        value={settings.subHistoryShowSecondary !== false}
+        onChange={(v) => update({ subHistoryShowSecondary: v })}
+      />
+      <ToggleRow
+        label={t("Auto-scroll")}
+        sub={t("Follow new subtitle lines automatically unless you scroll back.")}
+        value={settings.subHistoryAutoScroll !== false}
+        onChange={(v) => update({ subHistoryAutoScroll: v })}
+      />
+      <ToggleRow
+        label={t("Keep reached lines on rewind")}
+        sub={t("In Spoken so far mode, keep previously reached lines visible when you seek backward.")}
+        value={keepSeen}
+        onChange={(v) => update({ subHistorySpokenKeepSeen: v })}
+      />
+      <ToggleRow
+        label={t("Hide main subtitle while History is open")}
+        sub={t(
+          "Automatically hide the centered subtitle on the video while Subtitle History is open, without stopping the history feed.",
+        )}
+        value={hideMainSub}
+        onChange={(v) => update({ subHistoryHideMainSub: v })}
+      />
+
+      <Row
+        label={t("Auto-return to current line")}
+        sub={t(
+          "Resume following the active line automatically after manual scrolling while video is playing.",
+        )}
+      >
+        <select
+          value={String(autoReturnSec)}
+          onChange={(e) =>
+            update({ subHistoryAutoReturnSec: sanitizeSubHistoryAutoReturnSec(Number(e.target.value)) })
+          }
+          className={selectCls}
+        >
+          {SUB_HISTORY_AUTO_RETURN_PRESETS.map((sec) => (
+            <option key={sec} value={String(sec)}>
+              {sec === 0 ? t("Off") : `${sec}s`}
+            </option>
+          ))}
+        </select>
+      </Row>
+
+      <Row
+        label={t("History shortcut mode")}
+        sub={t("Choose whether Toggle subtitle history toggles open/closed or opens while held.")}
+      >
+        <select
+          value={triggerMode}
+          onChange={(e) => update({ subHistoryTriggerMode: e.target.value as SubHistoryTriggerMode })}
+          className={selectCls}
+        >
+          <option value="toggle">{t("Toggle")}</option>
+          <option value="hold">{t("Hold to peek (locks on interaction)")}</option>
+        </select>
+      </Row>
+
+      <Row
+        label={t("History scope")}
+        sub={t("Show only lines spoken up to the current timestamp or the entire subtitle track.")}
+      >
+        <select
+          value={scope}
+          onChange={(e) => update({ subHistoryScope: e.target.value as SubHistoryScope })}
+          className={selectCls}
+        >
+          <option value="spoken">{t("Spoken so far")}</option>
+          <option value="full">{t("Full track")}</option>
+        </select>
+      </Row>
+
+      <Row
+        label={t("Line click action")}
+        sub={t("What clicking or activating a line in Subtitle History does.")}
+      >
+        <select
+          value={lineClick}
+          onChange={(e) =>
+            update({ subHistoryLineClickAction: e.target.value as SubHistoryLineClickAction })
+          }
+          className={selectCls}
+        >
+          <option value="seek">{t("Seek to line")}</option>
+          <option value="lookup">{t("Word lookup")}</option>
+          <option value="copy">{t("Copy text")}</option>
+          <option value="off">{t("Off")}</option>
+        </select>
+      </Row>
+
+      <div className="flex justify-end">
+        <button type="button" onClick={resetDefaults} className={ghostBtn}>
+          {t("Reset defaults")}
+        </button>
+      </div>
     </Section>
   );
 }

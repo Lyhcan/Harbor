@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import type { SubTiming } from "@/lib/player/sub-timing";
+import type { SubLookupControllerPointerMode } from "@/lib/player/subtitle-history-config";
 import type { SubCue } from "@/lib/subtitles/parser";
 import { markLookupPlayTransition } from "@/lib/player/lookup-nav";
 import {
@@ -112,6 +113,21 @@ function scanKeyHeld(
   return true;
 }
 
+export function shouldPointerMoveLookup(params: {
+  fromPad: boolean;
+  scanKey: ScanKey;
+  controllerPointerMode: SubLookupControllerPointerMode;
+  modifiers: { shiftKey: boolean; ctrlKey: boolean; altKey: boolean; metaKey?: boolean };
+}): boolean {
+  const { fromPad, scanKey, controllerPointerMode, modifiers } = params;
+  if (fromPad) {
+    if (controllerPointerMode === "click") return false;
+    if (controllerPointerMode === "hover") return true;
+    return scanKey === "none";
+  }
+  return scanKeyHeld(scanKey, modifiers);
+}
+
 const SCAN_KEY_NAMES: Record<Exclude<ScanKey, "none">, string[]> = {
   shift: ["Shift"],
   ctrl: ["Control", "Meta"],
@@ -150,8 +166,13 @@ const PAD_CLOSE_GRACE_MS = 1000;
 // Text spans carry data-hb-line / data-hb-off (offset of their first character).
 // Scans character boxes instead of using caretRangeFromPoint, which WebKitGTK
 // and Chromium answer differently under the app-wide `user-select: none`.
-export function hitTestSubtitle(x: number, y: number): { line: number; index: number } | null {
+export function hitTestSubtitle(
+  x: number,
+  y: number,
+  container?: HTMLElement | null,
+): { line: number; index: number; entryId?: string } | null {
   const span = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-hb-off]");
+  if (container && span && !container.contains(span)) return null;
   const node = span?.firstChild;
   if (!span || !node || node.nodeType !== Node.TEXT_NODE) return null;
   const text = node.textContent ?? "";
@@ -164,7 +185,11 @@ export function hitTestSubtitle(x: number, y: number): { line: number; index: nu
     for (const rect of Array.from(range.getClientRects())) {
       if (x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom) {
         if (/\s/.test(text[o])) return null;
-        return { line: Number(span.dataset.hbLine), index: Number(span.dataset.hbOff) + o };
+        return {
+          line: Number(span.dataset.hbLine),
+          index: Number(span.dataset.hbOff) + o,
+          entryId: span.dataset.hbHistoryEntry || undefined,
+        };
       }
     }
     o += width;
@@ -179,8 +204,12 @@ export function useSubtitleLookup({
   controls,
   scanKey = "none",
   scanDelayMs = 20,
+  controllerPointerMode = "click",
   unknownWords = false,
   suspendLineClose = false,
+  containerRef,
+  resolveLines,
+  onHitEntry,
 }: {
   lines: string[];
   language: string;
@@ -189,10 +218,18 @@ export function useSubtitleLookup({
   scanKey?: ScanKey;
   // Wait before a hover lookup; only used when no scan key is required.
   scanDelayMs?: number;
+  // Controls whether the virtual controller pointer looks up on hover or only on click (A).
+  controllerPointerMode?: SubLookupControllerPointerMode;
   // Open the popup for words no dictionary knows (for the AI explanation).
   unknownWords?: boolean;
   // Keep active keyboard/controller Word lookup highlight across cue jumps.
   suspendLineClose?: boolean;
+  // Restrict pointer hit-testing to this container (used by SubtitleHistoryOverlay).
+  containerRef?: RefObject<HTMLElement | null>;
+  // Resolve lines dynamically for multi-entry containers (e.g. history rows) without 1-render lag.
+  resolveLines?: (entryId?: string) => string[];
+  // Called whenever pointer/click resolves a word hit.
+  onHitEntry?: (entryId: string | undefined) => void;
 }) {
   const [hit, setHit] = useState<LookupHit | null>(null);
   const [result, setResult] = useState<DictLookupResult | null>(null);
@@ -209,6 +246,11 @@ export function useSubtitleLookup({
   const pointerRef = useRef<{ x: number; y: number } | null>(null);
   // Where the pending hover lookup will look.
   const scanAt = useRef({ x: 0, y: 0 });
+
+  const resolveLinesRef = useRef(resolveLines);
+  resolveLinesRef.current = resolveLines;
+  const onHitEntryRef = useRef(onHitEntry);
+  onHitEntryRef.current = onHitEntry;
 
   const open = !!(hit && result && result.terms.length);
 
@@ -238,10 +280,11 @@ export function useSubtitleLookup({
   );
 
   const runLookup = useCallback(
-    (line: number, rawIndex: number) => {
-      const text = lines[line] ?? "";
+    (line: number, rawIndex: number, linesOverride?: string[], entryKey?: string) => {
+      const activeLines = linesOverride ?? lines;
+      const text = activeLines[line] ?? "";
       const index = wordStartIndex(text, rawIndex, language);
-      const key = `${line}:${index}:${text}`;
+      const key = `${entryKey ?? ""}:${line}:${index}:${text}`;
       if (key === lastKey.current) return;
       lastKey.current = key;
       const id = ++reqId.current;
@@ -270,6 +313,15 @@ export function useSubtitleLookup({
     [lines, language, unknownWords],
   );
 
+  const lookupFromHit = useCallback(
+    (h: { line: number; index: number; entryId?: string }) => {
+      onHitEntryRef.current?.(h.entryId);
+      const activeLines = resolveLinesRef.current?.(h.entryId);
+      runLookup(h.line, h.index, activeLines, h.entryId);
+    },
+    [runLookup],
+  );
+
   const onPointerMove = useCallback(
     (e: React.PointerEvent | React.MouseEvent) => {
       const x = e.clientX;
@@ -283,7 +335,16 @@ export function useSubtitleLookup({
       // on a mouse, so waiting for it to rest would only look up once it
       // stops. It scans every interval while it moves instead.
       const fromPad = !e.nativeEvent.isTrusted;
-      if (!fromPad && !scanKeyHeld(scanKey, e)) return;
+      if (
+        !shouldPointerMoveLookup({
+          fromPad,
+          scanKey,
+          controllerPointerMode,
+          modifiers: e,
+        })
+      ) {
+        return;
+      }
       if (hoverTimer.current) {
         if (fromPad) return;
         window.clearTimeout(hoverTimer.current);
@@ -291,13 +352,13 @@ export function useSubtitleLookup({
       hoverTimer.current = window.setTimeout(
         () => {
           hoverTimer.current = null;
-          const h = hitTestSubtitle(scanAt.current.x, scanAt.current.y);
-          if (h) runLookup(h.line, h.index);
+          const h = hitTestSubtitle(scanAt.current.x, scanAt.current.y, containerRef?.current);
+          if (h) lookupFromHit(h);
         },
         scanKey === "none" || fromPad ? Math.max(0, Math.min(1000, scanDelayMs)) : 0,
       );
     },
-    [pinned, runLookup, scanKey, scanDelayMs],
+    [pinned, lookupFromHit, scanKey, scanDelayMs, controllerPointerMode, containerRef],
   );
 
   const onPointerExit = useCallback(() => {
@@ -311,23 +372,24 @@ export function useSubtitleLookup({
     const onKey = (e: KeyboardEvent) => {
       const at = pointerRef.current;
       if (!at || pinned || e.repeat || !names.includes(e.key)) return;
-      const h = hitTestSubtitle(at.x, at.y);
-      if (h) runLookup(h.line, h.index);
+      const h = hitTestSubtitle(at.x, at.y, containerRef?.current);
+      if (h) lookupFromHit(h);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [scanKey, pinned, runLookup]);
+  }, [scanKey, pinned, lookupFromHit, containerRef]);
 
   const onClick = useCallback(
-    (e: React.MouseEvent) => {
+    (e: React.MouseEvent): boolean => {
       e.stopPropagation();
-      const h = hitTestSubtitle(e.clientX, e.clientY);
-      if (!h) return;
+      const h = hitTestSubtitle(e.clientX, e.clientY, containerRef?.current);
+      if (!h) return false;
       lastKey.current = "";
       setPinned(false);
-      runLookup(h.line, h.index);
+      lookupFromHit(h);
+      return true;
     },
-    [runLookup],
+    [lookupFromHit, containerRef],
   );
 
   // Pause while the popup is open; resume only if we were the ones who paused.
